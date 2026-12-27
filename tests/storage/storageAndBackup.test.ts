@@ -1,0 +1,394 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import {
+  createHyproRepository,
+  WebHyproRepository,
+  secureKeyStore,
+  WEB_GEMINI_KEY_STORAGE_KEY,
+  exportBackupJson,
+  validateAndImportBackupJson,
+} from '@/core/storage';
+import { computeElapsedTimerSec } from '@/core/engine/metricsEngine';
+import { createValidSamplePlan } from '../fixtures/samplePlan';
+import type {
+  ActiveTimerSnapshot,
+  CardioLog,
+  DailyCheckinLog,
+  ExerciseExecutionLog,
+  HydrationLog,
+  MealFavorite,
+  MealLog,
+  PendingAiQueueItem,
+  PlanVersionRecord,
+  SetLog,
+  SleepLog,
+  UserProfile,
+  WorkoutSessionLog,
+} from '@/core/types/logs';
+
+describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup', () => {
+  let repo: WebHyproRepository;
+
+  beforeEach(async () => {
+    repo = new WebHyproRepository({ forceMemory: true });
+    await secureKeyStore.clearGeminiApiKey();
+  });
+
+  it('creates a working repository via createHyproRepository() in web/test environments', async () => {
+    const factoryRepo = createHyproRepository();
+    const state = await factoryRepo.getGamificationState();
+    expect(state.level).toBe(1);
+    expect(state.total_xp).toBe(0);
+  });
+
+  it('supports full CRUD across all 16 domain entities, disabled exercises, and last working loads', async () => {
+    const profile: UserProfile = {
+      id: 'default',
+      nome: 'Atleta Teste',
+      idade: 26,
+      sexo: 'masculino',
+      altura_cm: 175,
+      peso_inicial_kg: 70,
+      gordura_corporal_estimada_pct: 14,
+      objetivo_principal: 'Hipertrofia',
+      meta_objetivo: null,
+      nivel_experiencia: 'intermediario',
+      disponibilidade_dias_semana_lista: ['segunda', 'terca', 'quinta', 'sexta'],
+      duracao_sessao_min: { min: 45, max: 75 },
+      duracao_por_dia_min: null,
+      janela_horario_preferencial: 'manha',
+      equipamentos: 'Academia completa',
+      restricoes_movimento: [],
+      preferencias_rotina: '',
+      intervalo_revisao_dias: 20,
+      data_inicio_creatina: '2027-01-04',
+      usa_creatina: true,
+      modelo_agente_protocolo: 'gemini-4-neon',
+      modelo_assistente_rapido: 'gemini-helium',
+      created_at: '2027-01-04T08:00:00Z',
+      updated_at: '2027-01-04T08:00:00Z',
+    };
+    await repo.saveUserProfile(profile);
+    expect((await repo.getUserProfile())?.nome).toBe('Atleta Teste');
+
+    const samplePlan = createValidSamplePlan();
+    const pv1: PlanVersionRecord = {
+      id: 'pv-1',
+      version: 1,
+      schema_version: '1.1.0',
+      created_at: '2027-01-04T08:00:00Z',
+      next_review_date: '2027-01-24',
+      trigger_event: 'planejamento_inicial',
+      plan_json: JSON.stringify(samplePlan),
+      report_markdown: '# Relatório v1',
+      summary_diff_markdown: null,
+      is_active: true,
+    };
+    await repo.savePlanVersion(pv1);
+    expect((await repo.getActivePlanVersion())?.version).toBe(1);
+
+    // Disabled exercises toggle
+    await repo.setExerciseDisabled('agachamento_livre', true, 'Preferência');
+    expect((await repo.getDisabledExercises()).map((d) => d.exercicio_id)).toEqual(['agachamento_livre']);
+    await repo.setExerciseDisabled('agachamento_livre', false);
+    expect(await repo.getDisabledExercises()).toEqual([]);
+
+    // Clinical flags
+    await repo.saveClinicalFlag({
+      exercicio_id: 'desenvolvimento_barra',
+      status: 'alerta_amarelo',
+      updated_at: '2027-01-04T09:00:00Z',
+      note: 'Desconforto leve',
+    });
+    expect(await repo.getClinicalFlags()).toHaveLength(1);
+
+    // Workout session + execution (troca pontual & concluido_direto) + sets
+    const ws: WorkoutSessionLog = {
+      id: 'ws-1',
+      date: '2027-01-04',
+      plan_version: 1,
+      sessao_id: 'seg_upper_a',
+      started_at: '2027-01-04T08:00:00Z',
+      finished_at: '2027-01-04T09:00:00Z',
+      tempo_total_treino_min: 60,
+      override_type_applied: null,
+      status: 'completed',
+    };
+    await repo.saveWorkoutSession(ws);
+    expect((await repo.getWorkoutSessionById('ws-1'))?.sessao_id).toBe('seg_upper_a');
+
+    const exec1: ExerciseExecutionLog = {
+      id: 'exec-1',
+      session_id: 'ws-1',
+      exercicio_id: 'supino_inclinado_halter',
+      substituted_exercicio_id: null,
+      substitution_reason: null,
+      ordem_prescrita: 1,
+      ordem_executada: 1,
+      concluido_direto: false,
+      prescribed_sets: 3,
+      prescribed_reps_min: 6,
+      prescribed_reps_max: 10,
+      prescribed_rir_min: 1,
+      prescribed_rir_max: 2,
+      prescribed_rest_seg: 150,
+    };
+    await repo.saveExerciseExecution(exec1);
+
+    const set1: SetLog = {
+      id: 'set-1',
+      exercise_execution_id: 'exec-1',
+      set_index: 1,
+      tipo_serie: 'trabalho',
+      status_serie: 'concluida',
+      carga_kg: 44,
+      reps_feitas: 8,
+      rir_real: 2,
+      tempo_execucao_serie_seg: 28,
+      descanso_real_seg: 150,
+      amplitude_rom: 'completa',
+      fadiga_alta_serie: false,
+      dor_0_10: null,
+      red_flags: [],
+      started_at: '2027-01-04T08:05:00Z',
+      finished_at: '2027-01-04T08:05:28Z',
+    };
+    await repo.saveSetLog(set1);
+    expect(await repo.getSetLogsByExecution('exec-1')).toHaveLength(1);
+    const lastLoads = await repo.getLastWorkingLoadsByExercise();
+    expect(lastLoads['supino_inclinado_halter']).toBe(44);
+
+    // Cardio, meals, favorites, offline queue, hydration, sleep, checkin, gamification, insights
+    const cardio: CardioLog = {
+      id: 'c-1',
+      date: '2027-01-06',
+      is_alternativo: false,
+      modalidade: 'Esteira',
+      intensidade: 'Z2',
+      impacto: 'baixo',
+      relacao_treino: 'descanso',
+      duracao_meta_min: 25,
+      duracao_real_seg: 1500,
+      tempo_prolongado_seg: 120,
+      started_at: '2027-01-06T08:00:00Z',
+      finished_at: '2027-01-06T08:27:00Z',
+    };
+    await repo.saveCardioLog(cardio);
+    expect(await repo.getCardioLogs('2027-01-01', '2027-01-10')).toHaveLength(1);
+
+    const meal: MealLog = {
+      id: 'm-1',
+      date: '2027-01-04',
+      logged_at: '2027-01-04T12:30:00Z',
+      nome_refeicao: 'Almoço',
+      carboidrato_g: 90,
+      fibras_g: 12,
+      proteina_g: 45,
+      gordura_g: 18,
+      calorias_kcal: 702,
+      origem_registro: 'manual',
+      confianca_ia: null,
+      itens: [],
+    };
+    await repo.saveMealLog(meal);
+    expect(await repo.getMealLogs('2027-01-04', '2027-01-04')).toHaveLength(1);
+
+    const fav: MealFavorite = {
+      id: 'fav-1',
+      nome_refeicao: 'Café da manhã padrão',
+      carboidrato_g: 60,
+      fibras_g: 8,
+      proteina_g: 30,
+      gordura_g: 12,
+      calorias_kcal: 468,
+      itens: [],
+      created_at: '2027-01-04T07:00:00Z',
+    };
+    await repo.saveMealFavorite(fav);
+    expect(await repo.getMealFavorites()).toHaveLength(1);
+
+    const queueItem: PendingAiQueueItem = {
+      id: 'q-1',
+      type: 'meal_photo',
+      target_date: '2027-01-04',
+      text_prompt: 'Prato feito',
+      image_base64: 'AAAA',
+      mime_type: 'image/jpeg',
+      status: 'pending',
+      error_message: null,
+      created_at: '2027-01-04T13:00:00Z',
+    };
+    await repo.enqueuePendingAiItem(queueItem);
+    expect(await repo.getPendingAiQueue()).toHaveLength(1);
+
+    const hydro: HydrationLog = {
+      id: 'h-1',
+      date: '2027-01-04',
+      logged_at: '2027-01-04T10:00:00Z',
+      agua_ml: 500,
+      modo_registro: 'copos',
+    };
+    await repo.saveHydrationLog(hydro);
+    expect(await repo.getHydrationLogs('2027-01-04', '2027-01-04')).toHaveLength(1);
+
+    // Sleep & Checkin upsert uniquely per date
+    const sleep1: SleepLog = {
+      id: 'sl-1',
+      date: '2027-01-04',
+      horas_sono: 7.5,
+      qualidade_sono: 4,
+      observacao: null,
+    };
+    const sleep1Updated: SleepLog = {
+      id: 'sl-2',
+      date: '2027-01-04',
+      horas_sono: 8.0,
+      qualidade_sono: 5,
+      observacao: 'Corrigido',
+    };
+    await repo.saveSleepLog(sleep1);
+    await repo.saveSleepLog(sleep1Updated);
+    const sleeps = await repo.getSleepLogs();
+    expect(sleeps).toHaveLength(1);
+    expect(sleeps[0].horas_sono).toBe(8.0);
+
+    const checkin: DailyCheckinLog = {
+      id: 'dc-1',
+      date: '2027-01-04',
+      fadiga_1_5: 2,
+      nota_excecao_tipo: 'nenhuma',
+      nota_excecao_texto: null,
+      creatina_tomada: true,
+      peso_jejum_kg: 70.1,
+      cintura_cm: null,
+    };
+    await repo.saveDailyCheckin(checkin);
+    expect(await repo.getDailyCheckins()).toHaveLength(1);
+
+    await repo.addGamificationEvent({
+      id: 'ge-1',
+      date: '2027-01-04',
+      created_at: '2027-01-04T09:05:00Z',
+      category: 'treino',
+      xp: 120,
+      label: 'Upper A com precisão',
+      precision_bonus: true,
+    });
+    expect(await repo.getGamificationEvents()).toHaveLength(1);
+
+    await repo.saveAvatarInsight({
+      id: 'ai-1',
+      created_at: '2027-01-04T09:10:00Z',
+      source: 'local',
+      mood: 'turbo',
+      message: 'Excelente precisão de RIR!',
+    });
+    expect(await repo.getAvatarInsights()).toHaveLength(1);
+  });
+
+  it('persists and recovers active timer snapshots accurately across reloads', async () => {
+    const timer: ActiveTimerSnapshot = {
+      kind: 'workout_rest',
+      ref_id: 'exec-1:set-2',
+      started_at: '2027-01-04T08:10:00.000Z',
+      paused_at: null,
+      accumulated_paused_ms: 0,
+      target_sec: 150,
+    };
+    await repo.saveActiveTimer(timer);
+    const recovered = await repo.getActiveTimer();
+    expect(recovered).toEqual(timer);
+
+    const timing = computeElapsedTimerSec(recovered!, '2027-01-04T08:13:00.000Z');
+    expect(timing).toEqual({ elapsedSec: 180, remainingSec: 0, exceededSec: 30 });
+
+    await repo.clearActiveTimer();
+    expect(await repo.getActiveTimer()).toBeNull();
+  });
+
+  it('isolates Gemini API key in secureKeyStore and guarantees ZERO API key leakage in backup exports', async () => {
+    const fakeSecretKey = 'AIzaSy_SUPER_SECRET_BYOK_KEY_12345';
+    await secureKeyStore.setGeminiApiKey(fakeSecretKey);
+
+    expect(await secureKeyStore.hasGeminiApiKey()).toBe(true);
+    expect(await secureKeyStore.getGeminiApiKey()).toBe(fakeSecretKey);
+    expect(window.localStorage.getItem(WEB_GEMINI_KEY_STORAGE_KEY)).toBe(fakeSecretKey);
+
+    // Seed repository with plan & workout
+    const plan = createValidSamplePlan();
+    await repo.savePlanVersion({
+      id: 'pv-1',
+      version: 1,
+      schema_version: '1.1.0',
+      created_at: '2027-01-04T08:00:00Z',
+      next_review_date: '2027-01-24',
+      trigger_event: 'planejamento_inicial',
+      plan_json: JSON.stringify(plan),
+      report_markdown: null,
+      summary_diff_markdown: null,
+      is_active: true,
+    });
+    await repo.saveWorkoutSession({
+      id: 'ws-1',
+      date: '2027-01-04',
+      plan_version: 1,
+      sessao_id: 'seg_upper_a',
+      started_at: '2027-01-04T08:00:00Z',
+      finished_at: '2027-01-04T09:00:00Z',
+      tempo_total_treino_min: 60,
+      override_type_applied: null,
+      status: 'completed',
+    });
+
+    const exportedJson = await exportBackupJson(repo);
+    expect(exportedJson).not.toContain(fakeSecretKey);
+    expect(exportedJson).not.toMatch(/apiKey|gemini_key|api_key|secret/i);
+
+    const parsed = JSON.parse(exportedJson);
+    expect(parsed.backup_version).toBe('1.0.0');
+    expect(parsed.exported_at).toBeTruthy();
+
+    // Import into a brand new repository atomically
+    const targetRepo = new WebHyproRepository({ forceMemory: true });
+    const summary = await validateAndImportBackupJson(targetRepo, exportedJson);
+    expect(summary).toEqual({
+      planVersionsCount: 1,
+      workoutsCount: 1,
+      daysCount: 1,
+    });
+    expect((await targetRepo.getActivePlanVersion())?.version).toBe(1);
+    expect(await targetRepo.getWorkoutSessions()).toHaveLength(1);
+  });
+
+  it('rejects malformed backup JSON or backups containing forbidden secret keys WITHOUT mutating existing data', async () => {
+    // Seed existing data
+    await repo.saveWorkoutSession({
+      id: 'existing-ws',
+      date: '2027-01-05',
+      plan_version: 1,
+      sessao_id: 'ter_lower_a',
+      started_at: '2027-01-05T08:00:00Z',
+      finished_at: '2027-01-05T09:00:00Z',
+      tempo_total_treino_min: 60,
+      override_type_applied: null,
+      status: 'completed',
+    });
+
+    // 1. Invalid JSON syntax
+    await expect(validateAndImportBackupJson(repo, '{not valid json')).rejects.toThrow();
+
+    // 2. Wrong backup_version / missing required tables
+    await expect(
+      validateAndImportBackupJson(repo, JSON.stringify({ backup_version: '9.9.9', data: {} }))
+    ).rejects.toThrow();
+
+    // 3. Backup containing forbidden secret key
+    const validExport = JSON.parse(await exportBackupJson(repo));
+    validExport.gemini_key = 'AIza_LEAKED';
+    await expect(validateAndImportBackupJson(repo, JSON.stringify(validExport))).rejects.toThrow();
+
+    // Existing repository data must remain completely intact!
+    const existingSessions = await repo.getWorkoutSessions();
+    expect(existingSessions).toHaveLength(1);
+    expect(existingSessions[0].id).toBe('existing-ws');
+  });
+});

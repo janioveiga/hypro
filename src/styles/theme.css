@@ -1,0 +1,311 @@
+@import "tailwindcss";
+
+:root {
+  /* BayGym — Operação Big Hero Core Tokens */
+  --bay-bg: #F5F6FA;
+  --bay-surface: #FFFFFF;
+  --bay-surface-soft: #EEF1F8;
+  --bay-ink: #111318;
+  --bay-ink-muted: #525866;
+  --bay-red: #E63946;
+  --bay-red-deep: #C52835;
+  --bay-red-soft: #FFE4E6;
+
+  /* Dynamic Physiological Accent Defaults (turbo) */
+  --bay-accent: #10B981;
+  --bay-accent-strong: #059669;
+  --bay-accent-soft: #D1FAE5;
+  --bay-accent-ink: #064E3B;
+  --bay-hero-glow: rgba(230, 57, 70, 0.14);
+
+  /* Clinical / Objective 3D Viewer Tokens (STRICTLY non-cartoon) */
+  --clinical-bg: #F1F5F9;
+  --clinical-surface: #FFFFFF;
+  --clinical-border: #CBD5E1;
+  --clinical-ink: #0F172A;
+  --clinical-muted: #475569;
+  --clinical-primary: #DC2626;
+  --clinical-synergist: #F59E0B;
+
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Dynamic Physiological Accent Palettes */
+[data-theme-mode="pr"] {
+  --bay-accent: #FF6B00;
+  --bay-accent-strong: #EA580C;
+  --bay-accent-soft: #FFEDD5;
+  --bay-accent-ink: #7C2D12;
+  --bay-hero-glow: rgba(255, 107, 0, 0.18);
+}
+
+[data-theme-mode="turbo"] {
+  --bay-accent: #10B981;
+  --bay-accent-strong: #059669;
+  --bay-accent-soft: #D1FAE5;
+  --bay-accent-ink: #064E3B;
+  --bay-hero-glow: rgba(16, 185, 129, 0.16);
+}
+
+[data-theme-mode="calibracao"] {
+  --bay-accent: #3B82F6;
+  --bay-accent-strong: #2563EB;
+  --bay-accent-soft: #DBEAFE;
+  --bay-accent-ink: #1E3A8A;
+  --bay-hero-glow: rgba(59, 130, 246, 0.16);
+}
+
+[data-theme-mode="deload"] {
+  --bay-accent: #0EA5E9;
+  --bay-accent-strong: #0284C7;
+  --bay-accent-soft: #E0F2FE;
+  --bay-accent-ink: #0C4A6E;
+  --bay-hero-glow: rgba(14, 165, 233, 0.18);
+}
+
+[data-theme-mode="atencao"] {
+  --bay-accent: #F59E0B;
+  --bay-accent-strong: #D97706;
+  --bay-accent-soft: #FEF3C7;
+  --bay-accent-ink: #78350F;
+  --bay-hero-glow: rgba(245, 158, 11, 0.18);
+}
+
+@layer base {
+  html {
+    background-color: var(--bay-bg);
+    color: var(--bay-ink);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background:
+      radial-gradient(circle at top right, var(--bay-hero-glow), transparent 45%),
+      var(--bay-bg);
+    color: var(--bay-ink);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessible high-contrast focus ring */
+  :where(button, a, input, select, textarea, summary):focus-visible {
+    outline: 3px solid var(--bay-red);
+    outline-offset: 2px;
+  }
+
+  /* Prevent iOS zoom on form inputs */
+  :where(input, select, textarea) {
+    font-size: max(1rem, 1em);
+  }
+
+  /* Form invalid styling only after interaction */
+  :where(input, select, textarea):user-invalid {
+    border-color: var(--bay-red);
+  }
+}
+
+/* Tactile Cartoon-Tech Cards & Buttons (UI & Mascot ONLY) */
+.bay-card {
+  background-color: var(--bay-surface);
+  border: 2px solid var(--bay-ink);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--bay-ink);
+}
+
+.bay-card-sm {
+  background-color: var(--bay-surface);
+  border: 2px solid var(--bay-ink);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--bay-ink);
+}
+
+.bay-card-accent {
+  background: linear-gradient(135deg, #FFFFFF 0%, var(--bay-accent-soft) 100%);
+  border: 2px solid var(--bay-ink);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--bay-ink);
+}
+
+.bay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  border: 2px solid var(--bay-ink);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--bay-ink);
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 90ms ease, background-color 140ms ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bay-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bay-ink);
+}
+
+.bay-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bay-btn-primary {
+  background-color: var(--bay-red);
+  color: #FFFFFF;
+}
+
+.bay-btn-primary:hover:not(:disabled) {
+  background-color: var(--bay-red-deep);
+}
+
+.bay-btn-ink {
+  background-color: var(--bay-ink);
+  color: #FFFFFF;
+}
+
+.bay-btn-accent {
+  background-color: var(--bay-accent);
+  color: #FFFFFF;
+}
+
+.bay-btn-soft {
+  background-color: var(--bay-surface);
+  color: var(--bay-ink);
+}
+
+.bay-btn-soft:hover:not(:disabled) {
+  background-color: var(--bay-surface-soft);
+}
+
+.bay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  border: 1.5px solid var(--bay-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.bay-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.6rem 0.85rem;
+  border: 2px solid var(--bay-ink);
+  border-radius: 12px;
+  background-color: #FFFFFF;
+  color: var(--bay-ink);
+  font-weight: 500;
+  accent-color: var(--bay-red);
+}
+
+/* STRICTLY OBJECTIVE & CLINICAL 3D / ANATOMICAL STUDIO (NO CARTOON STYLING!) */
+.clinical-studio {
+  background-color: var(--clinical-bg);
+  border: 1px solid var(--clinical-border);
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--clinical-ink);
+  font-family: var(--font-sans);
+}
+
+.clinical-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--clinical-border);
+  background-color: var(--clinical-surface);
+  color: var(--clinical-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.clinical-btn:hover {
+  background-color: #E2E8F0;
+}
+
+.clinical-btn[aria-pressed="true"] {
+  background-color: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  max-width: min(440px, calc(100vw - 1.5rem));
+  width: 100%;
+  max-height: calc(100dvh - 2rem);
+  border: 2px solid var(--bay-ink);
+  border-radius: 22px;
+  background-color: var(--bay-surface);
+  color: var(--bay-ink);
+  box-shadow: 0 8px 0 var(--bay-ink), 0 24px 48px rgba(17, 19, 24, 0.35);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(17, 19, 24, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+/* Visually hidden helper for accessible form controls */
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Clean custom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 19, 24, 0.25) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(17, 19, 24, 0.24);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

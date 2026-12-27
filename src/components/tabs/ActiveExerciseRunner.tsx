@@ -1,0 +1,936 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Dumbbell,
+  Flame,
+  Minus,
+  Play,
+  Plus,
+  SkipForward,
+  Square,
+  Target,
+} from 'lucide-react';
+import { Exercise3DViewer } from '@/components/viewer3d/Exercise3DViewer';
+import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
+import { computeElapsedTimerSec, evaluateSetProximity } from '@/core/engine/metricsEngine';
+import type { ResolvedExercise } from '@/core/engine/planResolver';
+import type {
+  ExerciseExecutionLog,
+  RedFlag,
+  RomRating,
+  SetLog,
+  SetType,
+} from '@/core/types/logs';
+import { useBayGymStore } from '@/state/useBayGymStore';
+
+interface ActiveExerciseRunnerProps {
+  execution: ExerciseExecutionLog;
+  prescribed: ResolvedExercise;
+  incluirCalibracaoRir: boolean;
+  onClose: () => void;
+}
+
+interface PlannedSetSlot {
+  setIndex: number;
+  tipo: SetType;
+  label: string;
+  suggestedLoadKg: number | null;
+  repsLabel: string;
+  restSeg: number;
+  isExtra?: boolean;
+}
+
+const RED_FLAG_LABELS: Array<{ id: RedFlag; label: string }> = [
+  { id: 'dor_subita_estalo', label: 'Dor súbita / estalo' },
+  { id: 'irradiacao_formigamento', label: 'Irradiação / formigamento' },
+  { id: 'inchaco_articular', label: 'Inchaço articular' },
+  { id: 'perda_aguda_forca_rom', label: 'Perda aguda de força ou ROM' },
+  { id: 'dor_noturna', label: 'Dor noturna persistente' },
+];
+
+function formatMmSs(totalSec: number): string {
+  const safe = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function genSetId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `set_${crypto.randomUUID()}`;
+  }
+  return `set_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
+  execution,
+  prescribed,
+  incluirCalibracaoRir,
+  onClose,
+}) => {
+  const {
+    setLogs,
+    activeTimer,
+    lastWorkingLoads,
+    painAdvisories,
+    startSetTimer,
+    finishSetAndStartRest,
+    clearActiveTimer,
+    logSet,
+  } = useBayGymStore();
+
+  const executedExId = execution.substituted_exercicio_id ?? execution.exercicio_id;
+  const catalogEx = getCatalogExercise(executedExId);
+  const displayName = catalogEx?.nome ?? prescribed.nome;
+  const primaryGroup = catalogEx?.grupo_primario ?? prescribed.grupo_primario;
+  const synergists = catalogEx?.grupos_sinergistas ?? prescribed.grupos_sinergistas;
+  const painAdvisory = painAdvisories[executedExId];
+
+  const existingSets = useMemo(
+    () =>
+      setLogs
+        .filter((s) => s.exercise_execution_id === execution.id)
+        .sort((a, b) => a.set_index - b.set_index),
+    [setLogs, execution.id]
+  );
+
+  const [extraCount, setExtraCount] = useState(0);
+  const [show3D, setShow3D] = useState(false);
+
+  const workingReferenceLoad =
+    lastWorkingLoads[executedExId] ?? prescribed.ultima_carga_kg ?? 20;
+
+  // Build planned slots: Warmups -> Working Sets (with optional final calibration) -> Extra Sets
+  const slots = useMemo<PlannedSetSlot[]>(() => {
+    const list: PlannedSetSlot[] = [];
+    let idx = 1;
+
+    for (const w of prescribed.aquecimento_resolvido) {
+      const calcLoad =
+        workingReferenceLoad > 0
+          ? Math.round(((workingReferenceLoad * w.pct_carga_trabalho) / 100) * 2) / 2
+          : w.carga_sugerida_kg;
+      list.push({
+        setIndex: idx,
+        tipo: 'aquecimento',
+        label: `Aq ${idx} (${w.pct_carga_trabalho}%)`,
+        suggestedLoadKg: calcLoad,
+        repsLabel: w.reps,
+        restSeg: w.descanso_seg,
+      });
+      idx += 1;
+    }
+
+    const totalWork = Math.max(1, execution.prescribed_sets);
+    for (let w = 1; w <= totalWork; w += 1) {
+      const isCalibration =
+        w === totalWork &&
+        incluirCalibracaoRir &&
+        Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao);
+      list.push({
+        setIndex: idx,
+        tipo: isCalibration ? 'calibracao' : 'trabalho',
+        label: isCalibration ? `Série ${w} · Calibração` : `Série ${w}`,
+        suggestedLoadKg: workingReferenceLoad,
+        repsLabel: `${execution.prescribed_reps_min}–${execution.prescribed_reps_max}`,
+        restSeg: execution.prescribed_rest_seg,
+      });
+      idx += 1;
+    }
+
+    const loggedExtraCount = existingSets.filter((s) => s.status_serie === 'extra').length;
+    const totalExtras = Math.max(extraCount, loggedExtraCount);
+    for (let ex = 1; ex <= totalExtras; ex += 1) {
+      list.push({
+        setIndex: idx,
+        tipo: 'trabalho',
+        label: `Extra +${ex}`,
+        suggestedLoadKg: workingReferenceLoad,
+        repsLabel: `${execution.prescribed_reps_min}–${execution.prescribed_reps_max}`,
+        restSeg: execution.prescribed_rest_seg,
+        isExtra: true,
+      });
+      idx += 1;
+    }
+
+    return list;
+  }, [
+    prescribed.aquecimento_resolvido,
+    prescribed.permite_serie_calibracao,
+    catalogEx?.permite_serie_calibracao,
+    execution.prescribed_sets,
+    execution.prescribed_reps_min,
+    execution.prescribed_reps_max,
+    execution.prescribed_rest_seg,
+    incluirCalibracaoRir,
+    workingReferenceLoad,
+    extraCount,
+    existingSets,
+  ]);
+
+  const loggedByIndex = useMemo(() => {
+    const map = new Map<number, SetLog>();
+    for (const s of existingSets) {
+      map.set(s.set_index, s);
+    }
+    return map;
+  }, [existingSets]);
+
+  const firstUnloggedSlot = useMemo(() => {
+    return slots.find((sl) => !loggedByIndex.has(sl.setIndex)) ?? slots[slots.length - 1];
+  }, [slots, loggedByIndex]);
+
+  const [selectedSetIndex, setSelectedSetIndex] = useState<number>(firstUnloggedSlot.setIndex);
+  const currentSlot = slots.find((s) => s.setIndex === selectedSetIndex) ?? firstUnloggedSlot;
+
+  // Phase: 'idle' -> 'executing' -> 'logging' (rest timer runs immediately during 'logging'!)
+  const [phase, setPhase] = useState<'idle' | 'executing' | 'logging'>(() => {
+    if (activeTimer?.kind === 'workout_set' && activeTimer.ref_id.startsWith(`${execution.id}:`)) {
+      return 'executing';
+    }
+    if (activeTimer?.kind === 'workout_rest' && activeTimer.ref_id.startsWith(`${execution.id}:`)) {
+      return 'logging';
+    }
+    return 'idle';
+  });
+
+  const [execStartedAt, setExecStartedAt] = useState<string>(new Date().toISOString());
+  const [capturedExecSec, setCapturedExecSec] = useState<number>(30);
+  const [nowIso, setNowIso] = useState<string>(() => new Date().toISOString());
+
+  // 1-Hand Pre-filled Logger State
+  const [cargaKg, setCargaKg] = useState<number>(currentSlot.suggestedLoadKg ?? workingReferenceLoad);
+  const [reps, setReps] = useState<number>(
+    currentSlot.tipo === 'aquecimento' ? 8 : execution.prescribed_reps_min
+  );
+  const [rir, setRir] = useState<number>(
+    currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min
+  );
+  const [rom, setRom] = useState<RomRating>('completa');
+  const [fadigaAlta, setFadigaAlta] = useState(false);
+  const [showPainPanel, setShowPainPanel] = useState(false);
+  const [dorScore, setDorScore] = useState<number | null>(null);
+  const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
+
+  // Update defaults when switching slots
+  useEffect(() => {
+    const existing = loggedByIndex.get(currentSlot.setIndex);
+    if (existing) {
+      setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad);
+      setReps(existing.reps_feitas ?? execution.prescribed_reps_min);
+      setRir(existing.rir_real ?? execution.prescribed_rir_min);
+      setRom(existing.amplitude_rom ?? 'completa');
+      setFadigaAlta(existing.fadiga_alta_serie);
+      setDorScore(existing.dor_0_10);
+      setRedFlags(existing.red_flags ?? []);
+    } else {
+      const lastLoggedWorking = [...existingSets]
+        .reverse()
+        .find((s) => s.tipo_serie !== 'aquecimento' && s.carga_kg !== null);
+      const baseLoad =
+        currentSlot.tipo === 'aquecimento'
+          ? currentSlot.suggestedLoadKg ?? Math.round((workingReferenceLoad * 0.5) * 2) / 2
+          : lastLoggedWorking?.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad;
+      setCargaKg(baseLoad);
+      setReps(currentSlot.tipo === 'aquecimento' ? 8 : execution.prescribed_reps_min);
+      setRir(currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min);
+      setRom('completa');
+      setFadigaAlta(false);
+      setDorScore(null);
+      setRedFlags([]);
+      setShowPainPanel(false);
+    }
+  }, [
+    currentSlot.setIndex,
+    currentSlot.tipo,
+    currentSlot.suggestedLoadKg,
+    execution.prescribed_reps_min,
+    execution.prescribed_rir_min,
+    workingReferenceLoad,
+    loggedByIndex,
+    existingSets,
+  ]);
+
+  // 500ms tick driven strictly from persisted timestamps (screen-lock safe!)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowIso(new Date().toISOString());
+    }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const timerMetrics = useMemo(() => {
+    if (!activeTimer) return null;
+    return computeElapsedTimerSec(activeTimer, nowIso);
+  }, [activeTimer, nowIso]);
+
+  const isSetTimerActive =
+    activeTimer?.kind === 'workout_set' && activeTimer.ref_id.startsWith(`${execution.id}:`);
+  const isRestTimerActive =
+    activeTimer?.kind === 'workout_rest' && activeTimer.ref_id.startsWith(`${execution.id}:`);
+
+  const proximityTarget = useMemo(
+    () => ({
+      repsMin: execution.prescribed_reps_min,
+      repsMax: execution.prescribed_reps_max,
+      rirMin: currentSlot.tipo === 'calibracao' ? 0 : execution.prescribed_rir_min,
+      rirMax: currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_max,
+      restSeg: currentSlot.restSeg,
+    }),
+    [execution, currentSlot]
+  );
+
+  const liveProximity = useMemo(() => {
+    return evaluateSetProximity(
+      {
+        reps_feitas: reps,
+        rir_real: rir,
+        amplitude_rom: rom,
+        descanso_real_seg: isRestTimerActive && timerMetrics ? timerMetrics.elapsedSec : currentSlot.restSeg,
+      },
+      proximityTarget
+    );
+  }, [reps, rir, rom, isRestTimerActive, timerMetrics, currentSlot.restSeg, proximityTarget]);
+
+  const handleStartSet = async () => {
+    const now = new Date().toISOString();
+    setExecStartedAt(now);
+    setPhase('executing');
+    await startSetTimer(execution.id, currentSlot.setIndex, 45);
+  };
+
+  const handleFinishSet = async () => {
+    const elapsedExec =
+      isSetTimerActive && timerMetrics
+        ? Math.max(1, timerMetrics.elapsedSec)
+        : Math.max(1, Math.round((Date.now() - Date.parse(execStartedAt)) / 1000));
+    setCapturedExecSec(elapsedExec);
+    setPhase('logging');
+    // Immediately start persisted rest timer so form-filling time counts as rest!
+    await finishSetAndStartRest(execution.id, currentSlot.setIndex, currentSlot.restSeg, displayName);
+  };
+
+  const handleSkipSet = async () => {
+    const now = new Date().toISOString();
+    const skipped: SetLog = {
+      id: loggedByIndex.get(currentSlot.setIndex)?.id ?? genSetId(),
+      exercise_execution_id: execution.id,
+      set_index: currentSlot.setIndex,
+      tipo_serie: currentSlot.tipo,
+      status_serie: 'pulada',
+      carga_kg: null,
+      reps_feitas: null,
+      rir_real: null,
+      tempo_execucao_serie_seg: null,
+      descanso_real_seg: null,
+      amplitude_rom: null,
+      fadiga_alta_serie: false,
+      dor_0_10: null,
+      red_flags: [],
+      started_at: now,
+      finished_at: now,
+    };
+    await logSet(skipped, {
+      rirMin: proximityTarget.rirMin,
+      rirMax: proximityTarget.rirMax,
+      restSeg: currentSlot.restSeg,
+    });
+    const nextSlot = slots.find(
+      (s) => s.setIndex > currentSlot.setIndex && !loggedByIndex.has(s.setIndex)
+    );
+    if (nextSlot) setSelectedSetIndex(nextSlot.setIndex);
+    setPhase('idle');
+  };
+
+  const handleSaveSet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const restSec =
+      isRestTimerActive && timerMetrics ? timerMetrics.elapsedSec : null;
+
+    const record: SetLog = {
+      id: loggedByIndex.get(currentSlot.setIndex)?.id ?? genSetId(),
+      exercise_execution_id: execution.id,
+      set_index: currentSlot.setIndex,
+      tipo_serie: currentSlot.tipo,
+      status_serie: currentSlot.isExtra ? 'extra' : 'concluida',
+      carga_kg: Math.max(0, cargaKg),
+      reps_feitas: Math.max(0, reps),
+      rir_real: currentSlot.tipo === 'aquecimento' ? null : rir,
+      tempo_execucao_serie_seg: capturedExecSec,
+      descanso_real_seg: restSec,
+      amplitude_rom: rom,
+      fadiga_alta_serie: fadigaAlta,
+      dor_0_10: dorScore,
+      red_flags: redFlags,
+      started_at: execStartedAt,
+      finished_at: new Date().toISOString(),
+    };
+
+    await logSet(record, {
+      rirMin: proximityTarget.rirMin,
+      rirMax: proximityTarget.rirMax,
+      restSeg: currentSlot.restSeg,
+    });
+
+    const nextSlot = slots.find(
+      (s) => s.setIndex > currentSlot.setIndex && !loggedByIndex.has(s.setIndex)
+    );
+    if (nextSlot) {
+      setSelectedSetIndex(nextSlot.setIndex);
+    }
+    setPhase('idle');
+  };
+
+  const toggleRedFlag = (rf: RedFlag) => {
+    setRedFlags((prev) => (prev.includes(rf) ? prev.filter((x) => x !== rf) : [...prev, rf]));
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-3.5 pb-6"
+    >
+      {/* Top Runner Header */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="bay-btn bay-btn-soft text-xs px-3"
+          aria-label="Voltar para lista de exercícios"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Voltar
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShow3D((v) => !v)}
+          aria-expanded={show3D}
+          className="bay-btn bay-btn-soft text-xs px-3"
+        >
+          <Dumbbell className="w-4 h-4 text-[#E63946]" />
+          {show3D ? 'Ocultar 3D' : 'Demo 3D / Mapa'}
+          {show3D ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
+      {/* Exercise Title Card */}
+      <div className="bay-card p-4 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-display font-bold text-lg leading-tight">{displayName}</h2>
+            {execution.substituted_exercicio_id && (
+              <p className="text-[11px] font-semibold text-[#525866] mt-0.5">
+                Troca pontual hoje (prescrito: {prescribed.nome})
+              </p>
+            )}
+          </div>
+          <span className="bay-pill bg-[#EEF1F8] text-[#111318] shrink-0">
+            {execution.prescribed_sets}× {execution.prescribed_reps_min}–{execution.prescribed_reps_max}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+          <span className="bay-pill bg-white">
+            RIR {execution.prescribed_rir_min}–{execution.prescribed_rir_max}
+          </span>
+          <span className="bay-pill bg-white">
+            Descanso {execution.prescribed_rest_seg}s
+          </span>
+          {incluirCalibracaoRir &&
+            Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
+              <span className="bay-pill bg-[#DBEAFE] text-[#1E3A8A]">
+                🧪 Calibração RIR 0–1 na última série
+              </span>
+            )}
+        </div>
+
+        {/* Discreet Pain Gate Chip (NEVER blocking!) */}
+        {painAdvisory && painAdvisory.zone !== 'verde' && painAdvisory.discreetNotice && (
+          <div
+            role="note"
+            className={`text-xs px-3 py-2 rounded-xl border font-medium flex items-start gap-2 ${
+              painAdvisory.zone === 'vermelho'
+                ? 'bg-rose-50 border-rose-300 text-rose-900'
+                : 'bg-amber-50 border-amber-300 text-amber-900'
+            }`}
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{painAdvisory.discreetNotice}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Collapsible Objective 3D Viewer / Anatomical Map */}
+      {show3D && (
+        <Exercise3DViewer
+          exercicioId={executedExId}
+          nome={displayName}
+          grupoPrimario={primaryGroup}
+          gruposSinergistas={synergists}
+          possuiModelo3d={catalogEx?.possui_modelo_3d ?? prescribed.possui_modelo_3d}
+          glbAssetPath={catalogEx?.glb_asset_path}
+          cues={catalogEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
+          compact
+        />
+      )}
+
+      {/* Persistent Rest Banner (continues counting across screen locks & while filling form!) */}
+      {isRestTimerActive && timerMetrics && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className={`bay-card-sm p-3.5 flex items-center justify-between gap-3 ${
+            timerMetrics.exceededSec > 0 ? 'bg-[#FEF3C7]' : 'bg-[#D1FAE5]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <Clock className="w-5 h-5 text-[#111318]" />
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide">
+                {timerMetrics.exceededSec > 0
+                  ? 'Descanso excedido (sem travamento)'
+                  : 'Descanso em andamento'}
+              </p>
+              <p className="font-mono-num text-xl font-bold leading-none mt-0.5">
+                {timerMetrics.exceededSec > 0
+                  ? `+${formatMmSs(timerMetrics.exceededSec)}`
+                  : formatMmSs(timerMetrics.remainingSec)}
+                <span className="text-xs font-sans font-semibold text-[#525866] ml-2">
+                  total {formatMmSs(timerMetrics.elapsedSec)}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => clearActiveTimer()}
+            className="bay-btn bay-btn-soft text-xs px-3 min-h-[38px]"
+          >
+            Zerar
+          </button>
+        </motion.div>
+      )}
+
+      {/* Set Slots Selector Strip + Extra Set button */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-[#525866]">Séries deste exercício</span>
+          <button
+            type="button"
+            onClick={() => {
+              setExtraCount((c) => c + 1);
+              setSelectedSetIndex(slots.length + 1);
+              setPhase('idle');
+            }}
+            className="bay-pill bg-white hover:bg-[#EEF1F8] cursor-pointer text-[#111318]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Série extra
+          </button>
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {slots.map((slot) => {
+            const done = loggedByIndex.get(slot.setIndex);
+            const active = slot.setIndex === currentSlot.setIndex;
+            const isSkipped = done?.status_serie === 'pulada';
+            const isExtra = slot.isExtra || done?.status_serie === 'extra';
+
+            return (
+              <button
+                key={slot.setIndex}
+                type="button"
+                onClick={() => {
+                  setSelectedSetIndex(slot.setIndex);
+                  if (phase === 'idle') setPhase('idle');
+                }}
+                className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left transition-all ${
+                  active
+                    ? 'bg-[#E63946] text-white shadow-[0_3px_0_#111318]'
+                    : done
+                      ? isSkipped
+                        ? 'bg-slate-200 text-slate-600 line-through'
+                        : 'bg-[#D1FAE5] text-[#064E3B]'
+                      : 'bg-white text-[#111318]'
+                }`}
+              >
+                <span className="block text-[11px] font-bold leading-tight">
+                  {slot.label}
+                  {isExtra && ' ⚠️'}
+                </span>
+                <span className="block text-[10px] font-mono-num opacity-90">
+                  {done
+                    ? isSkipped
+                      ? 'Pulada'
+                      : `${done.carga_kg ?? 0}kg×${done.reps_feitas ?? 0}`
+                    : slot.suggestedLoadKg
+                      ? `${slot.suggestedLoadKg}kg · ${slot.repsLabel}`
+                      : slot.repsLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Active Set Stage */}
+      <div className="bay-card p-4 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-[#525866]">
+              {currentSlot.tipo === 'aquecimento'
+                ? 'Aquecimento (não conta no volume)'
+                : currentSlot.tipo === 'calibracao'
+                  ? 'Série de Calibração (0–1 RIR)'
+                  : currentSlot.isExtra
+                    ? 'Série Extra · Desvio de Protocolo'
+                    : 'Série Válida de Trabalho'}
+            </p>
+            <h3 className="font-display font-bold text-lg">{currentSlot.label}</h3>
+          </div>
+
+          {phase === 'idle' && (
+            <button
+              type="button"
+              onClick={handleSkipSet}
+              className="bay-btn bay-btn-soft text-xs px-3"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              Pular
+            </button>
+          )}
+        </div>
+
+        {/* STAGE 1: Ready to Start */}
+        {phase === 'idle' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
+                <span className="block text-[10px] font-bold text-[#525866]">CARGA SUG.</span>
+                <span className="font-mono-num text-base font-bold">
+                  {currentSlot.suggestedLoadKg ?? workingReferenceLoad} kg
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
+                <span className="block text-[10px] font-bold text-[#525866]">REPS ALVO</span>
+                <span className="font-mono-num text-base font-bold">{currentSlot.repsLabel}</span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
+                <span className="block text-[10px] font-bold text-[#525866]">DESCANSO</span>
+                <span className="font-mono-num text-base font-bold">{currentSlot.restSeg}s</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={handleStartSet}
+                className="bay-btn bay-btn-primary w-full min-h-[54px] text-base"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                Iniciar Série
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCapturedExecSec(30);
+                  setPhase('logging');
+                }}
+                className="bay-btn bay-btn-soft w-full text-xs"
+              >
+                Registrar série manualmente (sem cronômetro)
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STAGE 2: Executing Set */}
+        {phase === 'executing' && (
+          <div className="space-y-4 text-center py-2">
+            <div className="inline-flex items-center gap-2 bay-pill bg-[#FFE4E6] text-[#111318]">
+              <Flame className="w-4 h-4 text-[#E63946] animate-pulse" />
+              Executando série · Foco na amplitude completa
+            </div>
+
+            <div className="font-mono-num text-5xl font-bold tracking-tight text-[#111318]">
+              {formatMmSs(isSetTimerActive && timerMetrics ? timerMetrics.elapsedSec : 0)}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleFinishSet}
+              className="bay-btn bay-btn-ink w-full min-h-[56px] text-base"
+            >
+              <Square className="w-4 h-4 fill-current text-[#E63946]" />
+              Finalizar Série (Iniciar Descanso)
+            </button>
+          </div>
+        )}
+
+        {/* STAGE 3: 1-Hand Fast Logger (while rest timer runs!) */}
+        {phase === 'logging' && (
+          <form onSubmit={handleSaveSet} className="space-y-4">
+            {/* Carga (kg) */}
+            <div className="space-y-1.5">
+              <label htmlFor="set-carga" className="block text-xs font-bold">
+                Carga (kg)
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCargaKg((v) => Math.max(0, Math.round((v - 2.5) * 10) / 10))}
+                  className="bay-btn bay-btn-soft px-3 min-h-[48px] font-mono-num text-sm"
+                  aria-label="Diminuir carga em 2,5 kg"
+                >
+                  <Minus className="w-4 h-4" />
+                  2.5
+                </button>
+                <input
+                  id="set-carga"
+                  name="carga_kg"
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  value={cargaKg}
+                  onChange={(e) => setCargaKg(Math.max(0, Number(e.target.value)))}
+                  className="bay-input text-center font-mono-num font-bold text-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCargaKg((v) => Math.round((v + 2.5) * 10) / 10)}
+                  className="bay-btn bay-btn-soft px-3 min-h-[48px] font-mono-num text-sm"
+                  aria-label="Aumentar carga em 2,5 kg"
+                >
+                  <Plus className="w-4 h-4" />
+                  2.5
+                </button>
+              </div>
+            </div>
+
+            {/* Reps */}
+            <div className="space-y-1.5">
+              <label htmlFor="set-reps" className="block text-xs font-bold">
+                Repetições Feitas (Alvo: {currentSlot.repsLabel})
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReps((r) => Math.max(0, r - 1))}
+                  className="bay-btn bay-btn-soft px-4 min-h-[48px]"
+                  aria-label="Diminuir 1 repetição"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <input
+                  id="set-reps"
+                  name="reps_feitas"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={reps}
+                  onChange={(e) => setReps(Math.max(0, Number(e.target.value)))}
+                  className="bay-input text-center font-mono-num font-bold text-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => setReps((r) => r + 1)}
+                  className="bay-btn bay-btn-soft px-4 min-h-[48px]"
+                  aria-label="Aumentar 1 repetição"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* RIR Quick Tap */}
+            {currentSlot.tipo !== 'aquecimento' && (
+              <fieldset className="space-y-1.5">
+                <legend className="text-xs font-bold">
+                  RIR Real (Alvo: {proximityTarget.rirMin}–{proximityTarget.rirMax})
+                </legend>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {[0, 1, 2, 3, 4, 5].map((val) => {
+                    const active = rir === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setRir(val)}
+                        className={`min-h-[44px] rounded-xl border-2 border-[#111318] font-mono-num text-sm font-bold ${
+                          active
+                            ? 'bg-[#E63946] text-white shadow-[0_2px_0_#111318]'
+                            : 'bg-white text-[#111318]'
+                        }`}
+                      >
+                        {val === 5 ? '5+' : val}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {/* Amplitude ROM */}
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-bold">Amplitude de Movimento (ROM)</legend>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'completa', label: 'Completa' },
+                    { id: 'parcial', label: 'Parcial' },
+                    { id: 'comprometida', label: 'Comprometida' },
+                  ] as const
+                ).map((opt) => {
+                  const active = rom === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setRom(opt.id)}
+                      className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold ${
+                        active
+                          ? 'bg-[#111318] text-white'
+                          : 'bg-white text-[#111318]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {/* Muito Cansado toggle */}
+            <label className="flex items-center justify-between p-3 rounded-xl border-2 border-[#111318] bg-[#F5F6FA] cursor-pointer">
+              <span className="text-xs font-bold">Fadiga aguda / "Muito cansado" nesta série</span>
+              <input
+                type="checkbox"
+                checked={fadigaAlta}
+                onChange={(e) => setFadigaAlta(e.target.checked)}
+                className="w-5 h-5 accent-[#E63946]"
+              />
+            </label>
+
+            {/* Collapsible Discreet Pain Scale (Baymax: "De 0 a 10, como está a dor?") */}
+            <div className="rounded-xl border-2 border-[#111318]/25 bg-white overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={showPainPanel}
+                onClick={() => setShowPainPanel((v) => !v)}
+                className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-[#525866]"
+              >
+                <span>
+                  🩺 Sentiu algum desconforto? (Opcional{dorScore !== null ? ` · Dor ${dorScore}/10` : ''})
+                </span>
+                {showPainPanel ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </button>
+
+              {showPainPanel && (
+                <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-slate-200">
+                  <p className="text-xs text-[#525866]">
+                    <strong className="text-[#111318]">Baymax:</strong> “De 0 a 10, como está a sua
+                    dor durante este exercício?”
+                  </p>
+                  <div className="grid grid-cols-6 gap-1">
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={dorScore === n}
+                        onClick={() => setDorScore(dorScore === n ? null : n)}
+                        className={`min-h-[38px] rounded-lg border text-xs font-mono-num font-bold ${
+                          dorScore === n
+                            ? n >= 5
+                              ? 'bg-rose-600 text-white border-rose-800'
+                              : n >= 3
+                                ? 'bg-amber-400 text-[#111318] border-[#111318]'
+                                : 'bg-emerald-500 text-white border-[#111318]'
+                            : 'bg-slate-50 text-[#111318] border-slate-300'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-[#525866]">Sinais de alerta (red flags):</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {RED_FLAG_LABELS.map((rf) => {
+                        const checked = redFlags.includes(rf.id);
+                        return (
+                          <button
+                            key={rf.id}
+                            type="button"
+                            aria-pressed={checked}
+                            onClick={() => toggleRedFlag(rf.id)}
+                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
+                              checked
+                                ? 'bg-rose-100 border-rose-500 text-rose-900'
+                                : 'bg-white border-slate-300 text-slate-700'
+                            }`}
+                          >
+                            {rf.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Live Protocol Proximity Meter */}
+            {currentSlot.tipo !== 'aquecimento' && (
+              <div
+                className={`p-3 rounded-xl border-2 border-[#111318] ${
+                  liveProximity.status === 'na_mosca'
+                    ? 'bg-[#D1FAE5]'
+                    : liveProximity.status === 'quase_la'
+                      ? 'bg-[#FEF3C7]'
+                      : 'bg-[#FFE4E6]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                    <Target className="w-4 h-4" />
+                    Proximidade do Protocolo:{' '}
+                    {liveProximity.status === 'na_mosca'
+                      ? 'Na Mosca 🎯'
+                      : liveProximity.status === 'quase_la'
+                        ? 'Quase lá ⚡'
+                        : 'Fora da Faixa'}
+                  </span>
+                  <span className="font-mono-num text-sm font-bold">{liveProximity.score}%</span>
+                </div>
+                <p className="text-[11px] font-medium mt-1 opacity-90">
+                  {liveProximity.details.join(' · ')}
+                </p>
+              </div>
+            )}
+
+            <button type="submit" className="bay-btn bay-btn-primary w-full min-h-[52px] text-base">
+              <Check className="w-5 h-5" />
+              Salvar {currentSlot.label}
+            </button>
+          </form>
+        )}
+      </div>
+    </motion.div>
+  );
+};

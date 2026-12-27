@@ -1,0 +1,1933 @@
+import { create } from 'zustand';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import type { BayGymAvatarId } from '@/components/avatar/BayGymAvatars';
+import {
+  buildLocalDeterministicInsight,
+  createGeminiClient,
+  DEFAULT_FAST_MODEL,
+  DEFAULT_PROTOCOL_MODEL,
+  estimateMealFromPhotoOrText,
+  generateAvatarInsight,
+  generateInitialProtocol,
+  processPendingMealQueue,
+  queueOfflineMealEstimation,
+  replanFromProfile,
+  runPeriodicReview,
+  testGeminiApiKey,
+  type AvatarContextSummary,
+  type MealEstimationResult,
+} from '@/core/ai';
+import { createDemoPlanoAtivoV1_1 } from '@/core/catalog/demoPlan';
+import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
+import {
+  computeDailyThemeMode,
+  computeLevelFromXp,
+  computeReviewAggregates,
+  computeWorkoutXp,
+  evaluatePainGate,
+  resolveDailyPlan,
+  upgradeV1ToV1_1,
+  validatePlanoAtivo,
+  type PainGateAdvisory,
+  type PhysiologicalThemeMode,
+  type ResolvedDayPlan,
+  type ResolvedSession,
+} from '@/core/engine';
+import {
+  createDefaultGamificationState,
+  createHyproRepository,
+  exportBackupJson,
+  secureKeyStore,
+  validateAndImportBackupJson,
+  type BackupImportSummary,
+  type HyproRepository,
+} from '@/core/storage';
+import type {
+  ActiveTimerSnapshot,
+  AvatarInsight,
+  CardioLog,
+  DailyCheckinLog,
+  DisabledExerciseRecord,
+  ExerciseExecutionLog,
+  GamificationEvent,
+  GamificationState,
+  HydrationLog,
+  MealFavorite,
+  MealLog,
+  PendingAiQueueItem,
+  PlanVersionRecord,
+  SetLog,
+  SleepLog,
+  UserProfile,
+  WorkoutSessionLog,
+} from '@/core/types/logs';
+import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
+
+export type BayGymTabId = 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin';
+
+const AVATAR_STORAGE_KEY = 'baygym_avatar_id';
+const REST_NOTIFICATION_ID = 42001;
+
+let repoInstance: HyproRepository | null = null;
+function getRepo(): HyproRepository {
+  if (!repoInstance) {
+    repoInstance = createHyproRepository();
+  }
+  return repoInstance;
+}
+
+export function setBayGymRepositoryForTesting(repo: HyproRepository | null): void {
+  repoInstance = repo;
+}
+
+export function getTodayIsoLocal(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysIso(baseIso: string, deltaDays: number): string {
+  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+function genId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function readStoredAvatar(): BayGymAvatarId {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const val = window.localStorage.getItem(AVATAR_STORAGE_KEY) as BayGymAvatarId | null;
+      if (val) return val;
+    }
+  } catch {
+    // ignore
+  }
+  return 'care';
+}
+
+function persistStoredAvatar(id: BayGymAvatarId): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(AVATAR_STORAGE_KEY, id);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function triggerBayHaptic(kind: 'light' | 'medium' | 'heavy' = 'medium'): Promise<void> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const style =
+        kind === 'light'
+          ? ImpactStyle.Light
+          : kind === 'heavy'
+            ? ImpactStyle.Heavy
+            : ImpactStyle.Medium;
+      await Haptics.impact({ style });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(kind === 'heavy' ? 40 : kind === 'medium' ? 22 : 12);
+    }
+  } catch {
+    // safe no-op on unsupported environments
+  }
+}
+
+export async function scheduleRestEndNotification(
+  delaySec: number,
+  exerciseName: string
+): Promise<void> {
+  if (delaySec <= 0) return;
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') {
+      const req = await LocalNotifications.requestPermissions();
+      if (req.display !== 'granted') return;
+    }
+    await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: REST_NOTIFICATION_ID,
+          title: 'BayGym — Descanso concluído! 👊',
+          body: `Hora da próxima série de ${exerciseName}.`,
+          schedule: { at: new Date(Date.now() + delaySec * 1000) },
+          smallIcon: 'ic_stat_icon_config_sample',
+        },
+      ],
+    });
+  } catch {
+    // safe no-op on Web/jsdom
+  }
+}
+
+export async function cancelRestEndNotification(): Promise<void> {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
+  } catch {
+    // safe no-op
+  }
+}
+
+export type OnboardingProfileInput = Omit<
+  UserProfile,
+  'id' | 'modelo_agente_protocolo' | 'modelo_assistente_rapido' | 'created_at' | 'updated_at'
+>;
+
+interface DerivedAnalytics {
+  resolvedDay: ResolvedDayPlan | null;
+  painAdvisories: Record<string, PainGateAdvisory>;
+  doubleProgressionReady: Record<string, boolean>;
+  themeMode: PhysiologicalThemeMode;
+  reviewDue: boolean;
+}
+
+function resolveSessionById(
+  plan: PlanoAtivo,
+  dateIso: string,
+  sessaoId: string,
+  lastLoads: Record<string, number>,
+  disabledIds: Set<string>
+): ResolvedSession | null {
+  const targetSession = plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.find(
+    (s) => s.sessao_id === sessaoId
+  );
+  if (!targetSession) return null;
+
+  // Reuse resolveDailyPlan by finding any date matching targetSession.dia_semana within the same week
+  const dayOrder: DayOfWeek[] = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+  const currentDayIdx = new Date(`${dateIso.slice(0, 10)}T12:00:00Z`).getUTCDay();
+  const targetDayIdx = dayOrder.indexOf(targetSession.dia_semana);
+  const offset = targetDayIdx >= 0 ? targetDayIdx - currentDayIdx : 0;
+  const matchedDateIso = addDaysIso(dateIso, offset);
+
+  const resolved = resolveDailyPlan(plan, matchedDateIso, lastLoads, disabledIds);
+  if (resolved.session && resolved.session.sessao_id === sessaoId) {
+    return resolved.session;
+  }
+
+  // Fallback direct mapping if multiple sessions share or differ from schedule slot
+  return {
+    sessao_id: targetSession.sessao_id,
+    nome: targetSession.nome,
+    dia_semana: targetSession.dia_semana,
+    duracao_alvo_min: targetSession.duracao_alvo_min,
+    exercicios: targetSession.exercicios.map((ex) => {
+      const lastLoad = lastLoads[ex.exercicio_id] ?? null;
+      return {
+        ...ex,
+        series_alvo: ex.series_validas_base,
+        delta_semanal: 0,
+        aquecimento_resolvido: ex.series_aquecimento_sugeridas.map((w) => ({
+          ...w,
+          carga_sugerida_kg:
+            lastLoad !== null ? Math.round(((lastLoad * w.pct_carga_trabalho) / 100) * 2) / 2 : null,
+        })),
+        ultima_carga_kg: lastLoad,
+        isDisabled: disabledIds.has(ex.exercicio_id),
+      };
+    }),
+  };
+}
+
+function computeDerived(params: {
+  plan: PlanoAtivo | null;
+  todayIso: string;
+  lastWorkingLoads: Record<string, number>;
+  disabledExercises: DisabledExerciseRecord[];
+  workoutSessions: WorkoutSessionLog[];
+  exerciseExecutions: ExerciseExecutionLog[];
+  setLogs: SetLog[];
+  recentSleepLogs: SleepLog[];
+  todayCheckin: DailyCheckinLog | null;
+}): DerivedAnalytics {
+  if (!params.plan) {
+    return {
+      resolvedDay: null,
+      painAdvisories: {},
+      doubleProgressionReady: {},
+      themeMode: 'turbo',
+      reviewDue: false,
+    };
+  }
+
+  const disabledSet = new Set(params.disabledExercises.map((d) => d.exercicio_id));
+  const resolvedDay = resolveDailyPlan(
+    params.plan,
+    params.todayIso,
+    params.lastWorkingLoads,
+    disabledSet
+  );
+
+  // Build pain advisories & double progression signals per exercise
+  const sessionDateById = new Map(params.workoutSessions.map((ws) => [ws.id, ws.date]));
+  const setsByExec = new Map<string, SetLog[]>();
+  for (const s of params.setLogs) {
+    const arr = setsByExec.get(s.exercise_execution_id) ?? [];
+    arr.push(s);
+    setsByExec.set(s.exercise_execution_id, arr);
+  }
+
+  const samplesByEx = new Map<string, Array<{ date: string; dor_0_10: number | null; red_flags: SetLog['red_flags'] }>>();
+  const latestCompletedByEx = new Map<string, { date: string; exec: ExerciseExecutionLog; sets: SetLog[] }>();
+
+  for (const exec of params.exerciseExecutions) {
+    const date = sessionDateById.get(exec.session_id) ?? params.todayIso;
+    const exId = exec.substituted_exercicio_id ?? exec.exercicio_id;
+    const sets = setsByExec.get(exec.id) ?? [];
+
+    const samples = samplesByEx.get(exId) ?? [];
+    for (const s of sets) {
+      if (s.dor_0_10 !== null || (s.red_flags && s.red_flags.length > 0)) {
+        samples.push({ date, dor_0_10: s.dor_0_10, red_flags: s.red_flags ?? [] });
+      }
+    }
+    samplesByEx.set(exId, samples);
+
+    if (!exec.concluido_direto && exec.substituted_exercicio_id === null) {
+      const working = sets.filter((s) => s.tipo_serie === 'trabalho' && s.status_serie === 'concluida');
+      if (working.length > 0) {
+        const prev = latestCompletedByEx.get(exec.exercicio_id);
+        if (!prev || date >= prev.date) {
+          latestCompletedByEx.set(exec.exercicio_id, { date, exec, sets });
+        }
+      }
+    }
+  }
+
+  const painAdvisories: Record<string, PainGateAdvisory> = {};
+  let hasPainWarning = false;
+  for (const [exId, samples] of samplesByEx.entries()) {
+    const advisory = evaluatePainGate(exId, samples);
+    painAdvisories[exId] = advisory;
+    if (advisory.zone === 'amarelo' || advisory.zone === 'vermelho') {
+      hasPainWarning = true;
+    }
+  }
+
+  const doubleProgressionReady: Record<string, boolean> = {};
+  let hasDoubleProgression = false;
+  for (const [exId, rec] of latestCompletedByEx.entries()) {
+    const working = rec.sets.filter((s) => s.tipo_serie === 'trabalho' && s.status_serie === 'concluida');
+    const ready =
+      working.length >= rec.exec.prescribed_sets &&
+      working.every(
+        (s) =>
+          s.reps_feitas !== null &&
+          s.reps_feitas >= rec.exec.prescribed_reps_max &&
+          s.rir_real !== null &&
+          s.rir_real >= rec.exec.prescribed_rir_min &&
+          s.rir_real <= rec.exec.prescribed_rir_max &&
+          s.amplitude_rom === 'completa'
+      );
+    doubleProgressionReady[exId] = ready;
+    if (ready) hasDoubleProgression = true;
+  }
+
+  const last7Sleep = params.recentSleepLogs.slice(-7);
+  const lowQualityDays = last7Sleep.filter((s) => s.qualidade_sono <= 2).length;
+  const latestSleep = last7Sleep[last7Sleep.length - 1];
+  const sleepBelowMin = Boolean(
+    latestSleep && latestSleep.horas_sono < resolvedDay.sleepMeta.min
+  );
+  const highFatigue = Boolean(
+    params.todayCheckin?.fadiga_1_5 !== null &&
+      params.todayCheckin?.fadiga_1_5 !== undefined &&
+      params.todayCheckin.fadiga_1_5 >= 4
+  );
+
+  const themeMode = computeDailyThemeMode({
+    hasPainWarning,
+    lowSleepQualityAlert: lowQualityDays >= 3,
+    sleepBelowMin,
+    highFatigue,
+    isDeloadActive: Boolean(resolvedDay.overrideActive && resolvedDay.overrideApplied?.tipo === 'deload'),
+    isCalibrationWeek: resolvedDay.incluirCalibracaoRir,
+    hasDoubleProgressionReady: hasDoubleProgression,
+  });
+
+  const reviewDue = params.todayIso >= params.plan.data_proxima_revisao.slice(0, 10);
+
+  return {
+    resolvedDay,
+    painAdvisories,
+    doubleProgressionReady,
+    themeMode,
+    reviewDue,
+  };
+}
+
+function buildAvatarSummary(state: {
+  userProfile: UserProfile | null;
+  todayIso: string;
+  gamification: GamificationState;
+  resolvedDay: ResolvedDayPlan | null;
+  painAdvisories: Record<string, PainGateAdvisory>;
+  doubleProgressionReady: Record<string, boolean>;
+  recentSleepLogs: SleepLog[];
+  todayHydrationLogs: HydrationLog[];
+  todayMeals: MealLog[];
+  todayCheckin: DailyCheckinLog | null;
+  activePlan: PlanoAtivo | null;
+}): AvatarContextSummary {
+  const redPain = Object.values(state.painAdvisories).find((a) => a.zone === 'vermelho');
+  const yellowPain = Object.values(state.painAdvisories).find((a) => a.zone === 'amarelo');
+  const worstPain = redPain ?? yellowPain;
+  const painExName = worstPain
+    ? getCatalogExercise(worstPain.exercicio_id)?.nome ?? worstPain.exercicio_id
+    : null;
+
+  const prExId = Object.entries(state.doubleProgressionReady).find(([, ready]) => ready)?.[0];
+  const prExName = prExId ? getCatalogExercise(prExId)?.nome ?? prExId : null;
+
+  const sleep7 = state.recentSleepLogs.slice(-7);
+  const avgSleep =
+    sleep7.length > 0 ? sleep7.reduce((acc, s) => acc + s.horas_sono, 0) / sleep7.length : null;
+
+  const waterToday = state.todayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0);
+  const waterPct =
+    state.resolvedDay && state.resolvedDay.hydrationMetaMl > 0
+      ? Math.round((waterToday / state.resolvedDay.hydrationMetaMl) * 100)
+      : null;
+
+  const protToday = state.todayMeals.reduce((acc, m) => acc + m.proteina_g, 0);
+  const protPct =
+    state.resolvedDay && state.resolvedDay.nutrition.proteina_g > 0
+      ? Math.round((protToday / state.resolvedDay.nutrition.proteina_g) * 100)
+      : null;
+
+  let daysUntilNextReview: number | null = null;
+  if (state.activePlan) {
+    const todayMs = Date.parse(`${state.todayIso}T00:00:00Z`);
+    const nextMs = Date.parse(`${state.activePlan.data_proxima_revisao.slice(0, 10)}T00:00:00Z`);
+    daysUntilNextReview = Math.round((nextMs - todayMs) / 86_400_000);
+  }
+
+  return {
+    userName: state.userProfile?.nome,
+    dateIso: state.todayIso,
+    streakDays: state.gamification.current_streak_days,
+    level: state.gamification.level,
+    prAchievedRecently: Boolean(prExId),
+    prExerciseName: prExName,
+    isDeloadActive: Boolean(
+      state.resolvedDay?.overrideActive && state.resolvedDay?.overrideApplied?.tipo === 'deload'
+    ),
+    calibracaoRirPendente: Boolean(state.resolvedDay?.incluirCalibracaoRir),
+    painAlertZone: worstPain?.zone ?? 'verde',
+    painExerciseName: painExName,
+    averageSleepHours7d: avgSleep,
+    hydrationPctToday: waterPct,
+    proteinPctToday: protPct,
+    daysUntilNextReview,
+    fatigueMedian1to5: state.todayCheckin?.fadiga_1_5 ?? null,
+  };
+}
+
+export interface BayGymState {
+  initialized: boolean;
+  loading: boolean;
+  error: string | null;
+  todayIso: string;
+  activeTab: BayGymTabId;
+  selectedAvatarId: BayGymAvatarId;
+  hasGeminiKey: boolean;
+
+  userProfile: UserProfile | null;
+  activePlan: PlanoAtivo | null;
+  planVersions: PlanVersionRecord[];
+  resolvedDay: ResolvedDayPlan | null;
+  selectedSessionId: string | null;
+  disabledExercises: DisabledExerciseRecord[];
+  lastWorkingLoads: Record<string, number>;
+
+  workoutSessions: WorkoutSessionLog[];
+  exerciseExecutions: ExerciseExecutionLog[];
+  setLogs: SetLog[];
+  activeWorkoutSession: WorkoutSessionLog | null;
+  activeExerciseExecutionId: string | null;
+  activeTimer: ActiveTimerSnapshot | null;
+
+  painAdvisories: Record<string, PainGateAdvisory>;
+  doubleProgressionReady: Record<string, boolean>;
+
+  todayCardioLogs: CardioLog[];
+  allCardioLogs: CardioLog[];
+  todayMeals: MealLog[];
+  yesterdayMeals: MealLog[];
+  mealFavorites: MealFavorite[];
+  pendingAiQueue: PendingAiQueueItem[];
+  todayHydrationLogs: HydrationLog[];
+  todaySleepLog: SleepLog | null;
+  recentSleepLogs: SleepLog[];
+  todayCheckin: DailyCheckinLog | null;
+  recentCheckins: DailyCheckinLog[];
+
+  gamification: GamificationState;
+  gamificationEvents: GamificationEvent[];
+  avatarInsights: AvatarInsight[];
+  themeMode: PhysiologicalThemeMode;
+  reviewDue: boolean;
+  settingsOpen: boolean;
+  reviewOpen: boolean;
+
+  // Navigation & UI
+  init: () => Promise<void>;
+  setActiveTab: (tab: BayGymTabId) => void;
+  setSelectedAvatar: (id: BayGymAvatarId) => void;
+  setSettingsOpen: (open: boolean) => void;
+  setReviewOpen: (open: boolean) => void;
+  clearError: () => void;
+
+  // API Key & Onboarding
+  testApiKey: (apiKey: string) => Promise<{ ok: boolean; error?: string }>;
+  saveApiKey: (apiKey: string) => Promise<void>;
+  clearApiKey: () => Promise<void>;
+  completeOnboardingWithDemo: (profileInput: OnboardingProfileInput) => Promise<void>;
+  completeOnboardingWithGemini: (
+    profileInput: OnboardingProfileInput,
+    apiKey: string
+  ) => Promise<void>;
+  importPlanJsonOrBackup: (rawJson: string) => Promise<{ kind: 'backup' | 'plan'; summary: string }>;
+
+  // Workout Lifecycle
+  selectSessionForToday: (sessaoId: string) => void;
+  getEffectiveSessionForToday: () => ResolvedSession | null;
+  ensureActiveWorkoutSession: (sessaoId?: string) => Promise<WorkoutSessionLog | null>;
+  openExerciseRunner: (executionId: string | null) => void;
+  reorderExercise: (executionId: string, direction: 'up' | 'down') => Promise<void>;
+  swapExerciseForToday: (
+    executionId: string,
+    newExercicioId: string,
+    reason?: string
+  ) => Promise<void>;
+  completeExerciseDirect: (executionId: string) => Promise<void>;
+  toggleExerciseDisabled: (exercicioId: string, disabled: boolean, motivo?: string) => Promise<void>;
+  startSetTimer: (executionId: string, setIndex: number, targetSec?: number) => Promise<ActiveTimerSnapshot>;
+  finishSetAndStartRest: (
+    executionId: string,
+    setIndex: number,
+    targetRestSec: number,
+    exerciseName: string
+  ) => Promise<ActiveTimerSnapshot>;
+  clearActiveTimer: () => Promise<void>;
+  logSet: (
+    setLog: SetLog,
+    target: { rirMin: number; rirMax: number; restSeg: number }
+  ) => Promise<void>;
+  finishWorkoutSession: () => Promise<void>;
+
+  // Cardio
+  startCardioTimer: (targetMin: number) => Promise<ActiveTimerSnapshot>;
+  toggleCardioTimerPause: () => Promise<ActiveTimerSnapshot | null>;
+  saveCardioLog: (log: Omit<CardioLog, 'id'>) => Promise<CardioLog>;
+
+  // Meals / Macros
+  addMealLog: (meal: Omit<MealLog, 'id' | 'logged_at'>) => Promise<MealLog>;
+  deleteMealLog: (id: string) => Promise<void>;
+  estimateMealWithAi: (params: {
+    imageBase64?: string;
+    mimeType?: string;
+    textDescription?: string;
+  }) => Promise<MealEstimationResult | { queuedOffline: true; item: PendingAiQueueItem }>;
+  copyYesterdayMeals: () => Promise<number>;
+  saveMealFavorite: (fav: Omit<MealFavorite, 'id' | 'created_at'>) => Promise<MealFavorite>;
+  deleteMealFavorite: (id: string) => Promise<void>;
+  syncPendingAiQueue: () => Promise<{ processed: number; failed: number }>;
+
+  // Hydration, Sleep & Check-in
+  addHydration: (aguaMl: number, modo?: 'copos' | 'estimativa_fim_dia') => Promise<void>;
+  saveSleepLog: (horas: number, qualidade: 1 | 2 | 3 | 4 | 5, observacao?: string) => Promise<void>;
+  saveDailyCheckin: (input: Partial<Omit<DailyCheckinLog, 'id' | 'date'>>) => Promise<void>;
+
+  // Gamification & Avatar
+  awardXp: (
+    category: GamificationEvent['category'],
+    xp: number,
+    label: string,
+    precisionBonus?: boolean,
+    badgeToUnlock?: string
+  ) => Promise<void>;
+  requestAvatarInsight: (useGemini?: boolean) => Promise<AvatarInsight>;
+
+  // Periodic Review, Replan & Backup
+  runPeriodicReviewWithAi: () => Promise<{
+    plan: PlanoAtivo;
+    reportMarkdown: string;
+    summaryDiffMarkdown: string;
+  }>;
+  replanFromProfileWithAi: (updatedProfile: UserProfile) => Promise<{
+    plan: PlanoAtivo;
+    summaryDiffMarkdown: string;
+  }>;
+  updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
+  exportBackup: () => Promise<string>;
+  importBackup: (rawJson: string) => Promise<BackupImportSummary>;
+}
+
+export const useBayGymStore = create<BayGymState>((set, get) => ({
+  initialized: false,
+  loading: false,
+  error: null,
+  todayIso: getTodayIsoLocal(),
+  activeTab: 'treino',
+  selectedAvatarId: readStoredAvatar(),
+  hasGeminiKey: false,
+
+  userProfile: null,
+  activePlan: null,
+  planVersions: [],
+  resolvedDay: null,
+  selectedSessionId: null,
+  disabledExercises: [],
+  lastWorkingLoads: {},
+
+  workoutSessions: [],
+  exerciseExecutions: [],
+  setLogs: [],
+  activeWorkoutSession: null,
+  activeExerciseExecutionId: null,
+  activeTimer: null,
+
+  painAdvisories: {},
+  doubleProgressionReady: {},
+
+  todayCardioLogs: [],
+  allCardioLogs: [],
+  todayMeals: [],
+  yesterdayMeals: [],
+  mealFavorites: [],
+  pendingAiQueue: [],
+  todayHydrationLogs: [],
+  todaySleepLog: null,
+  recentSleepLogs: [],
+  todayCheckin: null,
+  recentCheckins: [],
+
+  gamification: createDefaultGamificationState(),
+  gamificationEvents: [],
+  avatarInsights: [],
+  themeMode: 'turbo',
+  reviewDue: false,
+  settingsOpen: false,
+  reviewOpen: false,
+
+  init: async () => {
+    set({ loading: true, error: null });
+    try {
+      const repo = getRepo();
+      const todayIso = getTodayIsoLocal();
+      const yesterdayIso = addDaysIso(todayIso, -1);
+
+      const [
+        hasGeminiKey,
+        userProfile,
+        planVersions,
+        activePlanRec,
+        disabledExercises,
+        lastWorkingLoads,
+        workoutSessions,
+        exerciseExecutions,
+        setLogs,
+        allCardioLogs,
+        todayMeals,
+        yesterdayMeals,
+        mealFavorites,
+        pendingAiQueue,
+        todayHydrationLogs,
+        recentSleepLogs,
+        recentCheckins,
+        gamification,
+        gamificationEvents,
+        avatarInsights,
+        activeTimer,
+      ] = await Promise.all([
+        secureKeyStore.hasGeminiApiKey(),
+        repo.getUserProfile(),
+        repo.getPlanVersions(),
+        repo.getActivePlanVersion(),
+        repo.getDisabledExercises(),
+        repo.getLastWorkingLoadsByExercise(),
+        repo.getWorkoutSessions(),
+        repo.getAllExerciseExecutions(),
+        repo.getAllSetLogs(),
+        repo.getCardioLogs(),
+        repo.getMealLogs(todayIso, todayIso),
+        repo.getMealLogs(yesterdayIso, yesterdayIso),
+        repo.getMealFavorites(),
+        repo.getPendingAiQueue(),
+        repo.getHydrationLogs(todayIso, todayIso),
+        repo.getSleepLogs(),
+        repo.getDailyCheckins(),
+        repo.getGamificationState(),
+        repo.getGamificationEvents(),
+        repo.getAvatarInsights(10),
+        repo.getActiveTimer(),
+      ]);
+
+      let activePlan: PlanoAtivo | null = null;
+      if (activePlanRec) {
+        try {
+          const parsed = JSON.parse(activePlanRec.plan_json) as PlanoAtivo;
+          activePlan = parsed.schema_version === '1.1.0' ? parsed : upgradeV1ToV1_1(parsed);
+        } catch {
+          activePlan = null;
+        }
+      }
+
+      const todayCardioLogs = allCardioLogs.filter((c) => c.date.slice(0, 10) === todayIso);
+      const todaySleepLog = recentSleepLogs.find((s) => s.date.slice(0, 10) === todayIso) ?? null;
+      const todayCheckin = recentCheckins.find((c) => c.date.slice(0, 10) === todayIso) ?? null;
+
+      // Resume any in-progress session from today
+      const activeWorkoutSession =
+        workoutSessions.find(
+          (ws) => ws.date.slice(0, 10) === todayIso && ws.status === 'in_progress'
+        ) ??
+        workoutSessions.find(
+          (ws) => ws.date.slice(0, 10) === todayIso && ws.status === 'completed'
+        ) ??
+        null;
+
+      const derived = computeDerived({
+        plan: activePlan,
+        todayIso,
+        lastWorkingLoads,
+        disabledExercises,
+        workoutSessions,
+        exerciseExecutions,
+        setLogs,
+        recentSleepLogs,
+        todayCheckin,
+      });
+
+      const selectedSessionId =
+        activeWorkoutSession?.sessao_id ?? derived.resolvedDay?.session?.sessao_id ?? null;
+
+      let insights = avatarInsights;
+      if (insights.length === 0 && activePlan) {
+        const localInsight = buildLocalDeterministicInsight(
+          buildAvatarSummary({
+            userProfile,
+            todayIso,
+            gamification,
+            resolvedDay: derived.resolvedDay,
+            painAdvisories: derived.painAdvisories,
+            doubleProgressionReady: derived.doubleProgressionReady,
+            recentSleepLogs,
+            todayHydrationLogs,
+            todayMeals,
+            todayCheckin,
+            activePlan,
+          })
+        );
+        await repo.saveAvatarInsight(localInsight);
+        insights = [localInsight];
+      }
+
+      set({
+        initialized: true,
+        loading: false,
+        todayIso,
+        hasGeminiKey,
+        userProfile,
+        activePlan,
+        planVersions,
+        resolvedDay: derived.resolvedDay,
+        selectedSessionId,
+        disabledExercises,
+        lastWorkingLoads,
+        workoutSessions,
+        exerciseExecutions,
+        setLogs,
+        activeWorkoutSession,
+        activeTimer,
+        painAdvisories: derived.painAdvisories,
+        doubleProgressionReady: derived.doubleProgressionReady,
+        todayCardioLogs,
+        allCardioLogs,
+        todayMeals,
+        yesterdayMeals,
+        mealFavorites,
+        pendingAiQueue,
+        todayHydrationLogs,
+        todaySleepLog,
+        recentSleepLogs,
+        todayCheckin,
+        recentCheckins,
+        gamification,
+        gamificationEvents,
+        avatarInsights: insights,
+        themeMode: derived.themeMode,
+        reviewDue: derived.reviewDue,
+      });
+    } catch (err) {
+      set({
+        initialized: true,
+        loading: false,
+        error: err instanceof Error ? err.message : 'Erro ao inicializar o BayGym.',
+      });
+    }
+  },
+
+  setActiveTab: (tab) => set({ activeTab: tab }),
+
+  setSelectedAvatar: (id) => {
+    persistStoredAvatar(id);
+    set({ selectedAvatarId: id });
+  },
+
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
+  setReviewOpen: (open) => set({ reviewOpen: open }),
+  clearError: () => set({ error: null }),
+
+  testApiKey: async (apiKey) => {
+    return testGeminiApiKey(apiKey);
+  },
+
+  saveApiKey: async (apiKey) => {
+    await secureKeyStore.setGeminiApiKey(apiKey);
+    const has = await secureKeyStore.hasGeminiApiKey();
+    set({ hasGeminiKey: has });
+  },
+
+  clearApiKey: async () => {
+    await secureKeyStore.clearGeminiApiKey();
+    set({ hasGeminiKey: false });
+  },
+
+  completeOnboardingWithDemo: async (profileInput) => {
+    set({ loading: true, error: null });
+    try {
+      const repo = getRepo();
+      const nowIso = new Date().toISOString();
+      const todayIso = getTodayIsoLocal();
+
+      const profile: UserProfile = {
+        ...profileInput,
+        id: 'default',
+        modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
+        modelo_assistente_rapido: DEFAULT_FAST_MODEL,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const demoPlan = createDemoPlanoAtivoV1_1(todayIso);
+      demoPlan.intervalo_revisao_dias = Math.max(7, profile.intervalo_revisao_dias || 20);
+      demoPlan.data_proxima_revisao = addDaysIso(todayIso, demoPlan.intervalo_revisao_dias);
+      demoPlan.perfil_resumo.objetivo_principal =
+        profile.objetivo_principal || demoPlan.perfil_resumo.objetivo_principal;
+      demoPlan.perfil_resumo.meta_objetivo = profile.meta_objetivo;
+      demoPlan.perfil_resumo.nivel_experiencia = profile.nivel_experiencia;
+      demoPlan.perfil_resumo.peso_referencia_kg = profile.peso_inicial_kg;
+      demoPlan.perfil_resumo.gordura_corporal_estimada_pct =
+        profile.gordura_corporal_estimada_pct;
+      demoPlan.perfil_resumo.altura_cm = profile.altura_cm;
+      demoPlan.perfil_resumo.sexo = profile.sexo;
+      demoPlan.perfil_resumo.equipamentos = profile.equipamentos;
+      demoPlan.perfil_resumo.restricoes_movimento = profile.restricoes_movimento;
+      if (!profile.usa_creatina) {
+        demoPlan.mesociclo_ativo.metas_diarias_e_por_serie.suplementacao_diaria = [];
+        demoPlan.estado_controle.data_inicio_creatina = null;
+      } else {
+        demoPlan.estado_controle.data_inicio_creatina =
+          profile.data_inicio_creatina || todayIso;
+      }
+
+      const check = validatePlanoAtivo(demoPlan, { enforceCatalog: true });
+      if (!check.valid || !check.plan) {
+        throw new Error(`Erro no protocolo modelo: ${check.errors.join('; ')}`);
+      }
+
+      await repo.saveUserProfile(profile);
+      await repo.savePlanVersion({
+        id: genId('plan_v1'),
+        version: check.plan.versao,
+        schema_version: check.plan.schema_version,
+        created_at: nowIso,
+        next_review_date: check.plan.data_proxima_revisao,
+        trigger_event: 'planejamento_inicial',
+        plan_json: JSON.stringify(check.plan),
+        report_markdown:
+          'Protocolo modelo PPLUL 5x v1.1.0 pronto para uso offline no BayGym.',
+        summary_diff_markdown: 'Versão inicial instalada.',
+        is_active: true,
+      });
+
+      await get().init();
+    } catch (err) {
+      set({
+        loading: false,
+        error: err instanceof Error ? err.message : 'Falha ao inicializar o protocolo modelo.',
+      });
+      throw err;
+    }
+  },
+
+  completeOnboardingWithGemini: async (profileInput, apiKey) => {
+    set({ loading: true, error: null });
+    try {
+      const repo = getRepo();
+      const nowIso = new Date().toISOString();
+      await secureKeyStore.setGeminiApiKey(apiKey);
+
+      const profile: UserProfile = {
+        ...profileInput,
+        id: 'default',
+        modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
+        modelo_assistente_rapido: DEFAULT_FAST_MODEL,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const transport = createGeminiClient(apiKey);
+      const result = await generateInitialProtocol({
+        profile,
+        transport,
+        model: profile.modelo_agente_protocolo,
+      });
+
+      await repo.saveUserProfile(profile);
+      await repo.savePlanVersion({
+        id: genId('plan_v1'),
+        version: result.plan.versao,
+        schema_version: result.plan.schema_version,
+        created_at: nowIso,
+        next_review_date: result.plan.data_proxima_revisao,
+        trigger_event: 'planejamento_inicial',
+        plan_json: JSON.stringify(result.plan),
+        report_markdown: result.summaryMarkdown,
+        summary_diff_markdown: 'Protocolo v1 gerado pelo Agente Científico Gemini.',
+        is_active: true,
+      });
+
+      await get().init();
+    } catch (err) {
+      set({
+        loading: false,
+        error: err instanceof Error ? err.message : 'Falha ao gerar protocolo com Gemini.',
+      });
+      throw err;
+    }
+  },
+
+  importPlanJsonOrBackup: async (rawJson) => {
+    set({ loading: true, error: null });
+    try {
+      const repo = getRepo();
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+
+      if (parsed && typeof parsed === 'object' && 'backup_version' in parsed && 'data' in parsed) {
+        const summary = await validateAndImportBackupJson(repo, rawJson);
+        await get().init();
+        return {
+          kind: 'backup',
+          summary: `Backup restaurado: ${summary.planVersionsCount} versão(ões), ${summary.workoutsCount} treino(s).`,
+        };
+      }
+
+      const upgraded =
+        parsed && parsed.schema_version === '1.0.0' ? upgradeV1ToV1_1(parsed) : parsed;
+      const check = validatePlanoAtivo(upgraded, { enforceCatalog: false });
+      if (!check.valid || !check.plan) {
+        throw new Error(`Plano inválido: ${check.errors.join('; ')}`);
+      }
+
+      const nowIso = new Date().toISOString();
+      const existingProfile = await repo.getUserProfile();
+      if (!existingProfile) {
+        const pr = check.plan.perfil_resumo;
+        await repo.saveUserProfile({
+          id: 'default',
+          nome: 'Atleta BayGym',
+          idade: 28,
+          sexo: pr.sexo ?? 'masculino',
+          altura_cm: pr.altura_cm ?? null,
+          peso_inicial_kg: pr.peso_referencia_kg ?? null,
+          gordura_corporal_estimada_pct: pr.gordura_corporal_estimada_pct ?? null,
+          objetivo_principal: pr.objetivo_principal,
+          meta_objetivo: pr.meta_objetivo ?? null,
+          nivel_experiencia: pr.nivel_experiencia,
+          disponibilidade_dias_semana_lista: pr.disponibilidade_dias_semana_lista,
+          duracao_sessao_min: pr.duracao_sessao_min,
+          duracao_por_dia_min: pr.duracao_por_dia_min ?? null,
+          janela_horario_preferencial: pr.janela_horario_preferencial ?? null,
+          equipamentos: pr.equipamentos ?? 'Academia completa',
+          restricoes_movimento: pr.restricoes_movimento ?? [],
+          preferencias_rotina: '',
+          intervalo_revisao_dias: check.plan.intervalo_revisao_dias || 20,
+          data_inicio_creatina: check.plan.estado_controle.data_inicio_creatina ?? null,
+          usa_creatina: check.plan.mesociclo_ativo.metas_diarias_e_por_serie.suplementacao_diaria.length > 0,
+          modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
+          modelo_assistente_rapido: DEFAULT_FAST_MODEL,
+          created_at: nowIso,
+          updated_at: nowIso,
+        });
+      }
+
+      await repo.savePlanVersion({
+        id: genId(`plan_v${check.plan.versao}`),
+        version: check.plan.versao,
+        schema_version: check.plan.schema_version,
+        created_at: nowIso,
+        next_review_date: check.plan.data_proxima_revisao,
+        trigger_event: 'planejamento_inicial',
+        plan_json: JSON.stringify(check.plan),
+        report_markdown: 'Plano importado manualmente via JSON.',
+        summary_diff_markdown: `Versão v${check.plan.versao} importada.`,
+        is_active: true,
+      });
+
+      await get().init();
+      return {
+        kind: 'plan',
+        summary: `Plano v${check.plan.versao} (${check.plan.mesociclo_ativo.nome}) importado com sucesso!`,
+      };
+    } catch (err) {
+      set({
+        loading: false,
+        error: err instanceof Error ? err.message : 'Erro ao importar JSON.',
+      });
+      throw err;
+    }
+  },
+
+  selectSessionForToday: (sessaoId) => {
+    set({ selectedSessionId: sessaoId });
+  },
+
+  getEffectiveSessionForToday: () => {
+    const state = get();
+    if (!state.activePlan) return null;
+    const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
+
+    if (
+      state.selectedSessionId &&
+      state.resolvedDay?.session?.sessao_id !== state.selectedSessionId
+    ) {
+      return resolveSessionById(
+        state.activePlan,
+        state.todayIso,
+        state.selectedSessionId,
+        state.lastWorkingLoads,
+        disabledSet
+      );
+    }
+
+    return state.resolvedDay?.session ?? null;
+  },
+
+  ensureActiveWorkoutSession: async (sessaoIdOverride) => {
+    const state = get();
+    if (!state.activePlan) return null;
+
+    const targetSessaoId =
+      sessaoIdOverride ??
+      state.selectedSessionId ??
+      state.resolvedDay?.session?.sessao_id ??
+      null;
+    if (!targetSessaoId) return null;
+
+    if (
+      state.activeWorkoutSession &&
+      state.activeWorkoutSession.date === state.todayIso &&
+      state.activeWorkoutSession.sessao_id === targetSessaoId &&
+      state.activeWorkoutSession.status === 'in_progress'
+    ) {
+      return state.activeWorkoutSession;
+    }
+
+    const repo = getRepo();
+    const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
+    const resolvedSession = resolveSessionById(
+      state.activePlan,
+      state.todayIso,
+      targetSessaoId,
+      state.lastWorkingLoads,
+      disabledSet
+    );
+    if (!resolvedSession) return null;
+
+    const sessionLog: WorkoutSessionLog = {
+      id: genId('ws'),
+      date: state.todayIso,
+      plan_version: state.activePlan.versao,
+      sessao_id: resolvedSession.sessao_id,
+      started_at: new Date().toISOString(),
+      finished_at: null,
+      tempo_total_treino_min: null,
+      override_type_applied: state.resolvedDay?.overrideActive
+        ? state.resolvedDay.overrideApplied?.tipo ?? null
+        : null,
+      status: 'in_progress',
+    };
+
+    await repo.saveWorkoutSession(sessionLog);
+
+    const newExecs: ExerciseExecutionLog[] = resolvedSession.exercicios.map((ex, idx) => ({
+      id: genId('ex'),
+      session_id: sessionLog.id,
+      exercicio_id: ex.exercicio_id,
+      substituted_exercicio_id: null,
+      substitution_reason: null,
+      ordem_prescrita: ex.ordem || idx + 1,
+      ordem_executada: ex.ordem || idx + 1,
+      concluido_direto: false,
+      prescribed_sets: ex.series_alvo,
+      prescribed_reps_min: ex.reps_alvo_min,
+      prescribed_reps_max: ex.reps_alvo_max,
+      prescribed_rir_min: ex.rir_alvo_min,
+      prescribed_rir_max: ex.rir_alvo_max,
+      prescribed_rest_seg: ex.descanso_alvo_seg,
+    }));
+
+    for (const ex of newExecs) {
+      await repo.saveExerciseExecution(ex);
+    }
+
+    set({
+      activeWorkoutSession: sessionLog,
+      selectedSessionId: resolvedSession.sessao_id,
+      workoutSessions: [...state.workoutSessions, sessionLog],
+      exerciseExecutions: [...state.exerciseExecutions, ...newExecs],
+    });
+
+    return sessionLog;
+  },
+
+  openExerciseRunner: (executionId) => {
+    set({ activeExerciseExecutionId: executionId });
+  },
+
+  reorderExercise: async (executionId, direction) => {
+    const state = get();
+    const session = state.activeWorkoutSession;
+    if (!session) return;
+
+    const sessionExecs = state.exerciseExecutions
+      .filter((e) => e.session_id === session.id)
+      .sort((a, b) => a.ordem_executada - b.ordem_executada);
+
+    const idx = sessionExecs.findIndex((e) => e.id === executionId);
+    if (idx === -1) return;
+
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= sessionExecs.length) return;
+
+    const current = sessionExecs[idx];
+    const neighbor = sessionExecs[swapIdx];
+
+    const updatedCurrent: ExerciseExecutionLog = {
+      ...current,
+      ordem_executada: neighbor.ordem_executada,
+    };
+    const updatedNeighbor: ExerciseExecutionLog = {
+      ...neighbor,
+      ordem_executada: current.ordem_executada,
+    };
+
+    const repo = getRepo();
+    await Promise.all([
+      repo.saveExerciseExecution(updatedCurrent),
+      repo.saveExerciseExecution(updatedNeighbor),
+    ]);
+
+    const nextAll = state.exerciseExecutions.map((e) => {
+      if (e.id === updatedCurrent.id) return updatedCurrent;
+      if (e.id === updatedNeighbor.id) return updatedNeighbor;
+      return e;
+    });
+
+    await triggerBayHaptic('light');
+    set({ exerciseExecutions: nextAll });
+  },
+
+  swapExerciseForToday: async (executionId, newExercicioId, reason = 'Troca pontual no dia') => {
+    const state = get();
+    const target = state.exerciseExecutions.find((e) => e.id === executionId);
+    if (!target) return;
+
+    const updated: ExerciseExecutionLog = {
+      ...target,
+      substituted_exercicio_id: newExercicioId === target.exercicio_id ? null : newExercicioId,
+      substitution_reason: newExercicioId === target.exercicio_id ? null : reason,
+    };
+
+    const repo = getRepo();
+    await repo.saveExerciseExecution(updated);
+    await triggerBayHaptic('medium');
+
+    set({
+      exerciseExecutions: state.exerciseExecutions.map((e) =>
+        e.id === executionId ? updated : e
+      ),
+    });
+  },
+
+  completeExerciseDirect: async (executionId) => {
+    const state = get();
+    const target = state.exerciseExecutions.find((e) => e.id === executionId);
+    if (!target) return;
+
+    const updated: ExerciseExecutionLog = {
+      ...target,
+      concluido_direto: !target.concluido_direto,
+    };
+
+    const repo = getRepo();
+    await repo.saveExerciseExecution(updated);
+
+    set({
+      exerciseExecutions: state.exerciseExecutions.map((e) =>
+        e.id === executionId ? updated : e
+      ),
+    });
+
+    if (updated.concluido_direto) {
+      const xpRes = computeWorkoutXp({
+        exercises: [
+          {
+            exercicio_id: updated.exercicio_id,
+            concluido_direto: true,
+            sets: [],
+            target: {
+              rirMin: updated.prescribed_rir_min,
+              rirMax: updated.prescribed_rir_max,
+              restSeg: updated.prescribed_rest_seg,
+            },
+          },
+        ],
+      });
+      await get().awardXp(
+        'treino',
+        xpRes.totalXp,
+        `Concluído direto: ${getCatalogExercise(updated.exercicio_id)?.nome ?? updated.exercicio_id}`,
+        false
+      );
+      await triggerBayHaptic('light');
+    }
+  },
+
+  toggleExerciseDisabled: async (exercicioId, disabled, motivo) => {
+    const repo = getRepo();
+    await repo.setExerciseDisabled(
+      exercicioId,
+      disabled,
+      motivo ?? 'Desativado manualmente pelo usuário'
+    );
+    const disabledExercises = await repo.getDisabledExercises();
+    const state = get();
+    const derived = computeDerived({
+      plan: state.activePlan,
+      todayIso: state.todayIso,
+      lastWorkingLoads: state.lastWorkingLoads,
+      disabledExercises,
+      workoutSessions: state.workoutSessions,
+      exerciseExecutions: state.exerciseExecutions,
+      setLogs: state.setLogs,
+      recentSleepLogs: state.recentSleepLogs,
+      todayCheckin: state.todayCheckin,
+    });
+    await triggerBayHaptic('light');
+    set({
+      disabledExercises,
+      resolvedDay: derived.resolvedDay,
+      themeMode: derived.themeMode,
+    });
+  },
+
+  startSetTimer: async (executionId, setIndex, targetSec = 45) => {
+    const timer: ActiveTimerSnapshot = {
+      kind: 'workout_set',
+      ref_id: `${executionId}:${setIndex}`,
+      started_at: new Date().toISOString(),
+      paused_at: null,
+      accumulated_paused_ms: 0,
+      target_sec: targetSec,
+    };
+    await cancelRestEndNotification();
+    await getRepo().saveActiveTimer(timer);
+    await triggerBayHaptic('medium');
+    set({ activeTimer: timer });
+    return timer;
+  },
+
+  finishSetAndStartRest: async (executionId, setIndex, targetRestSec, exerciseName) => {
+    const timer: ActiveTimerSnapshot = {
+      kind: 'workout_rest',
+      ref_id: `${executionId}:${setIndex}`,
+      started_at: new Date().toISOString(),
+      paused_at: null,
+      accumulated_paused_ms: 0,
+      target_sec: Math.max(15, targetRestSec),
+    };
+    await getRepo().saveActiveTimer(timer);
+    await triggerBayHaptic('heavy');
+    await scheduleRestEndNotification(timer.target_sec, exerciseName);
+    set({ activeTimer: timer });
+    return timer;
+  },
+
+  clearActiveTimer: async () => {
+    await cancelRestEndNotification();
+    await getRepo().clearActiveTimer();
+    set({ activeTimer: null });
+  },
+
+  logSet: async (setLog, target) => {
+    const repo = getRepo();
+    await repo.saveSetLog(setLog);
+
+    const state = get();
+    const existingIdx = state.setLogs.findIndex((s) => s.id === setLog.id);
+    const nextSets =
+      existingIdx >= 0
+        ? state.setLogs.map((s) => (s.id === setLog.id ? setLog : s))
+        : [...state.setLogs, setLog];
+
+    const lastWorkingLoads = await repo.getLastWorkingLoadsByExercise();
+
+    // Recompute clinical pain gate & derived state
+    const exec = state.exerciseExecutions.find((e) => e.id === setLog.exercise_execution_id);
+    const derived = computeDerived({
+      plan: state.activePlan,
+      todayIso: state.todayIso,
+      lastWorkingLoads,
+      disabledExercises: state.disabledExercises,
+      workoutSessions: state.workoutSessions,
+      exerciseExecutions: state.exerciseExecutions,
+      setLogs: nextSets,
+      recentSleepLogs: state.recentSleepLogs,
+      todayCheckin: state.todayCheckin,
+    });
+
+    if (exec) {
+      const exId = exec.substituted_exercicio_id ?? exec.exercicio_id;
+      const advisory = derived.painAdvisories[exId];
+      if (advisory && (advisory.zone === 'amarelo' || advisory.zone === 'vermelho')) {
+        await repo.saveClinicalFlag({
+          exercicio_id: exId,
+          status: advisory.zone === 'vermelho' ? 'alerta_vermelho' : 'alerta_amarelo',
+          updated_at: new Date().toISOString(),
+          note: advisory.discreetNotice,
+        });
+      }
+    }
+
+    set({
+      setLogs: nextSets,
+      lastWorkingLoads,
+      resolvedDay: derived.resolvedDay,
+      painAdvisories: derived.painAdvisories,
+      doubleProgressionReady: derived.doubleProgressionReady,
+      themeMode: derived.themeMode,
+    });
+
+    // Award scientific XP for completed working / calibration sets
+    if (setLog.tipo_serie !== 'aquecimento' && setLog.status_serie !== 'pulada' && exec) {
+      const xpRes = computeWorkoutXp({
+        exercises: [
+          {
+            exercicio_id: exec.substituted_exercicio_id ?? exec.exercicio_id,
+            concluido_direto: false,
+            sets: [
+              {
+                tipo_serie: setLog.tipo_serie,
+                status_serie: setLog.status_serie,
+                rir_real: setLog.rir_real,
+                amplitude_rom: setLog.amplitude_rom,
+                descanso_real_seg: setLog.descanso_real_seg,
+              },
+            ],
+            target,
+          },
+        ],
+      });
+
+      const badge =
+        setLog.tipo_serie === 'calibracao'
+          ? 'precisao_lab'
+          : xpRes.precision_bonus &&
+              nextSets.filter((s) => s.amplitude_rom === 'completa' && s.tipo_serie !== 'aquecimento')
+                .length >= 5
+            ? 'chip_verde'
+            : undefined;
+
+      await get().awardXp(
+        'treino',
+        xpRes.totalXp,
+        `Série registrada (${setLog.carga_kg ?? 0}kg × ${setLog.reps_feitas ?? 0})`,
+        xpRes.precision_bonus,
+        badge
+      );
+    }
+  },
+
+  finishWorkoutSession: async () => {
+    const state = get();
+    const session = state.activeWorkoutSession;
+    if (!session) return;
+
+    const finishedAt = new Date().toISOString();
+    const elapsedMin = Math.max(
+      1,
+      Math.round((Date.parse(finishedAt) - Date.parse(session.started_at)) / 60_000)
+    );
+
+    const completed: WorkoutSessionLog = {
+      ...session,
+      finished_at: finishedAt,
+      tempo_total_treino_min: elapsedMin,
+      status: 'completed',
+    };
+
+    const repo = getRepo();
+    await repo.saveWorkoutSession(completed);
+    await get().clearActiveTimer();
+
+    const isDeload = Boolean(
+      state.resolvedDay?.overrideActive && state.resolvedDay?.overrideApplied?.tipo === 'deload'
+    );
+
+    await get().awardXp(
+      isDeload ? 'deload' : 'treino',
+      isDeload ? 40 : 25,
+      isDeload ? 'Sessão de deload respeitada!' : 'Treino concluído no BayGym!',
+      true,
+      isDeload ? 'escudo_recarga' : 'balalala'
+    );
+
+    await triggerBayHaptic('heavy');
+
+    set({
+      activeWorkoutSession: completed,
+      activeExerciseExecutionId: null,
+      workoutSessions: state.workoutSessions.map((ws) =>
+        ws.id === completed.id ? completed : ws
+      ),
+    });
+  },
+
+  startCardioTimer: async (targetMin) => {
+    const timer: ActiveTimerSnapshot = {
+      kind: 'cardio',
+      ref_id: genId('cardio_run'),
+      started_at: new Date().toISOString(),
+      paused_at: null,
+      accumulated_paused_ms: 0,
+      target_sec: Math.max(60, Math.round(targetMin * 60)),
+    };
+    await getRepo().saveActiveTimer(timer);
+    await triggerBayHaptic('medium');
+    set({ activeTimer: timer });
+    return timer;
+  },
+
+  toggleCardioTimerPause: async () => {
+    const current = get().activeTimer;
+    if (!current || current.kind !== 'cardio') return null;
+    const nowIso = new Date().toISOString();
+
+    let updated: ActiveTimerSnapshot;
+    if (current.paused_at) {
+      const pauseDelta = Math.max(0, Date.parse(nowIso) - Date.parse(current.paused_at));
+      updated = {
+        ...current,
+        paused_at: null,
+        accumulated_paused_ms: (current.accumulated_paused_ms || 0) + pauseDelta,
+      };
+    } else {
+      updated = {
+        ...current,
+        paused_at: nowIso,
+      };
+    }
+    await getRepo().saveActiveTimer(updated);
+    await triggerBayHaptic('light');
+    set({ activeTimer: updated });
+    return updated;
+  },
+
+  saveCardioLog: async (input) => {
+    const record: CardioLog = {
+      ...input,
+      id: genId('cardio'),
+    };
+    const repo = getRepo();
+    await repo.saveCardioLog(record);
+    await get().clearActiveTimer();
+    const state = get();
+    const nextAll = [...state.allCardioLogs, record];
+    const nextToday = nextAll.filter((c) => c.date.slice(0, 10) === state.todayIso);
+    set({ allCardioLogs: nextAll, todayCardioLogs: nextToday });
+    await get().awardXp(
+      'cardio',
+      30,
+      `Cardio concluído: ${record.modalidade} (${Math.round((record.duracao_real_seg + record.tempo_prolongado_seg) / 60)} min)`,
+      true
+    );
+    await triggerBayHaptic('heavy');
+    return record;
+  },
+
+  addMealLog: async (input) => {
+    const meal: MealLog = {
+      ...input,
+      id: genId('meal'),
+      logged_at: new Date().toISOString(),
+    };
+    await getRepo().saveMealLog(meal);
+    const state = get();
+    const nextMeals =
+      meal.date.slice(0, 10) === state.todayIso
+        ? [...state.todayMeals, meal]
+        : state.todayMeals;
+    set({ todayMeals: nextMeals });
+    await get().awardXp('macros', 15, `Refeição registrada: ${meal.nome_refeicao}`, false);
+    await triggerBayHaptic('light');
+    return meal;
+  },
+
+  deleteMealLog: async (id) => {
+    await getRepo().deleteMealLog(id);
+    set((s) => ({ todayMeals: s.todayMeals.filter((m) => m.id !== id) }));
+  },
+
+  estimateMealWithAi: async ({ imageBase64, mimeType, textDescription }) => {
+    const apiKey = await secureKeyStore.getGeminiApiKey();
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    if (isOffline || !apiKey) {
+      const item = await queueOfflineMealEstimation(getRepo(), {
+        type: imageBase64 ? 'meal_photo' : 'meal_text',
+        target_date: get().todayIso,
+        text_prompt: textDescription ?? null,
+        image_base64: imageBase64 ?? null,
+        mime_type: mimeType ?? null,
+      });
+      const pendingAiQueue = await getRepo().getPendingAiQueue();
+      set({ pendingAiQueue });
+      return { queuedOffline: true, item };
+    }
+
+    const transport = createGeminiClient(apiKey);
+    const model = get().userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL;
+    return estimateMealFromPhotoOrText({
+      imageBase64,
+      mimeType,
+      textDescription,
+      transport,
+      model,
+    });
+  },
+
+  copyYesterdayMeals: async () => {
+    const state = get();
+    if (state.yesterdayMeals.length === 0) return 0;
+    const repo = getRepo();
+    const copied: MealLog[] = [];
+    for (const m of state.yesterdayMeals) {
+      const next: MealLog = {
+        ...m,
+        id: genId('meal'),
+        date: state.todayIso,
+        logged_at: new Date().toISOString(),
+      };
+      await repo.saveMealLog(next);
+      copied.push(next);
+    }
+    set({ todayMeals: [...state.todayMeals, ...copied] });
+    await triggerBayHaptic('medium');
+    return copied.length;
+  },
+
+  saveMealFavorite: async (favInput) => {
+    const fav: MealFavorite = {
+      ...favInput,
+      id: genId('fav'),
+      created_at: new Date().toISOString(),
+    };
+    await getRepo().saveMealFavorite(fav);
+    const mealFavorites = await getRepo().getMealFavorites();
+    set({ mealFavorites });
+    return fav;
+  },
+
+  deleteMealFavorite: async (id) => {
+    await getRepo().deleteMealFavorite(id);
+    const mealFavorites = await getRepo().getMealFavorites();
+    set({ mealFavorites });
+  },
+
+  syncPendingAiQueue: async () => {
+    const apiKey = await secureKeyStore.getGeminiApiKey();
+    if (!apiKey) {
+      throw new Error('Configure sua Gemini API Key nas configurações para sincronizar a fila.');
+    }
+    const repo = getRepo();
+    const transport = createGeminiClient(apiKey);
+    const model = get().userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL;
+    const res = await processPendingMealQueue({ repo, transport, model });
+    const [pendingAiQueue, todayMeals] = await Promise.all([
+      repo.getPendingAiQueue(),
+      repo.getMealLogs(get().todayIso, get().todayIso),
+    ]);
+    set({ pendingAiQueue, todayMeals });
+    return res;
+  },
+
+  addHydration: async (aguaMl, modo = 'copos') => {
+    const state = get();
+    const log: HydrationLog = {
+      id: genId('hyd'),
+      date: state.todayIso,
+      logged_at: new Date().toISOString(),
+      agua_ml: aguaMl,
+      modo_registro: modo,
+    };
+    await getRepo().saveHydrationLog(log);
+    const nextLogs = [...state.todayHydrationLogs, log];
+    set({ todayHydrationLogs: nextLogs });
+
+    const total = nextLogs.reduce((acc, h) => acc + h.agua_ml, 0);
+    const meta = state.resolvedDay?.hydrationMetaMl ?? 2500;
+    const sleepHit = Boolean(
+      state.todaySleepLog &&
+        state.resolvedDay &&
+        state.todaySleepLog.horas_sono >= state.resolvedDay.sleepMeta.min
+    );
+    await get().awardXp(
+      'hidratacao',
+      total >= meta ? 15 : 5,
+      `Hidratação +${aguaMl} ml`,
+      total >= meta,
+      total >= meta && sleepHit ? 'bateria_100' : undefined
+    );
+    await triggerBayHaptic('light');
+  },
+
+  saveSleepLog: async (horas, qualidade, observacao) => {
+    const state = get();
+    const log: SleepLog = {
+      id: `sleep_${state.todayIso}`,
+      date: state.todayIso,
+      horas_sono: horas,
+      qualidade_sono: qualidade,
+      observacao: observacao?.trim() || null,
+    };
+    const repo = getRepo();
+    await repo.saveSleepLog(log);
+    const recentSleepLogs = await repo.getSleepLogs();
+    const derived = computeDerived({
+      plan: state.activePlan,
+      todayIso: state.todayIso,
+      lastWorkingLoads: state.lastWorkingLoads,
+      disabledExercises: state.disabledExercises,
+      workoutSessions: state.workoutSessions,
+      exerciseExecutions: state.exerciseExecutions,
+      setLogs: state.setLogs,
+      recentSleepLogs,
+      todayCheckin: state.todayCheckin,
+    });
+    set({
+      todaySleepLog: log,
+      recentSleepLogs,
+      themeMode: derived.themeMode,
+    });
+    const waterTotal = state.todayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0);
+    const waterHit = waterTotal >= (state.resolvedDay?.hydrationMetaMl ?? 2500);
+    const sleepHit = horas >= (state.resolvedDay?.sleepMeta.min ?? 7);
+    await get().awardXp(
+      'sono',
+      sleepHit ? 20 : 10,
+      `Sono registrado: ${horas}h (qualidade ${qualidade}/5)`,
+      sleepHit,
+      sleepHit && waterHit ? 'bateria_100' : undefined
+    );
+    await triggerBayHaptic('light');
+  },
+
+  saveDailyCheckin: async (input) => {
+    const state = get();
+    const prev = state.todayCheckin;
+    const next: DailyCheckinLog = {
+      id: prev?.id ?? `checkin_${state.todayIso}`,
+      date: state.todayIso,
+      fadiga_1_5: input.fadiga_1_5 !== undefined ? input.fadiga_1_5 : prev?.fadiga_1_5 ?? null,
+      nota_excecao_tipo: input.nota_excecao_tipo ?? prev?.nota_excecao_tipo ?? 'nenhuma',
+      nota_excecao_texto:
+        input.nota_excecao_texto !== undefined
+          ? input.nota_excecao_texto
+          : prev?.nota_excecao_texto ?? null,
+      creatina_tomada:
+        input.creatina_tomada !== undefined ? input.creatina_tomada : prev?.creatina_tomada ?? null,
+      peso_jejum_kg:
+        input.peso_jejum_kg !== undefined ? input.peso_jejum_kg : prev?.peso_jejum_kg ?? null,
+      cintura_cm: input.cintura_cm !== undefined ? input.cintura_cm : prev?.cintura_cm ?? null,
+    };
+    const repo = getRepo();
+    await repo.saveDailyCheckin(next);
+    const recentCheckins = await repo.getDailyCheckins();
+    const derived = computeDerived({
+      plan: state.activePlan,
+      todayIso: state.todayIso,
+      lastWorkingLoads: state.lastWorkingLoads,
+      disabledExercises: state.disabledExercises,
+      workoutSessions: state.workoutSessions,
+      exerciseExecutions: state.exerciseExecutions,
+      setLogs: state.setLogs,
+      recentSleepLogs: state.recentSleepLogs,
+      todayCheckin: next,
+    });
+    set({
+      todayCheckin: next,
+      recentCheckins,
+      themeMode: derived.themeMode,
+    });
+    await get().awardXp('autoavaliacao', 15, 'Check-in diário atualizado', true);
+    await triggerBayHaptic('light');
+  },
+
+  awardXp: async (category, xp, label, precisionBonus = false, badgeToUnlock) => {
+    if (xp <= 0) return;
+    const repo = getRepo();
+    const state = get();
+    const today = state.todayIso;
+    const prev = state.gamification;
+
+    let streak = prev.current_streak_days;
+    if (prev.last_active_date !== today) {
+      const yesterday = addDaysIso(today, -1);
+      streak = prev.last_active_date === yesterday ? prev.current_streak_days + 1 : 1;
+    }
+
+    const totalXp = prev.total_xp + xp;
+    const { level } = computeLevelFromXp(totalXp);
+    const badges = new Set(prev.badges);
+    if (badgeToUnlock) badges.add(badgeToUnlock);
+    if (streak >= 7) badges.add('calibracao_sensores');
+
+    const updatedGam: GamificationState = {
+      id: 'default',
+      total_xp: totalXp,
+      level,
+      current_streak_days: streak,
+      longest_streak_days: Math.max(prev.longest_streak_days, streak),
+      badges: Array.from(badges),
+      last_active_date: today,
+    };
+
+    const event: GamificationEvent = {
+      id: genId('xp'),
+      date: today,
+      created_at: new Date().toISOString(),
+      category,
+      xp,
+      label,
+      precision_bonus: precisionBonus,
+    };
+
+    await Promise.all([repo.saveGamificationState(updatedGam), repo.addGamificationEvent(event)]);
+    set({
+      gamification: updatedGam,
+      gamificationEvents: [event, ...state.gamificationEvents].slice(0, 40),
+    });
+  },
+
+  requestAvatarInsight: async (useGemini = false) => {
+    const state = get();
+    const summary = buildAvatarSummary(state);
+    const repo = getRepo();
+
+    let insight: AvatarInsight;
+    if (useGemini) {
+      const apiKey = await secureKeyStore.getGeminiApiKey();
+      if (apiKey) {
+        const transport = createGeminiClient(apiKey);
+        insight = await generateAvatarInsight({
+          summary,
+          transport,
+          model: state.userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL,
+        });
+      } else {
+        insight = buildLocalDeterministicInsight(summary);
+      }
+    } else {
+      insight = buildLocalDeterministicInsight(summary);
+    }
+
+    await repo.saveAvatarInsight(insight);
+    set({ avatarInsights: [insight, ...state.avatarInsights].slice(0, 10) });
+    return insight;
+  },
+
+  runPeriodicReviewWithAi: async () => {
+    const state = get();
+    if (!state.activePlan) {
+      throw new Error('Nenhum plano ativo encontrado.');
+    }
+    const apiKey = await secureKeyStore.getGeminiApiKey();
+    if (!apiKey) {
+      throw new Error('Configure sua Gemini API Key nas configurações para executar a revisão IA.');
+    }
+
+    const repo = getRepo();
+    const endIso = state.todayIso;
+    const interval = state.activePlan.intervalo_revisao_dias || 20;
+    const startIso = addDaysIso(endIso, -(interval - 1));
+
+    const [
+      workoutSessions,
+      exerciseExecutions,
+      setLogs,
+      cardioLogs,
+      mealLogs,
+      hydrationLogs,
+      sleepLogs,
+      dailyCheckins,
+    ] = await Promise.all([
+      repo.getWorkoutSessions(),
+      repo.getAllExerciseExecutions(),
+      repo.getAllSetLogs(),
+      repo.getCardioLogs(),
+      repo.getMealLogs(),
+      repo.getHydrationLogs(),
+      repo.getSleepLogs(),
+      repo.getDailyCheckins(),
+    ]);
+
+    const aggregates = computeReviewAggregates(
+      state.activePlan,
+      {
+        workoutSessions,
+        exerciseExecutions,
+        setLogs,
+        cardioLogs,
+        mealLogs,
+        hydrationLogs,
+        sleepLogs,
+        dailyCheckins,
+      },
+      startIso,
+      endIso
+    );
+
+    const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
+    const transport = createGeminiClient(apiKey);
+    const result = await runPeriodicReview({
+      currentPlan: state.activePlan,
+      aggregates,
+      logsSummary: {
+        periodo: { inicio: startIso, fim: endIso },
+        exercicios_desativados: state.disabledExercises,
+        total_sessoes: workoutSessions.length,
+        total_series: setLogs.length,
+      },
+      transport,
+      model: state.userProfile?.modelo_agente_protocolo ?? DEFAULT_PROTOCOL_MODEL,
+      disabledExerciseIds: disabledSet,
+    });
+
+    const nowIso = new Date().toISOString();
+    await repo.savePlanVersion({
+      id: genId(`plan_v${result.plan.versao}`),
+      version: result.plan.versao,
+      schema_version: result.plan.schema_version,
+      created_at: nowIso,
+      next_review_date: result.plan.data_proxima_revisao,
+      trigger_event: 'revisao_periodica',
+      plan_json: JSON.stringify(result.plan),
+      report_markdown: result.reportMarkdown,
+      summary_diff_markdown: result.summaryDiffMarkdown,
+      is_active: true,
+    });
+
+    await get().init();
+    return {
+      plan: result.plan,
+      reportMarkdown: result.reportMarkdown,
+      summaryDiffMarkdown: result.summaryDiffMarkdown,
+    };
+  },
+
+  replanFromProfileWithAi: async (updatedProfile) => {
+    const state = get();
+    if (!state.activePlan) {
+      throw new Error('Nenhum plano ativo encontrado.');
+    }
+    const apiKey = await secureKeyStore.getGeminiApiKey();
+    if (!apiKey) {
+      throw new Error('Configure sua Gemini API Key nas configurações para replanejar com IA.');
+    }
+
+    const repo = getRepo();
+    await repo.saveUserProfile({ ...updatedProfile, updated_at: new Date().toISOString() });
+
+    const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
+    const transport = createGeminiClient(apiKey);
+    const result = await replanFromProfile({
+      currentPlan: state.activePlan,
+      updatedProfile,
+      transport,
+      model: updatedProfile.modelo_agente_protocolo ?? DEFAULT_PROTOCOL_MODEL,
+      disabledExerciseIds: disabledSet,
+    });
+
+    const nowIso = new Date().toISOString();
+    await repo.savePlanVersion({
+      id: genId(`plan_v${result.plan.versao}`),
+      version: result.plan.versao,
+      schema_version: result.plan.schema_version,
+      created_at: nowIso,
+      next_review_date: result.plan.data_proxima_revisao,
+      trigger_event: 'replanejamento_perfil',
+      plan_json: JSON.stringify(result.plan),
+      report_markdown: result.summaryDiffMarkdown,
+      summary_diff_markdown: result.summaryDiffMarkdown,
+      is_active: true,
+    });
+
+    await get().init();
+    return {
+      plan: result.plan,
+      summaryDiffMarkdown: result.summaryDiffMarkdown,
+    };
+  },
+
+  updateUserProfile: async (patch) => {
+    const current = get().userProfile;
+    if (!current) return;
+    const updated: UserProfile = {
+      ...current,
+      ...patch,
+      updated_at: new Date().toISOString(),
+    };
+    await getRepo().saveUserProfile(updated);
+    set({ userProfile: updated });
+  },
+
+  exportBackup: async () => {
+    return exportBackupJson(getRepo());
+  },
+
+  importBackup: async (rawJson) => {
+    const summary = await validateAndImportBackupJson(getRepo(), rawJson);
+    await get().init();
+    return summary;
+  },
+}));

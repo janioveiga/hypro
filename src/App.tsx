@@ -1,337 +1,263 @@
-import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Activity,
   BellRing,
+  ChartNoAxesColumn,
   ChevronDown,
-  ChevronUp,
   ClipboardCheck,
   Droplets,
   Dumbbell,
-  Flame,
+  LayoutGrid,
+  FileJson,
   Moon,
   Settings,
   Sparkles,
   Utensils,
+  type LucideIcon,
 } from 'lucide-react';
-import {
-  BayGymAvatarBadge,
-  getArmorTierForLevel,
-} from '@/components/avatar/BayGymAvatars';
+import { BayGymAvatarBadge, getArmorTierForLevel } from '@/components/avatar/BayGymAvatars';
 import { Baymax3DCompanion } from '@/components/avatar/Baymax3DCompanion';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
-import { SeasonRecapModal } from '@/components/review/SeasonRecapModal';
-import { SettingsDrawer } from '@/components/settings/SettingsDrawer';
-import { CardioTab } from '@/components/tabs/CardioTab';
-import { HydrationTab } from '@/components/tabs/HydrationTab';
-import { MacrosTab } from '@/components/tabs/MacrosTab';
-import { SelfAssessmentTab } from '@/components/tabs/SelfAssessmentTab';
-import { SleepTab } from '@/components/tabs/SleepTab';
 import { WorkoutTab } from '@/components/tabs/WorkoutTab';
-import {
-  computeLevelFromXp,
-  type PhysiologicalThemeMode,
-} from '@/core/engine/gamificationEngine';
-import { useBayGymStore, type BayGymTabId } from '@/state/useBayGymStore';
+import { computeLevelFromXp } from '@/core/engine/gamificationEngine';
+import { getTodayIsoLocal, useBayGymStore, type BayGymTabId } from '@/state/useBayGymStore';
 
-const THEME_LABELS: Record<PhysiologicalThemeMode, { label: string; emoji: string }> = {
-  pr: { label: 'Modo PR', emoji: '🔥' },
-  turbo: { label: 'Turbo', emoji: '⚡' },
-  calibracao: { label: 'Calibração', emoji: '🧪' },
-  deload: { label: 'Deload', emoji: '🛡️' },
-  atencao: { label: 'Atenção', emoji: '🩺' },
+const SeasonRecapModal = lazy(() =>
+  import('@/components/review/SeasonRecapModal').then((m) => ({ default: m.SeasonRecapModal }))
+);
+const SettingsDrawer = lazy(() =>
+  import('@/components/settings/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }))
+);
+const tabs: Record<BayGymTabId, { label: string; icon: LucideIcon; view: React.ComponentType }> = {
+  treino: { label: 'Treino', icon: Dumbbell, view: WorkoutTab },
+  cardio: {
+    label: 'Cardio',
+    icon: Activity,
+    view: lazy(() => import('@/components/tabs/CardioTab').then((m) => ({ default: m.CardioTab }))),
+  },
+  macros: {
+    label: 'Alimentação',
+    icon: Utensils,
+    view: lazy(() => import('@/components/tabs/MacrosTab').then((m) => ({ default: m.MacrosTab }))),
+  },
+  agua: {
+    label: 'Água',
+    icon: Droplets,
+    view: lazy(() =>
+      import('@/components/tabs/HydrationTab').then((m) => ({ default: m.HydrationTab }))
+    ),
+  },
+  sono: {
+    label: 'Sono',
+    icon: Moon,
+    view: lazy(() => import('@/components/tabs/SleepTab').then((m) => ({ default: m.SleepTab }))),
+  },
+  checkin: {
+    label: 'Autoavaliação',
+    icon: ClipboardCheck,
+    view: lazy(() =>
+      import('@/components/tabs/SelfAssessmentTab').then((m) => ({ default: m.SelfAssessmentTab }))
+    ),
+  },
+  protocolo: {
+    label: 'Protocolo',
+    icon: FileJson,
+    view: lazy(() =>
+      import('@/components/tabs/ProtocolTab').then((m) => ({ default: m.ProtocolTab }))
+    ),
+  },
+  metricas: {
+    label: 'Métricas',
+    icon: ChartNoAxesColumn,
+    view: lazy(() =>
+      import('@/components/tabs/MetricsTab').then((m) => ({ default: m.MetricsTab }))
+    ),
+  },
 };
+const routine: BayGymTabId[] = ['macros', 'agua', 'sono', 'checkin'];
 
-const TABS: Array<{
-  id: BayGymTabId;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  activeBg: string;
-}> = [
-  { id: 'treino', label: 'Treino', icon: Dumbbell, activeBg: 'bg-[#E63946] text-white' },
-  { id: 'cardio', label: 'Cardio', icon: Activity, activeBg: 'bg-[#FF6B00] text-white' },
-  { id: 'macros', label: 'Macros', icon: Utensils, activeBg: 'bg-[#10B981] text-white' },
-  { id: 'agua', label: 'Água', icon: Droplets, activeBg: 'bg-[#0EA5E9] text-white' },
-  { id: 'sono', label: 'Sono', icon: Moon, activeBg: 'bg-[#6366F1] text-white' },
-  { id: 'checkin', label: 'Check-in', icon: ClipboardCheck, activeBg: 'bg-[#F59E0B] text-[#111318]' },
+// Prototype mode. Tips do not inspect the user's logs or use a model.
+const tips = [
+  'Beba água ao longo do dia, mesmo quando não treinar.',
+  'Comece pelo aquecimento e aumente a carga aos poucos.',
+  'Respeite o descanso entre as séries.',
+  'Registre as repetições logo depois de cada série.',
 ];
 
 export const App: React.FC = () => {
+  const state = useBayGymStore();
   const {
     initialized,
-    loading,
-    error,
-    activeTab,
-    selectedAvatarId,
-    hasGeminiKey,
-    userProfile,
-    activePlan,
-    gamification,
-    avatarInsights,
-    themeMode,
-    reviewDue,
     init,
-    setActiveTab,
-    setSettingsOpen,
-    setReviewOpen,
-    requestAvatarInsight,
-    clearError,
-  } = useBayGymStore();
-
-  const [heroExpanded, setHeroExpanded] = useState(false);
-  const [askingAi, setAskingAi] = useState(false);
+    activeTab,
+    activePlan,
+    themeMode,
+    activeExerciseExecutionId,
+    gamification,
+  } = state;
+  const [expanded, setExpanded] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [tip, setTip] = useState(0);
 
   useEffect(() => {
-    if (!initialized) {
-      void init();
+    if (!initialized) void init();
+    function refreshDay() {
+      const current = useBayGymStore.getState();
+      if (
+        !document.hidden &&
+        !current.loading &&
+        !current.activeTimer &&
+        current.todayIso !== getTodayIsoLocal()
+      )
+        void init();
     }
+    document.addEventListener('visibilitychange', refreshDay);
+    const timer = window.setInterval(refreshDay, 30000);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshDay);
+      window.clearInterval(timer);
+    };
   }, [initialized, init]);
 
-  const levelInfo = computeLevelFromXp(gamification.total_xp);
-  const armorTier = getArmorTierForLevel(levelInfo.level);
-  const latestInsight = avatarInsights[0] ?? null;
-  const themeMeta = THEME_LABELS[themeMode];
-
-  const handleAskInsight = async () => {
-    setAskingAi(true);
-    try {
-      await requestAvatarInsight(hasGeminiKey);
-    } finally {
-      setAskingAi(false);
-    }
-  };
-
-  if (!initialized || (loading && !activePlan)) {
+  if (!initialized)
     return (
-      <div
-        data-theme-mode={themeMode}
-        className="min-h-dvh max-w-[460px] mx-auto px-4 flex flex-col items-center justify-center gap-3 text-center"
-      >
-        <div className="w-14 h-14 rounded-2xl bg-[#E63946] text-white font-display font-bold text-2xl flex items-center justify-center border-2 border-[#111318] shadow-[0_4px_0_#111318] animate-bounce">
-          B
-        </div>
-        <p className="font-display font-bold text-base">Inicializando BayGym...</p>
-      </div>
+      <p role="status" className="p-8 text-center">
+        Abrindo o BayGym…
+      </p>
     );
-  }
-
-  if (!activePlan) {
+  if (!activePlan)
     return (
       <div data-theme-mode={themeMode}>
         <OnboardingFlow />
       </div>
     );
-  }
 
+  const { level, progressPct } = computeLevelFromXp(gamification.total_xp);
+  const View = tabs[activeTab].view;
+  function link(id: BayGymTabId) {
+    const { label, icon: Icon } = tabs[id];
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-current={activeTab === id ? 'page' : undefined}
+        onClick={() => {
+          setMenu(false);
+          setExpanded(false);
+          state.setActiveTab(id);
+          document.documentElement.scrollTop = 0;
+        }}
+      >
+        <Icon aria-hidden size={22} />
+        {label}
+      </button>
+    );
+  }
   return (
     <div
+      className="shell"
       data-theme-mode={themeMode}
-      className="min-h-dvh max-w-[460px] mx-auto flex flex-col relative"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setMenu(false);
+      }}
     >
-      {/* Sticky BayGym Header */}
-      <header className="sticky top-0 z-30 bg-[#F5F6FA]/95 backdrop-blur-md border-b-2 border-[#111318] px-3.5 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          {/* Left: Mini Avatar + Name + XP Level */}
-          <button
-            type="button"
-            onClick={() => setHeroExpanded((v) => !v)}
-            aria-expanded={heroExpanded}
-            className="flex items-center gap-2.5 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer"
-          >
-            <BayGymAvatarBadge avatarId={selectedAvatarId} size={42} className="shrink-0" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-display font-bold text-base leading-none tracking-tight">
-                  BayGym
-                </span>
-                <span
-                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-[#111318]"
-                  style={{
-                    backgroundColor: armorTier.badgeColor,
-                    color: armorTier.textColor,
-                  }}
-                >
-                  Nv {levelInfo.level}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 mt-1">
-                <div className="w-20 h-2 rounded-full border border-[#111318] bg-white overflow-hidden">
-                  <div
-                    className="h-full bg-[#E63946] transition-all duration-300"
-                    style={{ width: `${levelInfo.progressPct}%` }}
-                  />
-                </div>
-                <span className="text-[10px] font-mono-num font-bold text-[#525866]">
-                  {gamification.total_xp} XP
-                </span>
-              </div>
-            </div>
-          </button>
-
-          {/* Right: Theme Pill + Review Trigger + Settings */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span
-              className="bay-pill text-[11px]"
-              style={{
-                backgroundColor: 'var(--bay-accent-soft)',
-                color: 'var(--bay-accent-ink)',
-              }}
-            >
-              {themeMeta.emoji} {themeMeta.label}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setReviewOpen(true)}
-              aria-label={
-                reviewDue
-                  ? 'Revisão científica periódica disponível'
-                  : 'Abrir revisão científica sob demanda'
-              }
-              className={`w-10 h-10 rounded-xl border-2 border-[#111318] flex items-center justify-center shadow-[0_2px_0_#111318] ${
-                reviewDue
-                  ? 'bg-[#FFE4E6] text-[#E63946] animate-pulse'
-                  : 'bg-white text-[#111318]'
-              }`}
-            >
-              <BellRing className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Configurações do BayGym"
-              className="w-10 h-10 rounded-xl border-2 border-[#111318] bg-white text-[#111318] flex items-center justify-center shadow-[0_2px_0_#111318]"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+      <header className="appbar">
+        <button className="profile" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <BayGymAvatarBadge avatarId={state.selectedAvatarId} size={42} />
+          <span>
+            <strong>BayGym</strong>
+            <small>
+              Nível {level}{' '}
+              <i>
+                <b style={{ width: progressPct + '%' }} />
+              </i>
+            </small>
+          </span>
+          <ChevronDown size={17} />
+        </button>
+        <button
+          aria-label="Abrir revisão científica"
+          className={state.reviewDue ? 'due' : ''}
+          onClick={() => state.setReviewOpen(true)}
+        >
+          <BellRing size={20} />
+        </button>
+        <button aria-label="Configurações do BayGym" onClick={() => state.setSettingsOpen(true)}>
+          <Settings size={21} />
+        </button>
       </header>
-
-      {/* Main Scrollable Content */}
-      <main className="flex-1 px-3.5 pt-3.5 pb-24 space-y-3.5">
-        {error && (
-          <div
-            role="alert"
-            className="bay-card-sm bg-[#FFE4E6] p-3 flex items-center justify-between gap-2 text-xs font-bold text-[#9F1239]"
-          >
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={clearError}
-              className="px-2 py-1 rounded-lg bg-white border border-[#111318] text-[#111318]"
-            >
-              OK
-            </button>
+      <nav className="rail" aria-label="Navegação principal do BayGym">
+        {link('treino')}
+        {link('cardio')}
+        <div className="daily">{routine.map(link)}</div>
+        <button
+          className="routine"
+          aria-expanded={menu}
+          aria-controls="daily-menu"
+          data-selected={routine.includes(activeTab)}
+          onClick={() => setMenu(!menu)}
+        >
+          <LayoutGrid size={22} />
+          Rotina
+        </button>
+        {link('metricas')}
+        {link('protocolo')}
+        {menu && (
+          <div className="flyout" id="daily-menu">
+            {routine.map(link)}
           </div>
         )}
-
-        {/* Expandable Baymax 3D Hero Card ("Operação Big Hero") */}
-        <section aria-label="Companheiro Baymax" className="bay-card p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="bay-pill bg-[#FFE4E6] text-[#111318]">
-                🤖 {armorTier.name}
-              </span>
-              <span className="bay-pill bg-white text-[#111318]">
-                <Flame className="w-3.5 h-3.5 text-[#FF6B00]" />
-                {gamification.current_streak_days}d
-              </span>
-              <span className="text-[11px] font-semibold text-[#525866]">
-                v{activePlan.versao} · Próx. rev. {activePlan.data_proxima_revisao}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setHeroExpanded((v) => !v)}
-              aria-expanded={heroExpanded}
-              aria-label={heroExpanded ? 'Recolher Baymax 3D' : 'Expandir Baymax 3D'}
-              className="w-9 h-9 rounded-xl border-2 border-[#111318] bg-white flex items-center justify-center shrink-0"
-            >
-              {heroExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-          </div>
-
-          <AnimatePresence initial={false}>
-            {heroExpanded && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden pt-2"
-              >
-                <Baymax3DCompanion
-                  level={levelInfo.level}
-                  mood={latestInsight?.mood ?? 'neutro'}
-                  themeMode={themeMode}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Baymax Speech Bubble + Ask AI Tip */}
-          <div className="mt-2.5 p-3 rounded-2xl bg-[#F5F6FA] border-2 border-[#111318] flex items-start justify-between gap-2.5">
-            <p className="text-xs leading-relaxed text-[#111318] font-medium">
-              <strong className="font-bold text-[#E63946]">Baymax: </strong>
-              {latestInsight?.message ??
-                `Olá${userProfile?.nome ? `, ${userProfile.nome}` : ''}! Pronto para séries limpas hoje?`}
-            </p>
-            <button
-              type="button"
-              disabled={askingAi}
-              onClick={handleAskInsight}
-              className="bay-btn bay-btn-soft text-[11px] px-2.5 min-h-[36px] shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#E63946]" />
-              {askingAi ? '...' : hasGeminiKey ? 'Dica IA' : 'Scan'}
-            </button>
-          </div>
-        </section>
-
-        {/* Active Tab View */}
-        {activeTab === 'treino' && <WorkoutTab />}
-        {activeTab === 'cardio' && <CardioTab />}
-        {activeTab === 'macros' && <MacrosTab />}
-        {activeTab === 'agua' && <HydrationTab />}
-        {activeTab === 'sono' && <SleepTab />}
-        {activeTab === 'checkin' && <SelfAssessmentTab />}
-      </main>
-
-      {/* Native <dialog> Modals */}
-      <SeasonRecapModal />
-      <SettingsDrawer />
-
-      {/* 6-Tab Colorful Cartoon Bottom Navigation Bar */}
-      <nav
-        aria-label="Navegação principal do BayGym"
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[460px] z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#111318] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-      >
-        <div className="grid grid-cols-6 gap-1">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[50px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 transition-all border-2 ${
-                  active
-                    ? `${tab.activeBg} border-[#111318] shadow-[0_2px_0_#111318] -translate-y-0.5`
-                    : 'bg-transparent border-transparent text-[#525866] hover:bg-[#F5F6FA]'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span className="text-[10px] font-bold leading-none">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </nav>
+      {menu && <div className="shade" onClick={() => setMenu(false)} />}
+      <main className="space-y-4">
+        {state.error && (
+          <div role="alert" className="bay-card p-4 text-sm">
+            {state.error} <button onClick={state.clearError}>Fechar</button>
+          </div>
+        )}
+        {(expanded || (activeTab === 'treino' && !activeExerciseExecutionId)) && (
+          <section className="hangar" aria-label="Companheiro Baymax">
+            <div className="city">
+              <Baymax3DCompanion
+                level={level}
+                mood="neutro"
+                themeMode={themeMode}
+                compact={!expanded}
+              />
+            </div>
+            <div className="brief">
+              <div>
+                <strong>Baymax</strong>
+                <p aria-live="polite">{tips[tip]}</p>
+              </div>
+              <button
+                aria-label="Pedir uma dica ao Baymax"
+                onClick={() => setTip((i) => (i + 1) % tips.length)}
+              >
+                <Sparkles size={17} /> Dica
+              </button>
+            </div>
+            {expanded && (
+              <p className="px-4 pb-4 text-sm">
+                {getArmorTierForLevel(level).name} · {gamification.total_xp} pontos de experiência ·{' '}
+                {gamification.current_streak_days} dias seguidos. Próxima revisão em{' '}
+                {new Date(
+                  activePlan.data_proxima_revisao.slice(0, 10) + 'T12:00:00'
+                ).toLocaleDateString('pt-BR')}
+                .
+              </p>
+            )}
+          </section>
+        )}
+        <Suspense fallback={<p role="status">Carregando…</p>}>
+          <View />
+        </Suspense>
+      </main>
+      <Suspense fallback={null}>
+        {state.reviewOpen && <SeasonRecapModal />}
+        {state.settingsOpen && <SettingsDrawer />}
+      </Suspense>
     </div>
   );
 };
-
 export default App;

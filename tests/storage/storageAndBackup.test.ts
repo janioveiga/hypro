@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
 import {
   createHyproRepository,
   WebHyproRepository,
   secureKeyStore,
   WEB_GEMINI_KEY_STORAGE_KEY,
   exportBackupJson,
+  previewBackupImport,
   validateAndImportBackupJson,
 } from '@/core/storage';
 import { computeElapsedTimerSec } from '@/core/engine/metricsEngine';
@@ -283,6 +285,42 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       message: 'Excelente precisão de RIR!',
     });
     expect(await repo.getAvatarInsights()).toHaveLength(1);
+
+    const roundTrip = new WebHyproRepository({ forceMemory: true });
+    await validateAndImportBackupJson(roundTrip, await exportBackupJson(repo));
+    expect(await roundTrip.exportSnapshot()).toEqual(await repo.exportSnapshot());
+  });
+
+  it('waits for one persisted IndexedDB snapshot when initial reads run concurrently', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    try {
+      const dbName = 'baygym-concurrent-reload';
+      const original = new WebHyproRepository({ dbName });
+      const hydration: HydrationLog = {
+        id: 'persisted-water',
+        date: '2027-01-04',
+        logged_at: '2027-01-04T10:00:00Z',
+        agua_ml: 300,
+        modo_registro: 'copos',
+      };
+      await original.saveHydrationLog(hydration);
+      await original.saveGamificationState({
+        ...await original.getGamificationState(),
+        total_xp: 25,
+      });
+
+      const reloaded = new WebHyproRepository({ dbName });
+      const [hydrationLogs, gamification, snapshot] = await Promise.all([
+        reloaded.getHydrationLogs(),
+        reloaded.getGamificationState(),
+        reloaded.exportSnapshot(),
+      ]);
+      expect(hydrationLogs).toEqual([hydration]);
+      expect(gamification.total_xp).toBe(25);
+      expect(snapshot.hydration_logs).toEqual([hydration]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('persists and recovers active timer snapshots accurately across reloads', async () => {
@@ -391,4 +429,52 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     expect(existingSessions).toHaveLength(1);
     expect(existingSessions[0].id).toBe('existing-ws');
   });
+  it('previews a backup without replacing existing logs until restoration', async () => {
+    const hydration: HydrationLog = {
+      id: 'existing-water',
+      date: '2027-01-04',
+      logged_at: '2027-01-04T10:00:00Z',
+      agua_ml: 300,
+      modo_registro: 'copos',
+    };
+    await repo.saveHydrationLog(hydration);
+    const source = new WebHyproRepository({ forceMemory: true });
+    const restored = { ...hydration, id: 'restored-water', agua_ml: 500 };
+    await source.saveHydrationLog(restored);
+    const backup = await exportBackupJson(source);
+
+    expect(previewBackupImport(backup)).toEqual({
+      planVersionsCount: 0, workoutsCount: 0, daysCount: 1,
+    });
+    expect(await repo.getHydrationLogs()).toEqual([hydration]);
+
+    await validateAndImportBackupJson(repo, backup);
+    expect(await repo.getHydrationLogs()).toEqual([restored]);
+  });
+
+  it('rejects invalid, duplicate and nested records before replacing stored data', async () => {
+    const hydration: HydrationLog = {
+      id: 'existing-water',
+      date: '2027-01-04',
+      logged_at: '2027-01-04T10:00:00Z',
+      agua_ml: 300,
+      modo_registro: 'copos',
+    };
+    await repo.saveHydrationLog(hydration);
+    const backup = JSON.parse(await exportBackupJson(repo));
+    const invalidRecords = [
+      ['hydration_logs', [{ ...hydration, date: 42 }]],
+      ['hydration_logs', [hydration, hydration]],
+      ['sleep_logs', [null]],
+      ['gamification_state', { ...backup.data.gamification_state, badges: [null] }],
+    ] as const;
+
+    for (const [table, value] of invalidRecords) {
+      const raw = JSON.stringify({ ...backup, data: { ...backup.data, [table]: value } });
+      expect(() => previewBackupImport(raw)).toThrow(table);
+      await expect(validateAndImportBackupJson(repo, raw)).rejects.toThrow(table);
+      expect(await repo.getHydrationLogs()).toEqual([hydration]);
+    }
+  });
+
 });

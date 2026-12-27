@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Activity,
   CheckCircle2,
   Clock,
   Flame,
@@ -34,16 +33,16 @@ interface ActiveCardioMeta {
 }
 
 const RELATION_OPTIONS: Array<{ value: CardioTrainingRelation; label: string }> = [
-  { value: 'separado_3h+', label: 'Separado 3h+' },
-  { value: 'pos', label: 'Pós-treino' },
-  { value: 'antes', label: 'Antes' },
-  { value: 'descanso', label: 'Dia livre' },
+  { value: 'separado_3h+', label: 'Pelo menos 3 horas de intervalo' },
+  { value: 'pos', label: 'Depois do treino' },
+  { value: 'antes', label: 'Antes do treino' },
+  { value: 'descanso', label: 'Dia sem treino' },
 ];
 
 const INTENSITY_OPTIONS: Array<{ value: CardioIntensity; label: string }> = [
-  { value: 'Z2', label: 'Zona 2 (Leve)' },
+  { value: 'Z2', label: 'Leve (zona 2)' },
   { value: 'moderada', label: 'Moderada' },
-  { value: 'alta', label: 'Alta (HIIT)' },
+  { value: 'alta', label: 'Alta' },
 ];
 
 const IMPACT_OPTIONS: Array<{ value: CardioImpact; label: string }> = [
@@ -306,20 +305,14 @@ export const CardioTab: React.FC = () => {
       <section className="bay-card p-4 space-y-3" aria-label="Progresso semanal de cardio">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <span className="bay-pill bg-[#FFEDD5] text-[#7C2D12]">
-              <Activity className="w-3.5 h-3.5 text-[#FF6B00]" />
-              Cardio Concorrente
-            </span>
-            <h2 className="font-display font-bold text-lg mt-1.5">
-              Meta da Semana
-            </h2>
+            <h2 className="font-display font-bold text-lg">Meta semanal de cardio</h2>
           </div>
           <div className="text-right">
             <p className="font-mono-num font-bold text-lg text-[#111318]">
-              {weeklyStats.totalMin} / {weeklyStats.goalMin} min
+              {weeklyStats.totalMin} / {weeklyStats.goalMin} minutos
             </p>
             <p className="text-[11px] font-semibold text-[#525866]">
-              {weeklyStats.sessionsCount}/{prescription?.frequencia_semanal ?? 3} sessões (7d)
+              {weeklyStats.sessionsCount}/{prescription?.frequencia_semanal ?? 3} sessões nos últimos 7 dias
             </p>
           </div>
         </div>
@@ -348,14 +341,14 @@ export const CardioTab: React.FC = () => {
             <div>
               <span className="bay-pill bg-white text-[#111318]">
                 <Timer className="w-3.5 h-3.5 text-[#FF6B00]" />
-                {activeMeta?.isAlternativo ? 'Cardio Alternativo' : 'Cardio Prescrito'}
+                {activeMeta?.isAlternativo ? 'Cardio extra' : 'Cardio do plano'}
               </span>
               <h3 className="font-display font-bold text-base mt-1">
                 {activeMeta?.modalidade ?? selectedModality}
               </h3>
             </div>
             <span className="bay-pill bg-[#111318] text-white font-mono-num">
-              Meta {Math.round(activeTimer.target_sec / 60)} min
+              Meta {Math.round(activeTimer.target_sec / 60)} minutos
             </span>
           </div>
 
@@ -363,17 +356,17 @@ export const CardioTab: React.FC = () => {
           <div className="rounded-2xl bg-white border-2 border-[#111318] p-4 text-center space-y-1">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#525866]">
               {activeTimer.paused_at
-                ? 'Pausado (tempo preservado)'
+                ? 'Pausado'
                 : targetReached
                   ? 'Meta atingida! 🎉'
-                  : 'Tempo decorrido (imune a bloqueio de tela)'}
+                  : 'Tempo de atividade'}
             </p>
             <p className="font-mono-num font-bold text-4xl tracking-tight text-[#111318]">
               {formatMmSs(timerMetrics.elapsedSec)}
             </p>
             {targetReached ? (
               <p className="text-xs font-bold text-[#065F46]">
-                Tempo extra (prolongado): +{formatMmSs(timerMetrics.exceededSec)}
+                Tempo extra +{formatMmSs(timerMetrics.exceededSec)}
               </p>
             ) : (
               <p className="text-xs font-semibold text-[#525866]">
@@ -402,7 +395,7 @@ export const CardioTab: React.FC = () => {
           {/* Relation with Workout Pill Selector */}
           <div className="space-y-1.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#525866]">
-              Relação com o treino de musculação
+              Quando foi em relação ao treino?
             </p>
             <div className="flex flex-wrap gap-1.5">
               {RELATION_OPTIONS.map((opt) => (
@@ -478,31 +471,31 @@ export const CardioTab: React.FC = () => {
                   }`}
                 >
                   {resolvedDay?.cardioPrescribedToday
-                    ? '✅ Dia sugerido de Cardio'
-                    : '📅 Opcional hoje'}
+                    ? 'Recomendado hoje'
+                    : 'Opcional hoje'}
                 </span>
                 <span className="bay-pill bg-white text-[#111318]">
-                  {prescription.intensidade}
-                </span>
-                <span className="bay-pill bg-white text-[#111318]">
-                  Impacto {prescription.impacto}
+                  {INTENSITY_OPTIONS.find((option) => option.value === normalizeIntensity(prescription.intensidade))?.label}
                 </span>
               </div>
               <h3 className="font-display font-bold text-lg mt-1.5">
-                Cardio Prescrito · {prescription.duracao_sessao_min} min
+                Cardio do plano · {prescription.duracao_sessao_min} minutos
               </h3>
             </div>
             <Flame className="w-6 h-6 text-[#FF6B00] shrink-0" />
           </div>
 
-          <p className="text-xs text-[#525866] leading-relaxed">
-            <strong>Regra de espaçamento:</strong> {prescription.relacao_treino}
-          </p>
+          <details className="text-xs text-[#525866]">
+            <summary className="cursor-pointer font-semibold">Orientações do plano</summary>
+            <p>Intensidade: {prescription.intensidade}</p>
+            <p>Impacto {prescription.impacto}</p>
+            <p>{prescription.relacao_treino}</p>
+          </details>
 
           {/* Modality Selector */}
           <div className="space-y-1.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#525866]">
-              Modalidade sugerida
+              Atividade
             </p>
             <div className="flex flex-wrap gap-1.5">
               {prescribedModalities.map((mod) => (
@@ -529,7 +522,7 @@ export const CardioTab: React.FC = () => {
               className="bay-btn bay-btn-primary w-full text-sm"
             >
               <Play className="w-4 h-4 fill-current" />
-              Iniciar Cardio ({prescription.duracao_sessao_min} min)
+              Iniciar cardio ({prescription.duracao_sessao_min} min)
             </button>
           )}
         </section>
@@ -539,10 +532,7 @@ export const CardioTab: React.FC = () => {
       <section className="bay-card p-4 space-y-3" aria-label="Cardio alternativo">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display font-bold text-base">Cardio Alternativo</h3>
-            <p className="text-xs text-[#525866]">
-              Registre qualquer atividade extra com o mesmo cronômetro.
-            </p>
+            <h3 className="font-display font-bold text-base">Cardio extra</h3>
           </div>
           <button
             type="button"
@@ -550,7 +540,7 @@ export const CardioTab: React.FC = () => {
             className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
           >
             <PlusCircle className="w-4 h-4 text-[#FF6B00]" />
-            + Adicionar Cardio Alternativo
+            Adicionar cardio
           </button>
         </div>
 
@@ -635,7 +625,7 @@ export const CardioTab: React.FC = () => {
               className="bay-btn bay-btn-ink w-full text-sm"
             >
               <Play className="w-4 h-4 fill-current" />
-              Iniciar Cardio Alternativo
+              Iniciar cardio extra
             </button>
           </form>
         )}
@@ -644,15 +634,15 @@ export const CardioTab: React.FC = () => {
       {/* Today's Completed Cardio Logs */}
       <section className="bay-card p-4 space-y-2.5" aria-label="Cardios registrados hoje">
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Cardios de Hoje</h3>
+          <h3 className="font-display font-bold text-base">Cardio de hoje</h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
-            {todayCardioLogs.length} sessão(ões)
+            {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
           </span>
         </div>
 
         {todayCardioLogs.length === 0 ? (
           <p className="text-xs text-[#525866] py-2">
-            Nenhum cardio registrado hoje ainda.
+            Nenhum cardio registrado hoje.
           </p>
         ) : (
           <div className="space-y-2">
@@ -676,18 +666,21 @@ export const CardioTab: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#525866] mt-0.5">
-                      {log.intensidade} · Impacto {log.impacto} · {log.relacao_treino}
-                    </p>
+                    <details className="text-[11px] text-[#525866] mt-0.5">
+                      <summary className="cursor-pointer">Detalhes da sessão</summary>
+                      <p>{INTENSITY_OPTIONS.find((option) => option.value === log.intensidade)?.label}</p>
+                      <p>Impacto {log.impacto}</p>
+                      <p>{RELATION_OPTIONS.find((option) => option.value === log.relacao_treino)?.label}</p>
+                    </details>
                   </div>
                   <div className="text-right shrink-0">
                     <span className="bay-pill bg-[#D1FAE5] text-[#064E3B] font-mono-num">
                       <Clock className="w-3 h-3" />
-                      {totalMin} min
+                      {totalMin} minutos
                     </span>
                     {extraMin > 0 && (
                       <p className="text-[10px] font-bold text-[#059669] mt-0.5">
-                        <Sparkles className="w-3 h-3 inline mr-0.5" />+{extraMin}m extra
+                        <Sparkles className="w-3 h-3 inline mr-0.5" />+{extraMin} minutos
                       </p>
                     )}
                   </div>

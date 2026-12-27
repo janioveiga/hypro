@@ -284,6 +284,7 @@ describe('protocolAgentService', () => {
   it('runPeriodicReview enforces versao === currentPlan.versao + 1 and respects disabledExerciseIds', async () => {
     const currentPlan = createValidSamplePlan();
     const wrongVersionPlan = createValidSamplePlan(); // still versao 1!
+    wrongVersionPlan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal += 300;
     const validV2 = createNextVersionPlan(currentPlan, 'revisao_20_dias');
 
     // Also test disabledExerciseIds: disable a catalog exercise NOT in validV2, plus test failure if in plan
@@ -330,6 +331,7 @@ describe('protocolAgentService', () => {
     expect(requests[0].model).toBe('gemini-4-carbon');
     expect(requests[0].store).toBe(false);
     expect(requests[1].input as string).toContain('versao');
+    expect(requests[1].input as string).toContain('Pesagens insuficientes');
     expect(res.plan.versao).toBe(2);
     expect(res.repairAttempts).toBe(1);
     expect(res.reportMarkdown).toContain('Relatório v2');
@@ -499,6 +501,7 @@ describe('macroVisionService & offline meal queue', () => {
     expect(textItem.status).toBe('pending');
     expect(badItem.status).toBe('pending');
     expect(await repo.getPendingAiQueue()).toHaveLength(3);
+    await repo.updatePendingAiItem({ ...photoItem, status: 'processing' });
 
     const { transport } = createMockTransport([
       JSON.stringify({

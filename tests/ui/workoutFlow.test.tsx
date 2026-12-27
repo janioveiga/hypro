@@ -66,16 +66,17 @@ function resetStoreWithFreshRepo(): WebHyproRepository {
 
 async function launchDemoAndEnsureSession(): Promise<void> {
   const demoBtn = await screen.findByRole('button', {
-    name: /Explorar com Protocolo Modelo \(Offline\)/i,
+    name: /Explorar o treino de exemplo/i,
   });
   fireEvent.click(demoBtn);
 
   // Lands on BayGym WorkoutTab with Baymax header
-  await screen.findByText(/Baymax:/i);
+  await screen.findByText('Baymax');
 
   // If today is a rest day (Sat/Sun), click the first training session pill (e.g. Push A)
   const startButtons = screen.queryAllByRole('button', { name: /^Iniciar$/i });
   if (startButtons.length === 0) {
+    fireEvent.click(screen.getByText('Escolher treino'));
     const pushSessionBtn = screen.getByRole('button', { name: /Push/i });
     fireEvent.click(pushSessionBtn);
     await screen.findAllByRole('button', { name: /^Iniciar$/i });
@@ -122,11 +123,11 @@ describe('BayGym UI Integration Flows', () => {
     const startSetBtn = screen.getByRole('button', { name: /Iniciar Série/i });
     fireEvent.click(startSetBtn);
 
-    await screen.findByText(/Executando série/i);
+    await screen.findByText(/Série em andamento/i);
 
     // Stage 2 -> Stage 3: Finish Set (Rest Timer starts IMMEDIATELY while form is open!)
     const finishSetBtn = screen.getByRole('button', {
-      name: /Finalizar Série \(Iniciar Descanso\)/i,
+      name: /Finalizar série e iniciar descanso/i,
     });
     fireEvent.click(finishSetBtn);
 
@@ -135,7 +136,7 @@ describe('BayGym UI Integration Flows', () => {
     expect(useBayGymStore.getState().activeTimer?.kind).toBe('workout_rest');
 
     // Fill load, reps, RIR, ROM
-    const loadInput = screen.getByLabelText(/Carga \(kg\)/i);
+    const loadInput = screen.getByLabelText(/Carga em quilogramas/i);
     fireEvent.change(loadInput, { target: { value: '60' } });
 
     const repsInput = screen.getByLabelText(/Repetições Feitas/i);
@@ -145,7 +146,7 @@ describe('BayGym UI Integration Flows', () => {
     fireEvent.click(romFullBtn);
 
     // Live Protocol Proximity Meter MUST be visible
-    expect(screen.getByText(/Proximidade do Protocolo:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Proximidade da meta/i)).toBeInTheDocument();
 
     // Save Set
     const saveBtn = screen.getByRole('button', { name: /Salvar Série 1/i });
@@ -167,10 +168,11 @@ describe('BayGym UI Integration Flows', () => {
     await launchDemoAndEnsureSession();
 
     const xpBefore = useBayGymStore.getState().gamification.total_xp;
+    fireEvent.click(screen.getAllByText('Técnica e opções')[0]);
     const directBtns = screen.getAllByRole('button', { name: /Concluir Direto/i });
     fireEvent.click(directBtns[0]);
 
-    await screen.findByText(/Concluído direto · volume não verificado \(\+10 XP\)/i);
+    await screen.findByText(/Concluído sem verificar as séries/i);
 
     const state = useBayGymStore.getState();
     expect(state.gamification.total_xp).toBe(xpBefore + 10);
@@ -182,6 +184,7 @@ describe('BayGym UI Integration Flows', () => {
     render(<App />);
     await launchDemoAndEnsureSession();
 
+    fireEvent.click(screen.getAllByText('Técnica e opções')[0]);
     const swapBtns = screen.getAllByRole('button', { name: /Trocar só hoje/i });
     fireEvent.click(swapBtns[0]);
 
@@ -206,6 +209,7 @@ describe('BayGym UI Integration Flows', () => {
     await launchDemoAndEnsureSession();
 
     // Manually disable first exercise
+    fireEvent.click(screen.getAllByText('Técnica e opções')[0]);
     const disableBtns = screen.getAllByRole('button', { name: /^Desativar$/i });
     fireEvent.click(disableBtns[0]);
 
@@ -219,7 +223,7 @@ describe('BayGym UI Integration Flows', () => {
     expect(enabledStartBtns.length).toBeGreaterThan(0);
 
     // Switch to Check-in / SelfAssessmentTab and re-enable the disabled exercise
-    fireEvent.click(screen.getByRole('button', { name: /^Check-in$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Autoavaliação$/i }));
     await screen.findByRole('heading', { name: /Exercícios Desativados/i });
 
     const reactivateBtn = screen.getByRole('button', { name: /^Reativar$/i });
@@ -232,55 +236,59 @@ describe('BayGym UI Integration Flows', () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
-  it('switches across all 6 tabs and verifies Hydration quick-add, Sleep save, and SelfAssessment missing-data indicators', async () => {
+  it('switches across all 7 tabs and verifies Hydration quick-add, Sleep save, and SelfAssessment missing-data indicators', async () => {
     render(<App />);
     await launchDemoAndEnsureSession();
 
     // 1. Cardio Tab
     fireEvent.click(screen.getByRole('button', { name: /^Cardio$/i }));
-    await screen.findByText(/Cardio Concorrente/i);
-    expect(screen.getByRole('button', { name: /\+ Adicionar Cardio Alternativo/i })).toBeInTheDocument();
+    await screen.findByRole('heading', {name:'Meta semanal de cardio'});
+    expect(screen.getByRole('button', { name: /Adicionar cardio/i })).toBeInTheDocument();
 
     // 2. Macros Tab
-    fireEvent.click(screen.getByRole('button', { name: /^Macros$/i }));
-    await screen.findByText(/Macros & Fibras/i);
-    expect(screen.getByRole('button', { name: /Foto IA/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Texto IA/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Alimentação$/i }));
+    await screen.findByText(/Alimentação de hoje/i);
+    expect(screen.getByRole('button', { name: /^Foto$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Descrição$/i })).toBeInTheDocument();
 
     // 3. Hydration Tab + Quick-add
     fireEvent.click(screen.getByRole('button', { name: /^Água$/i }));
-    await screen.findByText(/Hidratação Diária/i);
-    fireEvent.click(screen.getByRole('button', { name: /\+300 ml/i }));
+    await screen.findByText(/Água de hoje/i);
+    fireEvent.click(screen.getByRole('button', { name: /\+300 mililitros/i }));
     await waitFor(() => {
       const totalMl = useBayGymStore
         .getState()
         .todayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0);
       expect(totalMl).toBe(300);
     });
-    expect(screen.getByText('300 ml')).toBeInTheDocument();
+    expect(screen.getByText('300 mililitros')).toBeInTheDocument();
 
     // 4. Sleep Tab + Save
     fireEvent.click(screen.getByRole('button', { name: /^Sono$/i }));
-    await screen.findByText(/Sono & Recuperação/i);
-    fireEvent.click(screen.getByRole('button', { name: /Salvar Sono de Hoje/i }));
+    await screen.findByText(/Sono de hoje/i);
+    fireEvent.click(screen.getByRole('button', { name: /Salvar sono/i }));
     await waitFor(() => {
       expect(useBayGymStore.getState().todaySleepLog).not.toBeNull();
     });
 
     // 5. Self-Assessment Tab + Missing Data Indicators
-    fireEvent.click(screen.getByRole('button', { name: /^Check-in$/i }));
-    await screen.findByText(/Autoavaliação & Recuperação/i);
-    expect(screen.getByText(/Linha do Tempo \(6 Pilares\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Autoavaliação$/i }));
+    await screen.findByText(/Autoavaliação de hoje/i);
+    expect(screen.getByText(/Histórico diário/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Não preenchido/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Métricas' }));
+    await screen.findByRole('heading', { name: 'Métricas' });
+    expect(screen.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'true');
 
     // Open Season Recap & Settings Drawer modals cleanly
     fireEvent.click(screen.getByRole('button', { name: /revisão científica/i }));
-    await screen.findByText(/Auditoria em Malha Fechada/i);
+    await screen.findByText(/Revisão do seu plano/i);
     fireEvent.click(screen.getByRole('button', { name: /Fechar revisão científica/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Configurações do BayGym/i }));
     await screen.findByText(/Configurações BayGym/i);
-    expect(screen.getByText(/Backup 100% Local \(JSON\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cópia de segurança/i)).toBeInTheDocument();
 
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });

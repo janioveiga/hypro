@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
 import { validatePlanoAtivo, upgradeV1ToV1_1 } from '@/core/engine/schemaValidator';
 import { createValidSamplePlan } from '../fixtures/samplePlan';
 
@@ -12,8 +11,26 @@ describe('schemaValidator — v1.1.0 validation, mathematical invariants & v1.0.
     expect(res.plan?.schema_version).toBe('1.1.0');
   });
 
-  it('gracefully upgrades a real v1.0.0 plano_ativo.json to valid v1.1.0', () => {
-    const v1Raw = JSON.parse(fs.readFileSync('/home/antigravity/upload/plano_ativo.json', 'utf-8'));
+  it('gracefully upgrades a legacy v1.0.0 plano_ativo.json to valid v1.1.0', () => {
+    const sample = createValidSamplePlan();
+    const { disponibilidade_dias_semana_lista, duracao_por_dia_min, ...profile } = sample.perfil_resumo;
+    const { hidratacao_meta_ml, nutricao_diaria, ...daily } = sample.mesociclo_ativo.metas_diarias_e_por_serie;
+    const { fibras_g, ...nutrition } = nutricao_diaria;
+    const { intervalo_revisao_dias, ...legacy } = sample;
+    const v1Raw = {
+      ...legacy,
+      schema_version: '1.0.0',
+      perfil_resumo: { ...profile, peso_referencia_kg: 58, ciclo_menstrual_rastreavel: false },
+      mesociclo_ativo: {
+        ...sample.mesociclo_ativo,
+        metas_diarias_e_por_serie: {
+          ...daily,
+          nutricao_diaria: { ...nutrition, calorias_kcal: 2800 },
+          suplementacao_diaria: [{ nome: 'Whey' }, ...daily.suplementacao_diaria],
+        },
+      },
+    };
+    daily.sessoes_treino[0].exercicios[1].exercicio_id = 'push_remada';
     const upgraded = upgradeV1ToV1_1(v1Raw);
 
     expect(upgraded.schema_version).toBe('1.1.0');
@@ -21,9 +38,8 @@ describe('schemaValidator — v1.1.0 validation, mathematical invariants & v1.0.
     expect(upgraded.perfil_resumo.disponibilidade_dias_semana_lista).toEqual([
       'segunda',
       'terca',
-      'quarta',
+      'quinta',
       'sexta',
-      'sabado',
     ]);
     expect((upgraded.perfil_resumo as unknown as Record<string, unknown>).ciclo_menstrual_rastreavel).toBeUndefined();
     // 58 * 35 + 500 = 2530 -> rounded to nearest 100 = 2500
@@ -40,6 +56,12 @@ describe('schemaValidator — v1.1.0 validation, mathematical invariants & v1.0.
     const res = validatePlanoAtivo(upgraded, { enforceCatalog: false });
     expect(res.errors).toEqual([]);
     expect(res.valid).toBe(true);
+  });
+
+  it('rejects a null session without crashing the repair loop', () => {
+    const plan = createValidSamplePlan();
+    Object.assign(plan.mesociclo_ativo.metas_diarias_e_por_serie, { sessoes_treino: [null] });
+    expect(validatePlanoAtivo(plan).valid).toBe(false);
   });
 
   it('rejects a plan when base weekly volume sum per muscle group does not match sessions', () => {

@@ -10,6 +10,8 @@
 
 ---
 
+> **Atualização do protótipo.** Este documento registra a entrega anterior. Para a continuação, consulte [o escopo atualizado](docs/superpowers/plans/baygym-next.md) e [o fluxo manual](README.md). A aba Protocolo substitui a revisão pelo Gemini. As dicas do Baymax são fixas. A assinatura permanente e a validação em aparelho físico seguem pendentes.
+
 ## 1. Current Project Status (Exact Stopping Point)
 
 **All 6 implementation milestones of v1 are built, tested, visually verified, and pushed to `feat/hypro-v1`.**

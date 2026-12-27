@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  ClipboardCheck,
   Pill,
   RotateCcw,
   Scale,
@@ -30,7 +29,7 @@ const FATIGUE_ANCHORS: Array<{
     score: 1,
     emoji: '🚀',
     title: 'Energia máxima',
-    desc: 'Pronto pra PR / recarga total',
+    desc: 'Recuperei toda a energia',
     bg: '#D1FAE5',
   },
   {
@@ -284,21 +283,13 @@ export const SelfAssessmentTab: React.FC = () => {
     <div className="space-y-4 pb-6">
       {/* Daily Self-Assessment Form */}
       <section className="bay-card p-4 space-y-4" aria-label="Autoavaliação diária">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="bay-pill bg-[#FEF3C7] text-[#78350F]">
-              <ClipboardCheck className="w-3.5 h-3.5" />
-              Check-in Diário
-            </span>
-            <h2 className="font-display font-bold text-lg mt-1.5">Autoavaliação & Recuperação</h2>
-          </div>
-        </div>
+        <h2 className="font-display font-bold text-lg">Autoavaliação de hoje</h2>
 
         <form onSubmit={handleSaveCheckin} className="space-y-4">
           {/* Fatigue 1-5 with fixed behavioral anchors */}
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-wide text-[#525866]">
-              Fadiga Diária (1–5) — Âncoras Comportamentais
+              Como está seu cansaço?
             </p>
             <div className="space-y-1.5">
               {FATIGUE_ANCHORS.map((item) => {
@@ -345,7 +336,7 @@ export const SelfAssessmentTab: React.FC = () => {
             >
               <span className="flex items-center gap-2">
                 <Pill className="w-4 h-4" />
-                Tomei minha Creatina hoje
+                Tomei creatina hoje
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-white/90 text-[#111318] border border-[#111318]">
                 {creatineTaken ? 'Sim ✓' : 'Ainda não'}
@@ -353,18 +344,21 @@ export const SelfAssessmentTab: React.FC = () => {
             </button>
 
             {creatineDaysElapsed !== null && (
-              <p className="text-[11px] font-semibold text-[#525866]">
-                {creatineDaysElapsed <= 28
-                  ? `🧪 Janela de saturação de creatina: dia ${creatineDaysElapsed}/28 (ganho de água intracelular esperado na balança).`
-                  : `✅ Creatina saturada (${creatineDaysElapsed} dias de protocolo contínuo).`}
-              </p>
+              <details className="text-xs text-[#525866]">
+                <summary className="cursor-pointer font-semibold">Sobre a creatina</summary>
+                <p>
+                  {creatineDaysElapsed <= 28
+                    ? `Dia ${creatineDaysElapsed} de 28. Nas primeiras semanas, a retenção de água pode aumentar seu peso.`
+                    : `Faz ${creatineDaysElapsed} dias desde o início do uso.`}
+                </p>
+              </details>
             )}
           </div>
 
           {/* Structured Exception Tag + Note */}
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-wide text-[#525866]">
-              Nota de Exceção (protege contra ajustes errados na revisão)
+              Algo saiu da rotina?
             </p>
             <div className="flex flex-wrap gap-1.5">
               {EXCEPTION_OPTIONS.map((opt) => (
@@ -386,7 +380,7 @@ export const SelfAssessmentTab: React.FC = () => {
             {exceptionType !== 'nenhuma' && (
               <div>
                 <label htmlFor="exception-note-text" className="visually-hidden">
-                  Detalhes da exceção
+                  O que saiu da rotina?
                 </label>
                 <input
                   id="exception-note-text"
@@ -412,11 +406,7 @@ export const SelfAssessmentTab: React.FC = () => {
                 <Scale className="w-4 h-4 text-[#525866] shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-bold text-[#111318]">
-                    Peso em Jejum (kg) & Cintura (cm) — OPCIONAL
-                  </p>
-                  <p className="text-[11px] text-[#525866]">
-                    Opcional — se não preencher, calorias ficam congeladas e o resto da revisão roda
-                    normal
+                    Peso em jejum e cintura (opcional)
                   </p>
                 </div>
               </div>
@@ -429,9 +419,12 @@ export const SelfAssessmentTab: React.FC = () => {
 
             {showOptionalBody && (
               <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <p className="col-span-2 text-xs text-[#525866]">
+                  Com poucos registros de peso, a revisão mantém a meta de calorias.
+                </p>
                 <div className="space-y-1">
                   <label htmlFor="checkin-weight" className="text-xs font-bold block">
-                    Peso em jejum (kg)
+                    Peso em jejum em quilos
                   </label>
                   <input
                     id="checkin-weight"
@@ -447,7 +440,7 @@ export const SelfAssessmentTab: React.FC = () => {
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="checkin-waist" className="text-xs font-bold block">
-                    Cintura (cm)
+                    Cintura em centímetros
                   </label>
                   <input
                     id="checkin-waist"
@@ -467,12 +460,12 @@ export const SelfAssessmentTab: React.FC = () => {
 
           <button type="submit" className="bay-btn bay-btn-primary w-full text-sm">
             <Check className="w-4 h-4" />
-            Salvar Autoavaliação de Hoje
+            Salvar autoavaliação
           </button>
 
           {savedNotice && (
             <p className="text-center text-xs font-bold text-[#059669]">
-              Autoavaliação salva (+15 XP)! 🤖
+              Autoavaliação salva.
             </p>
           )}
         </form>
@@ -490,11 +483,8 @@ export const SelfAssessmentTab: React.FC = () => {
             <CalendarDays className="w-4 h-4 text-[#E63946]" />
             <div>
               <h3 className="font-display font-bold text-base leading-tight">
-                Linha do Tempo (6 Pilares)
+                Histórico diário
               </h3>
-              <p className="text-[11px] text-[#525866]">
-                Exibe concluídos, desvios e itens Não preenchidos
-              </p>
             </div>
           </button>
 
@@ -508,7 +498,7 @@ export const SelfAssessmentTab: React.FC = () => {
                   timelineDays === days ? 'bg-[#111318] text-white' : 'bg-white text-[#111318]'
                 }`}
               >
-                {days}d
+                {days} dias
               </button>
             ))}
           </div>
@@ -567,7 +557,7 @@ export const SelfAssessmentTab: React.FC = () => {
                         : 'bg-white border-dashed border-slate-400 text-slate-500'
                     }`}
                   >
-                    Macros:{' '}
+                    Alimentação:{' '}
                     {row.mealSummary
                       ? `${Math.round(row.mealSummary.kcal)} kcal`
                       : 'Não preenchido'}
@@ -629,9 +619,9 @@ export const SelfAssessmentTab: React.FC = () => {
             <p className="text-xs text-[#525866]">{armorTier.subtitle}</p>
           </div>
           <div className="text-right font-mono-num">
-            <p className="font-bold text-base">{gamification.total_xp} XP</p>
+            <p className="font-bold text-base">{gamification.total_xp} pontos de experiência</p>
             <p className="text-[11px] text-[#525866]">
-              Próx. nível: {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp}
+              Próximo nível: {levelInfo.currentLevelXp}/{levelInfo.nextLevelXp}
             </p>
           </div>
         </div>
@@ -683,11 +673,9 @@ export const SelfAssessmentTab: React.FC = () => {
           </span>
         </div>
 
-        <p className="text-xs text-[#525866]">
-          Exercícios desativados manualmente são enviados em{' '}
-          <code className="font-mono text-[11px]">exercicios_bloqueados</code> na próxima revisão ou
-          replanejamento.
-        </p>
+        {disabledExercises.length > 0 && (
+          <p className="text-xs text-[#525866]">A próxima revisão levará em conta os exercícios desativados.</p>
+        )}
 
         {disabledExercises.length === 0 ? (
           <p className="text-xs font-semibold text-[#059669] py-1">

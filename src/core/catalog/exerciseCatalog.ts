@@ -288,7 +288,7 @@ export const EXERCISE_CATALOG: readonly ExerciseCatalogItem[] = [
   // POSTERIOR DE COXA (6)
   {
     exercicio_id: 'rdl_barra_halter',
-    nome: 'Levantamento Terra Romeno (RDL) / Stiff',
+    nome: 'Levantamento terra romeno',
     grupo_primario: 'posterior_coxa',
     grupos_sinergistas: ['costas', 'core'],
     padrao_movimento: 'dobradica_quadril',
@@ -381,7 +381,7 @@ export const EXERCISE_CATALOG: readonly ExerciseCatalogItem[] = [
   },
   {
     exercicio_id: 'desenvolvimento_barra',
-    nome: 'Desenvolvimento Militar com Barra (OHP)',
+    nome: 'Desenvolvimento militar com barra',
     grupo_primario: 'deltoides',
     grupos_sinergistas: ['triceps', 'core'],
     padrao_movimento: 'empurrar_vertical',

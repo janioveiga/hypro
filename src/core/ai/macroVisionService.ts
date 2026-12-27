@@ -312,7 +312,17 @@ export async function queueOfflineMealEstimation(
  * Processes pending/failed offline meal queue items via Gemini, persists resulting `MealLog`
  * entries (`foto_gemini` or `texto_gemini`), and clears processed items from the queue.
  */
-export async function processPendingMealQueue(
+export function processPendingMealQueue(params: ProcessPendingMealQueueParams) {
+  const running = activeQueues.get(params.repo);
+  if (running) return running;
+  const job = drainQueue(params).finally(() => activeQueues.delete(params.repo));
+  activeQueues.set(params.repo, job);
+  return job;
+}
+
+const activeQueues = new WeakMap<HyproRepository, Promise<{ processed: number; failed: number }>>();
+
+async function drainQueue(
   params: ProcessPendingMealQueueParams
 ): Promise<{ processed: number; failed: number }> {
   const queue = await params.repo.getPendingAiQueue();
@@ -320,7 +330,11 @@ export async function processPendingMealQueue(
   let failed = 0;
 
   for (const item of queue) {
-    if (item.status !== 'pending' && item.status !== 'failed') {
+    // A crash may have left the meal committed but the queue item unacknowledged.
+    const mealId = 'meal_' + item.id;
+    if (item.status !== 'pending' && (await params.repo.getMealLogs(item.target_date, item.target_date)).some(m => m.id === mealId)) {
+      await params.repo.removePendingAiItem(item.id);
+      processed++;
       continue;
     }
 
@@ -340,7 +354,7 @@ export async function processPendingMealQueue(
       });
 
       const mealLog: MealLog = {
-        id: generateId('meal'),
+        id: mealId,
         date: item.target_date,
         logged_at: new Date().toISOString(),
         nome_refeicao: estimation.nome_refeicao,

@@ -11,3 +11,8 @@ android/local.properties
 coverage/
 *.tsbuildinfo
 .DS_Store
+
+# Optional local tools installed by scripts/setup-assistant.sh
+.claude/skills/claude-automation-recommender/
+.claude/skills/test-driven-development/
+.claude/skills/verification-before-completion/

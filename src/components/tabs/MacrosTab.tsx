@@ -20,8 +20,8 @@ type EntryMode = 'manual' | 'texto' | 'foto';
 
 const ORIGIN_BADGES: Record<MealOrigin, { label: string; bg: string }> = {
   manual: { label: 'Manual', bg: 'bg-[#EEF1F8] text-[#111318]' },
-  foto_gemini: { label: 'Foto IA', bg: 'bg-[#DBEAFE] text-[#1E3A8A]' },
-  texto_gemini: { label: 'Texto IA', bg: 'bg-[#EDE9FE] text-[#4C1D95]' },
+  foto_gemini: { label: 'Foto', bg: 'bg-[#DBEAFE] text-[#1E3A8A]' },
+  texto_gemini: { label: 'Descrição', bg: 'bg-[#EDE9FE] text-[#4C1D95]' },
   favorito: { label: 'Favorito', bg: 'bg-[#FEF3C7] text-[#78350F]' },
 };
 
@@ -108,7 +108,7 @@ export const MacrosTab: React.FC = () => {
     setPendingItems(est.itens);
     setMode('manual');
     setFeedback(
-      `Estimativa pronta (${est.confianca}). Confira ou ajuste os números e toque em Salvar Refeição.`
+      `Estimativa pronta. Confira os valores antes de salvar.`
     );
   };
 
@@ -126,7 +126,7 @@ export const MacrosTab: React.FC = () => {
         textDescription: naturalText.trim() || undefined,
       });
       if ('queuedOffline' in result) {
-        setFeedback('Foto salva na Fila Offline! Sincronize quando estiver online com API Key.');
+        setFeedback('Foto salva para estimar mais tarde.');
       } else {
         populateFormFromEstimation(result, 'foto_gemini');
       }
@@ -147,7 +147,7 @@ export const MacrosTab: React.FC = () => {
     try {
       const result = await estimateMealWithAi({ textDescription: naturalText.trim() });
       if ('queuedOffline' in result) {
-        setFeedback('Descrição salva na Fila Offline! Sincronize quando estiver online com API Key.');
+        setFeedback('Descrição salva para estimar mais tarde.');
         setNaturalText('');
       } else {
         populateFormFromEstimation(result, 'texto_gemini');
@@ -204,7 +204,7 @@ export const MacrosTab: React.FC = () => {
     setPendingOrigin('manual');
     setPendingConfidence(null);
     setPendingItems([]);
-    setFeedback(`"${mealName}" salva (+15 XP)!`);
+    setFeedback(`"${mealName}" salva.`);
   };
 
   const handleQuickAddFavorite = async (favId: string) => {
@@ -229,8 +229,8 @@ export const MacrosTab: React.FC = () => {
     const count = await copyYesterdayMeals();
     setFeedback(
       count > 0
-        ? `${count} refeição(ões) de ontem copiadas para hoje!`
-        : 'Nenhuma refeição encontrada ontem para copiar.'
+        ? `${count} ${count === 1 ? 'refeição copiada' : 'refeições copiadas'} de ontem.`
+        : 'Nenhuma refeição registrada ontem.'
     );
   };
 
@@ -239,9 +239,12 @@ export const MacrosTab: React.FC = () => {
     setSyncingQueue(true);
     try {
       const res = await syncPendingAiQueue();
-      setFeedback(`Fila sincronizada: ${res.processed} processada(s), ${res.failed} falha(s).`);
+      setFeedback(
+        `${res.processed} ${res.processed === 1 ? 'refeição estimada' : 'refeições estimadas'}.` +
+        (res.failed > 0 ? ` Não foi possível estimar ${res.failed}.` : '')
+      );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao sincronizar fila offline.');
+      setErrorMsg(err instanceof Error ? err.message : 'Não foi possível estimar as refeições.');
     } finally {
       setSyncingQueue(false);
     }
@@ -252,35 +255,35 @@ export const MacrosTab: React.FC = () => {
       label: 'Calorias',
       value: Math.round(totals.kcal),
       goal: Math.max(1, target.calorias_kcal),
-      unit: 'kcal',
+      unit: 'calorias',
       color: '#E63946',
     },
     {
       label: 'Proteína',
       value: Math.round(totals.prot),
       goal: Math.max(1, target.proteina_g),
-      unit: 'g',
+      unit: 'gramas',
       color: '#10B981',
     },
     {
       label: 'Carboidratos',
       value: Math.round(totals.carb),
       goal: Math.max(1, target.carboidrato_g),
-      unit: 'g',
+      unit: 'gramas',
       color: '#3B82F6',
     },
     {
       label: 'Gorduras',
       value: Math.round(totals.gord),
       goal: Math.max(1, target.gordura_g),
-      unit: 'g',
+      unit: 'gramas',
       color: '#F59E0B',
     },
     {
       label: 'Fibras',
       value: Math.round(totals.fib),
       goal: Math.max(1, target.fibras_g),
-      unit: 'g',
+      unit: 'gramas',
       color: '#8B5CF6',
     },
   ];
@@ -290,19 +293,13 @@ export const MacrosTab: React.FC = () => {
       {/* Daily Macros & Fiber Dashboard */}
       <section className="bay-card p-4 space-y-3" aria-label="Resumo diário de macronutrientes">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <span className="bay-pill bg-[#D1FAE5] text-[#064E3B]">
-              <Utensils className="w-3.5 h-3.5" />
-              Combustível Diário
-            </span>
-            <h2 className="font-display font-bold text-lg mt-1.5">Macros & Fibras</h2>
-          </div>
+          <h2 className="font-display font-bold text-lg">Alimentação de hoje</h2>
           <div className="text-right">
             <p className="font-mono-num font-bold text-xl text-[#111318]">
               {Math.round(totals.kcal)}
               <span className="text-xs font-semibold text-[#525866]"> / {target.calorias_kcal}</span>
             </p>
-            <p className="text-[11px] font-semibold text-[#525866]">kcal hoje</p>
+            <p className="text-[11px] font-semibold text-[#525866]">calorias</p>
           </div>
         </div>
 
@@ -342,10 +339,10 @@ export const MacrosTab: React.FC = () => {
             <CloudOff className="w-4 h-4 text-[#92400E] shrink-0 mt-0.5" />
             <div className="text-xs">
               <p className="font-bold text-[#78350F]">
-                {pendingAiQueue.length} item(ns) na Fila Offline de IA
+                {pendingAiQueue.length} {pendingAiQueue.length === 1 ? 'refeição aguardando estimativa' : 'refeições aguardando estimativa'}
               </p>
               <p className="text-[11px] text-[#92400E]">
-                Aguardando conexão / API Key Gemini para estimar macros.
+                As estimativas precisam de internet e de uma chave do Gemini.
               </p>
             </div>
           </div>
@@ -356,7 +353,7 @@ export const MacrosTab: React.FC = () => {
             className="bay-btn bay-btn-soft text-xs px-3 min-h-[40px] shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingQueue ? 'animate-spin' : ''}`} />
-            Sincronizar Fila Agora
+            Estimar agora
           </button>
         </section>
       )}
@@ -383,7 +380,7 @@ export const MacrosTab: React.FC = () => {
       {/* 3-Speed Meal Logging Card */}
       <section className="bay-card p-4 space-y-3.5" aria-label="Registrar refeição">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display font-bold text-base">Registrar Refeição</h3>
+          <h3 className="font-display font-bold text-base">Registrar refeição</h3>
           <button
             type="button"
             onClick={() => void handleCopyYesterday()}
@@ -405,7 +402,7 @@ export const MacrosTab: React.FC = () => {
             }`}
           >
             <Camera className="w-3.5 h-3.5" />
-            Foto IA
+            Foto
           </button>
           <button
             type="button"
@@ -415,7 +412,7 @@ export const MacrosTab: React.FC = () => {
             }`}
           >
             <Wand2 className="w-3.5 h-3.5" />
-            Texto IA
+            Descrição
           </button>
           <button
             type="button"
@@ -451,7 +448,7 @@ export const MacrosTab: React.FC = () => {
                     className="px-2.5 py-1.5 min-h-[38px] text-xs font-bold text-[#78350F] bg-transparent border-0 cursor-pointer flex items-center gap-1"
                   >
                     <Star className="w-3 h-3 fill-current" />
-                    {fav.nome_refeicao} ({fav.calorias_kcal} kcal)
+                    {fav.nome_refeicao} ({fav.calorias_kcal} calorias)
                   </button>
                   <button
                     type="button"
@@ -471,8 +468,8 @@ export const MacrosTab: React.FC = () => {
         {mode === 'foto' && (
           <div className="space-y-2.5 pt-1">
             <p className="text-xs text-[#525866]">
-              Tire foto ou escolha da galeria. A imagem é comprimida localmente antes de enviar ao Gemini Vision
-              {!hasGeminiKey ? ' (sem chave configurada, será salva na fila offline).' : '.'}
+              Tire uma foto ou escolha uma da galeria.
+              {!hasGeminiKey && ' Sem uma chave do Gemini, a foto ficará guardada para estimar mais tarde.'}
             </p>
             <input
               ref={photoInputRef}
@@ -515,7 +512,7 @@ export const MacrosTab: React.FC = () => {
               className="bay-btn bay-btn-primary w-full text-sm"
             >
               <Sparkles className="w-4 h-4" />
-              {aiLoading ? 'Estimando com Gemini...' : 'Estimar Macros com IA'}
+              {aiLoading ? 'Estimando…' : 'Estimar refeição'}
             </button>
           </form>
         )}
@@ -541,7 +538,7 @@ export const MacrosTab: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <label htmlFor="meal-prot" className="text-xs font-bold block">
-                  Proteína (g)
+                  Proteína em gramas
                 </label>
                 <input
                   id="meal-prot"
@@ -556,7 +553,7 @@ export const MacrosTab: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <label htmlFor="meal-carb" className="text-xs font-bold block">
-                  Carboidratos (g)
+                  Carboidratos em gramas
                 </label>
                 <input
                   id="meal-carb"
@@ -571,7 +568,7 @@ export const MacrosTab: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <label htmlFor="meal-gord" className="text-xs font-bold block">
-                  Gorduras (g)
+                  Gorduras em gramas
                 </label>
                 <input
                   id="meal-gord"
@@ -586,7 +583,7 @@ export const MacrosTab: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <label htmlFor="meal-fib" className="text-xs font-bold block">
-                  Fibras (g)
+                  Fibras em gramas
                 </label>
                 <input
                   id="meal-fib"
@@ -603,7 +600,7 @@ export const MacrosTab: React.FC = () => {
 
             <div className="space-y-1">
               <label htmlFor="meal-kcal" className="text-xs font-bold block">
-                Calorias (auto: {computedKcal} kcal · opcional editar)
+                Estimativa de {computedKcal} calorias
               </label>
               <input
                 id="meal-kcal"
@@ -623,12 +620,12 @@ export const MacrosTab: React.FC = () => {
                 onChange={(e) => setSaveAsFavorite(e.target.checked)}
                 className="w-5 h-5 accent-[#E63946]"
               />
-              Salvar nos Favoritos (1 toque nos próximos dias)
+              Adicionar aos favoritos
             </label>
 
             <button type="submit" className="bay-btn bay-btn-primary w-full text-sm">
               <Check className="w-4 h-4" />
-              Salvar Refeição ({effectiveKcal} kcal)
+              Salvar refeição ({effectiveKcal} calorias)
             </button>
           </form>
         )}
@@ -637,15 +634,15 @@ export const MacrosTab: React.FC = () => {
       {/* Today's Logged Meals */}
       <section className="bay-card p-4 space-y-2.5" aria-label="Refeições de hoje">
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Refeições de Hoje</h3>
+          <h3 className="font-display font-bold text-base">Refeições de hoje</h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
-            {todayMeals.length} registro(s)
+            {todayMeals.length} {todayMeals.length === 1 ? 'refeição' : 'refeições'}
           </span>
         </div>
 
         {todayMeals.length === 0 ? (
           <p className="text-xs text-[#525866] py-2">
-            Nenhuma refeição registrada hoje ainda.
+            Nenhuma refeição registrada hoje.
           </p>
         ) : (
           <div className="space-y-2">
@@ -665,10 +662,15 @@ export const MacrosTab: React.FC = () => {
                         {badge.label}
                       </span>
                     </div>
-                    <p className="text-[11px] font-mono-num text-[#525866] mt-1">
-                      {meal.calorias_kcal} kcal · P {meal.proteina_g}g · C {meal.carboidrato_g}g · G{' '}
-                      {meal.gordura_g}g · Fib {meal.fibras_g}g
-                    </p>
+                    <p className="text-[11px] font-mono-num text-[#525866] mt-1">{meal.calorias_kcal} calorias</p>
+                    <details className="text-[11px] text-[#525866] mt-1">
+                      <summary className="cursor-pointer">Nutrientes</summary>
+                      {meal.confianca_ia && (
+                        <p>Confiança da estimativa: {meal.confianca_ia === 'media' ? 'média' : meal.confianca_ia}</p>
+                      )}
+                      <p>Proteínas: {meal.proteina_g} gramas · Carboidratos: {meal.carboidrato_g} gramas</p>
+                      <p>Gorduras: {meal.gordura_g} gramas · Fibras: {meal.fibras_g} gramas</p>
+                    </details>
                   </div>
                   <button
                     type="button"

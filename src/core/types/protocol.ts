@@ -141,7 +141,7 @@ export interface CardioPrescription {
   intensidade: string;
   impacto: 'baixo' | 'moderado' | 'alto';
   relacao_treino: string;
-  dias_sugeridos?: DayOfWeek[];
+  dias_sugeridos?: DayOfWeek[] | null;
 }
 
 export interface CreatineSupplement {
@@ -182,6 +182,7 @@ export interface BlockedExerciseEntry {
   nome: string;
   motivo: string;
   data_bloqueio: string;
+  origem?: 'auditoria_agente' | 'usuario_manual';
 }
 
 export interface ControlState {

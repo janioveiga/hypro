@@ -127,7 +127,7 @@ export function buildLocalDeterministicInsight(summary: AvatarContextSummary): A
       created_at: createdAt,
       source: 'local',
       mood: 'calibracao',
-      message: `${prefix}hora de calibrar sua percepção de RIR na última série de um isolador seguro (0–1 RIR controlado). Isso mantém suas cargas precisas.`,
+      message: `${prefix}na última série de um exercício isolado seguro, confira se ainda conseguiria fazer mais uma repetição.`,
     };
   }
 
@@ -167,7 +167,7 @@ export function buildLocalDeterministicInsight(summary: AvatarContextSummary): A
     created_at: createdAt,
     source: 'local',
     mood: 'neutro',
-    message: `${prefix}olá, eu sou seu companheiro BayGym. Vamos manter o foco em séries limpas, proteína em dia e boa hidratação hoje.${reviewHint}`,
+    message: `Beba água ao longo do dia, mesmo quando não treinar.${reviewHint}`,
   };
 }
 

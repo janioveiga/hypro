@@ -96,7 +96,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 30);
-    camera.position.set(0, 0.45, 4.15);
+    camera.position.set(0, 0.1, 5.65);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -105,13 +105,13 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
     controls.enablePan = false;
     controls.minPolarAngle = Math.PI * 0.28;
     controls.maxPolarAngle = Math.PI * 0.65;
-    controls.target.set(0, 0.15, 0);
+    controls.target.set(0, -0.03, 0);
 
     // Friendly glossy studio lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.15);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.85);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.25);
     keyLight.position.set(2.5, 4.5, 3.8);
     scene.add(keyLight);
 
@@ -517,7 +517,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
 
       {!compact && (
         <span className="text-[11px] font-semibold text-[#525866] mt-0.5">
-          Arraste 360° ou toque para <strong className="text-[#111318]">Ba-la-la-la</strong>
+          Arraste para girar ou toque para cumprimentar.
         </span>
       )}
     </div>

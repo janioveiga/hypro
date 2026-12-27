@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/janioveiga/hypro/schemas/plano_ativo.schema.json",
+  "$id": "https://github.com/janioveiga/protocolo-hipertrofia-2027/schemas/plano_ativo.schema.json",
   "title": "Plano Ativo - Monitoramento em Malha Fechada (v1.1.0)",
-  "description": "Schema oficial v1.1.0 do plano_ativo.json consumido pelo Hypro (app local-first de hipertrofia em malha fechada conectado via API do Gemini).",
+  "description": "Schema oficial v1.1.0 do plano_ativo.json consumido pelo aplicativo local-first (Android/iOS) de treino e nutrição em malha fechada conectado via API do Gemini. Separa explicitamente parâmetros fixos do ciclo, metas diárias/por série, metas semanais dinâmicas, override temporário e estado de controle.",
   "type": "object",
   "required": [
     "schema_version",
@@ -23,7 +23,8 @@
     "intervalo_revisao_dias": {
       "type": "integer",
       "minimum": 7,
-      "default": 20
+      "default": 20,
+      "description": "Intervalo configurável entre revisões periódicas (em dias, mínimo 7, padrão 20) utilizado para calcular data_proxima_revisao. Não reduz a janela móvel estatística de 28–40 dias do filtro dietético anti-ruído."
     },
     "data_criacao": { "type": "string", "format": "date" },
     "data_proxima_revisao": { "type": "string", "format": "date" },
@@ -41,6 +42,7 @@
         "objetivo_principal": { "type": "string" },
         "meta_objetivo": {
           "type": ["object", "null"],
+          "description": "Meta numérica e prazo opcionais informados na anamnese inicial.",
           "properties": {
             "descricao": { "type": ["string", "null"] },
             "valor_alvo": { "type": ["number", "null"] },
@@ -59,6 +61,7 @@
           "minItems": 1,
           "maxItems": 7,
           "uniqueItems": true,
+          "description": "Dias exatos da semana em que o usuário pode treinar musculação. Nenhuma sessão de treino pode ser agendada fora desta lista.",
           "items": {
             "type": "string",
             "enum": ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"]
@@ -74,6 +77,7 @@
         },
         "duracao_por_dia_min": {
           "type": ["object", "null"],
+          "description": "Duração disponível específica por dia da semana em minutos (opcional; ex.: dias úteis 60, sábado 90).",
           "properties": {
             "segunda": { "type": ["integer", "null"], "minimum": 15 },
             "terca": { "type": ["integer", "null"], "minimum": 15 },
@@ -85,7 +89,10 @@
           },
           "additionalProperties": false
         },
-        "janela_horario_preferencial": { "type": ["string", "null"] },
+        "janela_horario_preferencial": {
+          "type": ["string", "null"],
+          "description": "Janela de horário preferencial para treino (opcional; ex.: 'manha', '18:00-19:30')."
+        },
         "peso_referencia_kg": { "type": ["number", "null"] },
         "gordura_corporal_estimada_pct": { "type": ["number", "null"] },
         "altura_cm": { "type": ["number", "null"] },
@@ -165,6 +172,7 @@
         "semana_atual": { "type": "integer", "minimum": 1 },
         "parametros_fixos_ciclo": {
           "type": "object",
+          "description": "Referência estrutural exibida no app sem exigir registro repetitivo diário.",
           "required": [
             "divisao_treino",
             "dias_semana_mapa",
@@ -198,10 +206,12 @@
             "grupos_musculares_canonicos": { "type": "array", "items": { "type": "string" } },
             "volume_semanal_base_por_grupo": {
               "type": "object",
+              "description": "Soma EXATA de séries válidas semanais (grupo_primario) na configuração base do mesociclo.",
               "additionalProperties": { "type": "integer", "minimum": 0 }
             },
             "volume_efetivo_estimado_base_por_grupo": {
               "type": "object",
+              "description": "Estimativa incluindo sinergistas com peso 0.5 (informativo anti-sobrecarga).",
               "additionalProperties": { "type": "number", "minimum": 0 }
             },
             "protocolo_aquecimento_especifico": {
@@ -249,6 +259,7 @@
         },
         "metas_diarias_e_por_serie": {
           "type": "object",
+          "description": "Metas ativas exibidas na tela e confrontadas com logs reais do usuário.",
           "required": [
             "nutricao_diaria",
             "hidratacao_meta_ml",
@@ -273,12 +284,20 @@
                 "proteina_g": { "type": "integer", "minimum": 40 },
                 "carboidrato_g": { "type": "integer", "minimum": 0 },
                 "gordura_g": { "type": "integer", "minimum": 20 },
-                "fibras_g": { "type": "integer", "minimum": 10 },
+                "fibras_g": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "description": "Meta diária de fibras em gramas (~14 g por 1.000 kcal em faixa prática)."
+                },
                 "diferenciar_dia_treino_descanso": { "type": "boolean" },
                 "observacao": { "type": "string" }
               }
             },
-            "hidratacao_meta_ml": { "type": "integer", "minimum": 1000 },
+            "hidratacao_meta_ml": {
+              "type": "integer",
+              "minimum": 1000,
+              "description": "Meta diária de ingestão de água em mL calculada com base no peso corporal e rotina de treino/cardio."
+            },
             "sono_horas_meta": {
               "type": "object",
               "required": ["min", "ideal"],
@@ -300,22 +319,25 @@
               "properties": {
                 "frequencia_semanal": { "type": "integer", "minimum": 0 },
                 "duracao_sessao_min": { "type": "integer", "minimum": 0 },
-                "modalidades_sugeridas": { "type": "array", "items": { "type": "string" } },
-                "intensidade": { "type": "string" },
-                "impacto": { "type": "string", "enum": ["baixo", "moderado", "alto"] },
-                "relacao_treino": { "type": "string" },
                 "dias_sugeridos": {
-                  "type": "array",
+                  "type": ["array", "null"],
+                  "uniqueItems": true,
+                  "description": "Dias exatos da semana sugeridos para exibição dos cards de cardio no app (opcional; ex.: ['quinta', 'sexta']), sem depender de regex em texto livre.",
                   "items": {
                     "type": "string",
                     "enum": ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"]
                   }
-                }
+                },
+                "modalidades_sugeridas": { "type": "array", "items": { "type": "string" } },
+                "intensidade": { "type": "string" },
+                "impacto": { "type": "string", "enum": ["baixo", "moderado", "alto"] },
+                "relacao_treino": { "type": "string" }
               }
             },
             "suplementacao_diaria": {
               "type": "array",
               "maxItems": 1,
+              "description": "Restrito exclusivamente à Creatina Monohidratada (sem Whey Protein ou outros suplementos).",
               "items": {
                 "type": "object",
                 "required": ["nome", "dose", "frequencia", "observacao"],
@@ -363,7 +385,10 @@
                         "tipo_serie_padrao"
                       ],
                       "properties": {
-                        "exercicio_id": { "type": "string" },
+                        "exercicio_id": {
+                          "type": "string",
+                          "description": "ID canônico selecionado estritamente do catalogo_exercicios_permitidos enviado pelo app (nunca reutilizar IDs em exercicios_bloqueados)."
+                        },
                         "ordem": { "type": "integer", "minimum": 1 },
                         "nome": { "type": "string" },
                         "grupo_primario": { "type": "string" },
@@ -403,6 +428,7 @@
         },
         "metas_semanais_dinamicas": {
           "type": "array",
+          "description": "Metas que mudam semana a semana dentro do mesociclo (progressão de séries, RIR, calibração e curva opcional de peso corporal semanal).",
           "items": {
             "type": "object",
             "required": [
@@ -425,11 +451,13 @@
               "rir_alvo_isoladores": { "type": "string" },
               "ajustes_series_por_exercicio": {
                 "type": "object",
+                "description": "Delta de séries válidas em relação a series_validas_base (ex.: -1 na semana de adaptação ou +1 em sobrecarga). Suporta chave composta '<sessao_id>:<exercicio_id>' quando o mesmo exercicio_id do catálogo canônico aparece em 2+ sessões na semana com deltas distintos, mantendo fallback para '<exercicio_id>' simples (aplica o mesmo delta a todas as ocorrências do exercício). Omitir chave = delta 0.",
                 "additionalProperties": { "type": "integer" }
               },
               "volume_semanal_total_series_validas": { "type": "integer" },
               "volume_semanal_por_grupo": {
                 "type": "object",
+                "description": "Soma EXATA de séries válidas diretas (grupo_primario) naquela semana específica.",
                 "additionalProperties": { "type": "integer" }
               },
               "peso_corporal_meta_kg": { "type": ["number", "null"] },
@@ -444,6 +472,7 @@
     },
     "override_temporario": {
       "type": "object",
+      "description": "Camada temporária (deload, retomada pós-pausa ou ajuste de sono) que nunca sobrescreve permanentemente o plano_base.",
       "required": [
         "ativo",
         "tipo",
@@ -470,6 +499,7 @@
     },
     "estado_controle": {
       "type": "object",
+      "description": "Memória persistente entre revisões periódicas (intervalo_revisao_dias) para evitar overreacting a ruído e impedir repetição de erros.",
       "required": [
         "sinal_pendente_dieta",
         "sinal_pendente_volume",
@@ -484,6 +514,7 @@
         "mediana_fadiga_pessoal": { "type": ["number", "null"] },
         "exercicios_bloqueados": {
           "type": "array",
+          "description": "Lista de exercícios que o agente NUNCA deve re-prescrever. Pode conter bloqueios registrados pelo agente em auditoria (ex.: Zona Amarela persistente/estagnação) ou itens incluídos/removidos manualmente pelo usuário no app ao optar por desativar ou reativar um movimento (sem travamento automático invasivo).",
           "items": {
             "type": "object",
             "required": ["exercicio_id", "nome", "motivo", "data_bloqueio"],
@@ -491,14 +522,26 @@
               "exercicio_id": { "type": "string" },
               "nome": { "type": "string" },
               "motivo": { "type": "string" },
-              "data_bloqueio": { "type": "string" }
+              "data_bloqueio": { "type": "string" },
+              "origem": {
+                "type": "string",
+                "enum": ["auditoria_agente", "usuario_manual"],
+                "description": "Origem opcional do bloqueio: registrado pela auditoria do agente ou desativado manualmente pelo usuário no app."
+              }
             }
           }
         },
         "ultima_calibracao_rir": { "type": ["string", "null"] },
         "tendencia_peso_28_40d_kg_sem": { "type": ["number", "null"] },
-        "data_inicio_creatina": { "type": ["string", "null"], "format": "date" },
-        "alerta_clinico_resumo": { "type": ["string", "null"] }
+        "data_inicio_creatina": {
+          "type": ["string", "null"],
+          "format": "date",
+          "description": "Data de início da suplementação de creatina para automatizar a janela de 28 dias de retenção hídrica inicial."
+        },
+        "alerta_clinico_resumo": {
+          "type": ["string", "null"],
+          "description": "Orientação clínica curta e objetiva para exibição discreta no app quando houver dor relevante (Zona Amarela persistente ou Zona Vermelha)."
+        }
       }
     },
     "historico_ajustes": {
@@ -517,6 +560,7 @@
           "data": { "type": "string", "format": "date" },
           "tipo_evento": {
             "type": "string",
+            "description": "Tipo do evento registrado no histórico. Usar 'replanejamento_perfil' quando o usuário alterar disponibilidade/rotina no meio do ciclo e acionar replanejamento sob demanda preservando estado_controle.",
             "enum": [
               "planejamento_inicial",
               "revisao_20_dias",
@@ -527,7 +571,10 @@
           },
           "resumo_alteracoes": { "type": "array", "items": { "type": "string" } },
           "justificativa_evidencia": { "type": "string" },
-          "orientacao_clinica_curta": { "type": ["string", "null"] }
+          "orientacao_clinica_curta": {
+            "type": ["string", "null"],
+            "description": "Resumo clínico curto e objetivo para exibição discreta no app quando houver dor relevante."
+          }
         }
       }
     }

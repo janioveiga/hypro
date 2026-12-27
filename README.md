@@ -1,6 +1,19 @@
 # BayGym — Protocolo Científico de Hipertrofia em Malha Fechada
 
-**BayGym** é um aplicativo **100% local-first e offline-first** (Android Release APK via Capacitor + PWA) que integra o motor científico em malha fechada (`protocolo-hipertrofia-2027`, `schema_version: 1.1.0`) à API do Gemini com chave própria do usuário (**BYOK**), estética **Operação Big Hero** (Branco Marshmallow + Preto Nanquim + Vermelho Armadura + mascote 3D interativo estilo Baymax) e **visualização 3D estritamente objetiva** dos exercícios (`.glb` MIT/OpenGym3D + mapa anatômico vetorial).
+O BayGym registra os treinos e a rotina no próprio aparelho. O protótipo funciona sem chave do Gemini. O Baymax mostra dicas fixas, sem analisar seus registros ou chamar um serviço externo. A revisão periódica é manual.
+
+## Comece sem chave
+
+Use Node.js 22 ou superior. Na pasta do projeto, execute `npm ci` e `npm run dev`. Abra o endereço local exibido e escolha **Explorar o treino de exemplo** para testar com dados fictícios. Para usar seu próprio plano, importe o arquivo ao entrar pela primeira vez.
+
+## Como revisar seu plano na aba Protocolo
+
+1. **Guarde uma cópia pessoal.** Toque em **Exportar todos os dados**. O arquivo `baygym-backup-AAAA-MM-DD.json` preserva todas as tabelas locais, inclusive versões anteriores, perfil e eventuais fotos pendentes. Guarde-o em um lugar privado. Para restaurar o histórico inteiro em outro aparelho, use as configurações. A restauração substitui o banco local após confirmação.
+2. **Prepare a revisão.** Toque em **Exportar para o agente**. O arquivo `baygym-revisao-AAAA-MM-DD.json` contém o plano atual, campos do perfil, o catálogo de exercícios, bloqueios, cálculos locais e registros resumidos do período configurado. Fotos e versões anteriores ficam de fora. O arquivo ainda contém dados de saúde. Confira o conteúdo antes de compartilhá-lo com o agente que você escolheu.
+3. **Peça uma nova versão.** Use a skill `revisao_20_dias` do repositório de protocolo com o resumo exportado. Na aba há uma sugestão de pedido. Salve o plano completo devolvido como `plano_ativo.json`, no esquema 1.1.0, com a versão atual acrescida de uma unidade. O aplicativo também aceita um objeto com o campo `plano_ativo` e, opcionalmente, `relatorio_tecnico_markdown` e `resumo_diferencas_markdown`.
+4. **Confira as mudanças.** Toque em **Importar plano atualizado**, escolha o arquivo e compare a proposta. Encerre o treino e os cronômetros antes de confirmar. O aplicativo guarda os planos anteriores e mantém os registros. Se faltarem pesagens suficientes, a meta de calorias precisa permanecer igual.
+
+A exportação e a importação são locais. A chave do Gemini fica fora dos dois arquivos. Apenas ações opcionais, como estimar uma refeição com o Gemini ou gerar um plano por ele, podem consumir sua cota.
 
 ---
 
@@ -10,21 +23,27 @@
   - Validação rígida de JSON Schema `v1.1.0` (`Ajv`) + retrocompatibilidade de importação `v1.0.0` + somas exatas de séries diretas/sinergistas (`0,5×`) e carga axial.
   - `e1RM_ajustado_RIR`, Progressão Dupla (bloqueada se `amplitude_rom !== "completa"`), Detector de Platô Intra-Séries (subestimação de RIR), resolução semanal dinâmica (`<sessao_id>:<exercicio_id>` e `<exercicio_id>`), `override_temporario` de deload/retomada com auto-reversão, e regressão linear OLS de peso opcional (congelando ajustes calóricos se peso ausente/insuficiente).
   - Gate Clínico de Dor (`0–2` Verde / `3–4` Amarelo / `≥ 5` ou *red flags* Vermelho) exibido como **aviso discreto** na UI, sem travamento forçado — o usuário pode desativar/reativar manualmente qualquer exercício.
-- **6 Abas Diárias Completas:**
+- **Oito áreas de acompanhamento**
   1. **Treino:** reordenação, visualização 3D `.glb` objetiva + mapa anatômico fallback, **`Iniciar`** (fluxo guiado com aquecimentos calculados, séries puladas/extras, timer de execução e **timer de descanso imediato** contando o tempo de preenchimento e ultrapassável), **`Concluir Direto`** (XP mínimo + `volume_nao_verificado`), **`Trocar só hoje`** (catálogo fechado ≤ 50 exercícios) e **`Desativar/Reativar`**.
   2. **Cardio:** cards prescritos, timer pausável/prolongável baseado em timestamp, **Cardio Alternativo** e inferência automática de `relacao_treino`.
-  3. **Macros:** Calorias, Proteína, Carboidratos, Gorduras e **Fibras** em 3 velocidades (**Foto via Gemini Vision + fila offline**, **Texto Natural**, **Manual / Favoritos / Copiar de Ontem**).
+  3. **Alimentação:** Calorias, Proteína, Carboidratos, Gorduras e **Fibras** em 3 velocidades (**Foto via Gemini Vision + fila offline**, **Texto Natural**, **Manual / Favoritos / Copiar de Ontem**).
   4. **Hidratação:** tanque animado vs. `hidratacao_meta_ml`, adição por copos ou estimativa do fim do dia e gráfico de 7 dias.
   5. **Sono:** horas estimadas vs. meta + qualidade `1–5` + tendência de 7 dias.
   6. **Autoavaliação & Histórico:** fadiga diária `1–5` com âncoras fixas, `nota_excecao`, check de **Creatina Monohidratada** (único suplemento), peso/cintura **opcionais**, histórico completo destacando **itens não preenchidos (*missing data*)** e evolução de armadura **Operação Big Hero**.
-- **Camada Gemini BYOK (`@google/genai`, `store: false`):**
-  - Agente Protocolo (`gemini-4-neon` padrão): Anamnese Inicial, Revisão Periódica (padrão 20 dias, configurável) e Replanejamento Sob Demanda ao editar o perfil, com **Season Recap (`vN → vN+1`)** e até 2 tentativas automáticas de auto-reparo de schema.
-  - Estimador de Macros por Foto/Texto e Assistente BayGym somente-leitura (`gemini-helium` padrão).
+  7. **Métricas** mostra treinos, séries verificadas e não verificadas, cardio, sono e hidratação nos últimos 7 ou 28 dias. No celular, abra Rotina para alimentação, água, sono e autoavaliação.
+  8. **Protocolo** permite exportar uma cópia completa, gerar o resumo do período para o agente e aplicar uma atualização manual após conferência.
+- **Gemini opcional** com `@google/genai` e `store: false`. O modelo para criação ou replanejamento sob demanda é `gemini-4-neon` por padrão. Para estimar refeições por foto ou texto, o padrão é `gemini-helium`.
 - **Backup Local 100% Portátil:** Exportar e Importar `baygym-backup-YYYY-MM-DD.json` em 1 toque (a chave da API Gemini fica isolada no Keystore e **nunca** é exportada).
 
 ---
 
 ## Desenvolvimento Local
+
+Em Linux x86_64, a instalação opcional das ferramentas de desenvolvimento usa `./scripts/setup-assistant.sh` e `source .superpowers/tools/activate.sh`. Ela instala Claude Code, Claude Code Setup, duas skills do Superpowers e RTK dentro do projeto.
+
+Consulte o [plano de desenvolvimento](docs/superpowers/plans/baygym-next.md). A primeira execução usa `./scripts/bootstrap-dev-env.sh`. Nas seguintes, `./scripts/check-compact.sh` guarda os registros completos localmente e imprime os resultados e as falhas. Para verificar o acesso sem rede, use a versão de produção em `npm run preview` no localhost e aguarde a instalação do service worker antes de desconectar. O servidor de desenvolvimento não ativa o cache.
+
+No Android a chave do Gemini é protegida pelo Android Keystore. No navegador a chave fica no armazenamento local do perfil, fora do banco de treinos e dos arquivos de backup. Use um perfil privado em aparelho de confiança.
 
 ```bash
 npm install

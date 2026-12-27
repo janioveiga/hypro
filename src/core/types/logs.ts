@@ -239,4 +239,5 @@ export interface ActiveTimerSnapshot {
   paused_at: string | null;
   accumulated_paused_ms: number;
   target_sec: number;
+  set_execution?: { started_at: string; elapsed_sec: number };
 }

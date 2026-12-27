@@ -1,0 +1,191 @@
+import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
+import type { HyproDatabaseSnapshot } from '@/core/storage/types';
+import type { PlanoAtivo } from '@/core/types/protocol';
+import { computeReviewAggregates } from './metricsEngine';
+
+function groupBy<T>(items: readonly T[], keyFor: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyFor(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
+
+const day = (date: string) => date.slice(0, 10);
+
+export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: string) {
+  const active = snapshot.plan_versions.find((version) => version.is_active);
+  if (!active) throw new Error('Nenhum plano ativo encontrado.');
+  const plano = JSON.parse(active.plan_json) as PlanoAtivo;
+  const fim = day(todayIso);
+  const interval = plano.intervalo_revisao_dias || 20;
+  const firstDay = new Date(`${fim}T00:00:00Z`);
+  firstDay.setUTCDate(firstDay.getUTCDate() - interval + 1);
+  const inicio = day(firstDay.toISOString());
+  const inPeriod = <T extends { date: string }>(records: T[]) =>
+    records.filter(({ date }) => day(date) >= inicio && day(date) <= fim);
+
+  const executions = groupBy(snapshot.exercise_executions, (record) => record.session_id);
+  const sets = groupBy(snapshot.set_logs, (record) => record.exercise_execution_id);
+  const profile = snapshot.user_profile;
+
+  return {
+    periodo: { inicio, fim },
+    plano_ativo: plano,
+    perfil: profile && {
+      idade: profile.idade,
+      sexo: profile.sexo,
+      altura_cm: profile.altura_cm,
+      peso_inicial_kg: profile.peso_inicial_kg,
+      objetivo_principal: profile.objetivo_principal,
+      meta_objetivo: profile.meta_objetivo,
+      nivel_experiencia: profile.nivel_experiencia,
+      disponibilidade_dias_semana_lista: profile.disponibilidade_dias_semana_lista,
+      duracao_sessao_min: profile.duracao_sessao_min,
+      duracao_por_dia_min: profile.duracao_por_dia_min,
+      equipamentos: profile.equipamentos,
+      restricoes_movimento: profile.restricoes_movimento,
+      data_inicio_creatina: profile.data_inicio_creatina,
+      usa_creatina: profile.usa_creatina,
+    },
+    catalogo_exercicios_permitidos: getPromptCatalogSummary(),
+    exercicios_bloqueados: snapshot.disabled_exercises.map(({ exercicio_id }) => exercicio_id),
+    agregados: computeReviewAggregates(
+      plano,
+      {
+        workoutSessions: snapshot.workout_sessions,
+        exerciseExecutions: snapshot.exercise_executions,
+        setLogs: snapshot.set_logs,
+        cardioLogs: snapshot.cardio_logs,
+        mealLogs: snapshot.meal_logs,
+        hydrationLogs: snapshot.hydration_logs,
+        sleepLogs: snapshot.sleep_logs,
+        dailyCheckins: snapshot.daily_checkins,
+      },
+      inicio,
+      fim
+    ),
+    resumo_logs: {
+      treino: inPeriod(snapshot.workout_sessions).map((session) => ({
+        data: day(session.date),
+        versao_plano: session.plan_version,
+        sessao_id: session.sessao_id,
+        status: session.status,
+        tempo_total_treino_min: session.tempo_total_treino_min,
+        exercicios: (executions.get(session.id) ?? []).map((exec) => ({
+          exercicio_id: exec.exercicio_id,
+          ordem_prescrita: exec.ordem_prescrita,
+          ordem_executada: exec.ordem_executada,
+          concluido_direto: exec.concluido_direto,
+          series_prescritas: exec.prescribed_sets,
+          reps_alvo: [exec.prescribed_reps_min, exec.prescribed_reps_max],
+          rir_alvo: [exec.prescribed_rir_min, exec.prescribed_rir_max],
+          descanso_alvo_seg: exec.prescribed_rest_seg,
+          troca_pontual: exec.substituted_exercicio_id
+            ? {
+                exercicio_prescrito_id: exec.exercicio_id,
+                exercicio_executado_id: exec.substituted_exercicio_id,
+              }
+            : undefined,
+          series: (sets.get(exec.id) ?? []).map(
+            ({
+              set_index,
+              tipo_serie,
+              status_serie,
+              carga_kg,
+              reps_feitas,
+              rir_real,
+              descanso_real_seg,
+              tempo_execucao_serie_seg,
+              amplitude_rom,
+              fadiga_alta_serie,
+              dor_0_10,
+              red_flags,
+            }) => ({
+              set_index,
+              tipo_serie,
+              status_serie,
+              carga_kg,
+              reps_feitas,
+              rir_real,
+              descanso_real_seg,
+              tempo_execucao_serie_seg,
+              amplitude_rom,
+              fadiga_alta_serie,
+              dor_0_10,
+              red_flags,
+            })
+          ),
+        })),
+      })),
+      cardio: inPeriod(snapshot.cardio_logs).map(
+        ({
+          date,
+          is_alternativo,
+          modalidade,
+          duracao_meta_min,
+          duracao_real_seg,
+          tempo_prolongado_seg,
+          intensidade,
+          impacto,
+          relacao_treino,
+        }) => ({
+          data: day(date),
+          is_alternativo,
+          modalidade,
+          duracao_meta_min,
+          duracao_real_min:
+            (Math.max(0, duracao_real_seg) + Math.max(0, tempo_prolongado_seg)) / 60,
+          tempo_prolongado_seg,
+          intensidade,
+          impacto,
+          relacao_treino,
+        })
+      ),
+      nutricao: Array.from(
+        groupBy(
+          inPeriod(snapshot.meal_logs),
+          (row) => `${day(row.date)}:${row.origem_registro}`
+        ).values(),
+        (meals) => ({
+          data: day(meals[0].date),
+          origem_registro: meals[0].origem_registro,
+          calorias_kcal: meals.reduce((sum, row) => sum + row.calorias_kcal, 0),
+          proteina_g: meals.reduce((sum, row) => sum + row.proteina_g, 0),
+          carboidrato_g: meals.reduce((sum, row) => sum + row.carboidrato_g, 0),
+          gordura_g: meals.reduce((sum, row) => sum + row.gordura_g, 0),
+          fibras_g: meals.reduce((sum, row) => sum + row.fibras_g, 0),
+        })
+      ),
+      hidratacao: Array.from(
+        groupBy(
+          inPeriod(snapshot.hydration_logs),
+          (row) => `${day(row.date)}:${row.modo_registro}`
+        ).values(),
+        (logs) => ({
+          data: day(logs[0].date),
+          modo_registro: logs[0].modo_registro,
+          agua_ml: logs.reduce((sum, row) => sum + row.agua_ml, 0),
+        })
+      ),
+      sono: inPeriod(snapshot.sleep_logs).map(({ date, horas_sono, qualidade_sono }) => ({
+        data: day(date),
+        horas_sono,
+        qualidade_sono,
+      })),
+      autoavaliacao: inPeriod(snapshot.daily_checkins).map(
+        ({ date, fadiga_1_5, nota_excecao_tipo, creatina_tomada, peso_jejum_kg, cintura_cm }) => ({
+          data: day(date),
+          fadiga_1_5,
+          nota_excecao: nota_excecao_tipo,
+          creatina_tomada,
+          peso_jejum_kg,
+          cintura_cm,
+        })
+      ),
+    },
+  };
+}

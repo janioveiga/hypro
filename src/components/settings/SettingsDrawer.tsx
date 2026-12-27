@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { saveJsonFile } from '@/core/storage/saveJsonFile';
 import {
   Check,
   Cpu,
@@ -27,6 +25,7 @@ import {
 } from '@/core/ai/geminiClient';
 import { DAYS_OF_WEEK, type DayOfWeek, type DurationPerDayMap } from '@/core/types/protocol';
 import { useBayGymStore } from '@/state/useBayGymStore';
+import { previewBackupImport, type BackupImportSummary } from '@/core/storage/backupService';
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   segunda: 'Seg',
@@ -102,6 +101,12 @@ export const SettingsDrawer: React.FC = () => {
   );
 
   const [replanning, setReplanning] = useState(false);
+  const [pendingBackup, setPendingBackup] = useState<{
+    raw: string;
+    name: string;
+    summary: BackupImportSummary;
+  } | null>(null);
+  const [importingBackup, setImportingBackup] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -245,31 +250,9 @@ export const SettingsDrawer: React.FC = () => {
       const jsonStr = await exportBackup();
       const fileName = `baygym-backup-${todayIso}.json`;
 
-      if (Capacitor.isNativePlatform()) {
-        const written = await Filesystem.writeFile({
-          path: fileName,
-          data: jsonStr,
-          directory: Directory.Cache,
-          encoding: Encoding.UTF8,
-        });
-        await Share.share({
-          title: 'Backup Local BayGym',
-          text: 'Backup 100% local do BayGym (sem chave API).',
-          url: written.uri,
-        });
-      } else {
-        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      }
+      await saveJsonFile(fileName, jsonStr);
 
-      setStatusFeedback(`Backup ${fileName} exportado (sua chave API nunca é exportada).`);
+      setStatusFeedback(`Backup ${fileName} exportado (sua chave de acesso nunca é exportada).`);
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Erro ao exportar backup JSON.');
     }
@@ -277,19 +260,34 @@ export const SettingsDrawer: React.FC = () => {
 
   const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setStatusError(null);
     setStatusFeedback(null);
+    setPendingBackup(null);
     try {
       const raw = await file.text();
-      const summary = await importBackup(raw);
+      const summary = previewBackupImport(raw);
+      if (dialogRef.current?.open) setPendingBackup({ raw, name: file.name, summary });
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Arquivo de backup inválido.');
+    }
+  };
+
+  const handleConfirmBackup = async () => {
+    if (!pendingBackup || importingBackup) return;
+    setImportingBackup(true);
+    setStatusError(null);
+    try {
+      const summary = await importBackup(pendingBackup.raw);
+      setPendingBackup(null);
       setStatusFeedback(
         `Backup restaurado: ${summary.planVersionsCount} versão(ões), ${summary.workoutsCount} treino(s)!`
       );
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Arquivo de backup inválido.');
+      setStatusError(err instanceof Error ? err.message : 'Erro ao restaurar backup.');
     } finally {
-      e.target.value = '';
+      setImportingBackup(false);
     }
   };
 
@@ -297,7 +295,10 @@ export const SettingsDrawer: React.FC = () => {
     <dialog
       ref={dialogRef}
       aria-labelledby="settings-drawer-title"
-      onClose={() => setSettingsOpen(false)}
+      onClose={() => {
+        setPendingBackup(null);
+        setSettingsOpen(false);
+      }}
       className="p-0"
     >
       {settingsOpen && (
@@ -309,7 +310,7 @@ export const SettingsDrawer: React.FC = () => {
                 Configurações BayGym
               </h1>
               <p className="text-xs text-[#525866]">
-                100% Local-First · BYOK Gemini · Operação Big Hero
+                Seus registros ficam neste aparelho.
               </p>
             </div>
             <button
@@ -334,11 +335,11 @@ export const SettingsDrawer: React.FC = () => {
           )}
 
           {/* 1. Gemini BYOK Key */}
-          <section className="space-y-2.5" aria-label="Chave API Gemini">
+          <section className="space-y-2.5" aria-label="Chave do Gemini">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-[#E63946]" />
-                Chave API Gemini (BYOK)
+                Chave do Gemini
               </h2>
               <span
                 className={`bay-pill text-[10px] ${
@@ -351,7 +352,7 @@ export const SettingsDrawer: React.FC = () => {
 
             <div className="relative">
               <label htmlFor="settings-gemini-key" className="visually-hidden">
-                Nova chave da API Gemini
+                Nova chave do Gemini
               </label>
               <input
                 id="settings-gemini-key"
@@ -363,7 +364,7 @@ export const SettingsDrawer: React.FC = () => {
               />
               <button
                 type="button"
-                aria-label={showApiKey ? 'Ocultar chave API' : 'Mostrar chave API'}
+                aria-label={showApiKey ? 'Ocultar chave de acesso' : 'Mostrar chave de acesso'}
                 onClick={() => setShowApiKey((v) => !v)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center bg-transparent border-0 cursor-pointer"
               >
@@ -623,10 +624,10 @@ export const SettingsDrawer: React.FC = () => {
           <section className="space-y-2.5 border-t border-[#111318]/15 pt-4" aria-label="Backup local JSON">
             <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-[#0EA5E9]" />
-              Backup 100% Local (JSON)
+              Cópia de segurança
             </h2>
             <p className="text-[11px] text-[#525866]">
-              Seus treinos, planos e histórico ficam apenas neste aparelho. Sua chave API Gemini{' '}
+              Seus treinos, planos e histórico ficam apenas neste aparelho. Sua chave do Gemini{' '}
               <strong>NUNCA</strong> é incluída no arquivo exportado.
             </p>
 
@@ -646,17 +647,46 @@ export const SettingsDrawer: React.FC = () => {
                 className="bay-btn bay-btn-soft text-xs"
               >
                 <Download className="w-4 h-4" />
-                Exportar Backup JSON
+                Exportar cópia
               </button>
               <button
                 type="button"
                 onClick={() => backupInputRef.current?.click()}
+                disabled={importingBackup}
                 className="bay-btn bay-btn-ink text-xs"
               >
                 <Upload className="w-4 h-4" />
-                Importar Backup JSON
+                Importar cópia
               </button>
             </div>
+
+            {pendingBackup && (
+              <div className="space-y-2 rounded-lg border border-[#111318]/15 p-3">
+                <p role="status" className="text-sm">
+                  O arquivo {pendingBackup.name} contém {pendingBackup.summary.planVersionsCount} versão(ões) do plano,{' '}
+                  {pendingBackup.summary.workoutsCount} treino(s) e registros de {pendingBackup.summary.daysCount} dia(s).
+                  Restaurar o backup substituirá os dados locais.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="bay-btn bay-btn-primary text-xs"
+                    onClick={() => void handleConfirmBackup()}
+                    disabled={importingBackup}
+                  >
+                    {importingBackup ? 'Restaurando…' : 'Confirmar restauração'}
+                  </button>
+                  <button
+                    type="button"
+                    className="bay-btn bay-btn-soft text-xs"
+                    onClick={() => setPendingBackup(null)}
+                    disabled={importingBackup}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
       )}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -21,6 +21,7 @@ import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import { computeElapsedTimerSec, evaluateSetProximity } from '@/core/engine/metricsEngine';
 import type { ResolvedExercise } from '@/core/engine/planResolver';
 import type {
+  ActiveTimerSnapshot,
   ExerciseExecutionLog,
   RedFlag,
   RomRating,
@@ -47,10 +48,10 @@ interface PlannedSetSlot {
 }
 
 const RED_FLAG_LABELS: Array<{ id: RedFlag; label: string }> = [
-  { id: 'dor_subita_estalo', label: 'Dor súbita / estalo' },
-  { id: 'irradiacao_formigamento', label: 'Irradiação / formigamento' },
+  { id: 'dor_subita_estalo', label: 'Dor súbita ou estalo' },
+  { id: 'irradiacao_formigamento', label: 'Dor irradiada ou formigamento' },
   { id: 'inchaco_articular', label: 'Inchaço articular' },
-  { id: 'perda_aguda_forca_rom', label: 'Perda aguda de força ou ROM' },
+  { id: 'perda_aguda_forca_rom', label: 'Perda súbita de força ou de amplitude' },
   { id: 'dor_noturna', label: 'Dor noturna persistente' },
 ];
 
@@ -100,7 +101,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     [setLogs, execution.id]
   );
 
-  const [extraCount, setExtraCount] = useState(0);
+  const timerPrefix = `${execution.id}:`;
+  const runnerTimer =
+    activeTimer?.kind !== 'cardio' && activeTimer?.ref_id.startsWith(timerPrefix) ? activeTimer : null;
+  const timedSetIndex = runnerTimer ? Number(runnerTimer.ref_id.slice(timerPrefix.length)) : 0;
+  const plannedCount = prescribed.aquecimento_resolvido.length + Math.max(1, execution.prescribed_sets);
+  const lastLoggedIndex = existingSets.at(-1)?.set_index ?? 0;
+  const [extraCount, setExtraCount] = useState(() =>
+    Math.max(0, timedSetIndex - plannedCount, lastLoggedIndex - plannedCount)
+  );
   const [show3D, setShow3D] = useState(false);
 
   const workingReferenceLoad =
@@ -119,7 +128,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       list.push({
         setIndex: idx,
         tipo: 'aquecimento',
-        label: `Aq ${idx} (${w.pct_carga_trabalho}%)`,
+        label: `Aquecimento ${idx} (${w.pct_carga_trabalho}%)`,
         suggestedLoadKg: calcLoad,
         repsLabel: w.reps,
         restSeg: w.descanso_seg,
@@ -150,7 +159,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       list.push({
         setIndex: idx,
         tipo: 'trabalho',
-        label: `Extra +${ex}`,
+        label: `Série extra ${ex}`,
         suggestedLoadKg: workingReferenceLoad,
         repsLabel: `${execution.prescribed_reps_min}–${execution.prescribed_reps_max}`,
         restSeg: execution.prescribed_rest_seg,
@@ -186,22 +195,25 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     return slots.find((sl) => !loggedByIndex.has(sl.setIndex)) ?? slots[slots.length - 1];
   }, [slots, loggedByIndex]);
 
-  const [selectedSetIndex, setSelectedSetIndex] = useState<number>(firstUnloggedSlot.setIndex);
+  const pendingTimer =
+    runnerTimer?.kind === 'workout_rest' && loggedByIndex.has(timedSetIndex) ? null : runnerTimer;
+  const [selectedSetIndex, setSelectedSetIndex] = useState(() =>
+    pendingTimer && slots.some((slot) => slot.setIndex === timedSetIndex)
+      ? timedSetIndex
+      : firstUnloggedSlot.setIndex
+  );
   const currentSlot = slots.find((s) => s.setIndex === selectedSetIndex) ?? firstUnloggedSlot;
 
-  // Phase: 'idle' -> 'executing' -> 'logging' (rest timer runs immediately during 'logging'!)
   const [phase, setPhase] = useState<'idle' | 'executing' | 'logging'>(() => {
-    if (activeTimer?.kind === 'workout_set' && activeTimer.ref_id.startsWith(`${execution.id}:`)) {
-      return 'executing';
-    }
-    if (activeTimer?.kind === 'workout_rest' && activeTimer.ref_id.startsWith(`${execution.id}:`)) {
-      return 'logging';
-    }
+    if (currentSlot.setIndex !== timedSetIndex) return 'idle';
+    if (pendingTimer?.kind === 'workout_set') return 'executing';
+    if (pendingTimer?.kind === 'workout_rest') return 'logging';
     return 'idle';
   });
-
-  const [execStartedAt, setExecStartedAt] = useState<string>(new Date().toISOString());
-  const [capturedExecSec, setCapturedExecSec] = useState<number>(30);
+  const [restSnapshot, setRestSnapshot] = useState<ActiveTimerSnapshot | null>(
+    pendingTimer?.kind === 'workout_rest' ? pendingTimer : null
+  );
+  const timerTransition = useRef(false);
   const [nowIso, setNowIso] = useState<string>(() => new Date().toISOString());
 
   // 1-Hand Pre-filled Logger State
@@ -270,10 +282,11 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     return computeElapsedTimerSec(activeTimer, nowIso);
   }, [activeTimer, nowIso]);
 
+  const currentSetRef = `${timerPrefix}${currentSlot.setIndex}`;
   const isSetTimerActive =
-    activeTimer?.kind === 'workout_set' && activeTimer.ref_id.startsWith(`${execution.id}:`);
-  const isRestTimerActive =
-    activeTimer?.kind === 'workout_rest' && activeTimer.ref_id.startsWith(`${execution.id}:`);
+    runnerTimer?.kind === 'workout_set' && runnerTimer.ref_id === currentSetRef;
+  const isRestTimerActive = runnerTimer?.kind === 'workout_rest';
+  const countsCurrentRest = isRestTimerActive && runnerTimer.ref_id === currentSetRef;
 
   const proximityTarget = useMemo(
     () => ({
@@ -292,28 +305,39 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
         reps_feitas: reps,
         rir_real: rir,
         amplitude_rom: rom,
-        descanso_real_seg: isRestTimerActive && timerMetrics ? timerMetrics.elapsedSec : currentSlot.restSeg,
+        descanso_real_seg: countsCurrentRest && timerMetrics ? timerMetrics.elapsedSec : currentSlot.restSeg,
       },
       proximityTarget
     );
-  }, [reps, rir, rom, isRestTimerActive, timerMetrics, currentSlot.restSeg, proximityTarget]);
+  }, [reps, rir, rom, countsCurrentRest, timerMetrics, currentSlot.restSeg, proximityTarget]);
 
   const handleStartSet = async () => {
-    const now = new Date().toISOString();
-    setExecStartedAt(now);
+    if (timerTransition.current) return;
+    timerTransition.current = true;
     setPhase('executing');
-    await startSetTimer(execution.id, currentSlot.setIndex, 45);
+    try {
+      await startSetTimer(execution.id, currentSlot.setIndex, 45);
+      setRestSnapshot(null);
+    } catch (error) {
+      setPhase('idle');
+      throw error;
+    } finally {
+      timerTransition.current = false;
+    }
   };
 
   const handleFinishSet = async () => {
-    const elapsedExec =
-      isSetTimerActive && timerMetrics
-        ? Math.max(1, timerMetrics.elapsedSec)
-        : Math.max(1, Math.round((Date.now() - Date.parse(execStartedAt)) / 1000));
-    setCapturedExecSec(elapsedExec);
-    setPhase('logging');
-    // Immediately start persisted rest timer so form-filling time counts as rest!
-    await finishSetAndStartRest(execution.id, currentSlot.setIndex, currentSlot.restSeg, displayName);
+    if (!isSetTimerActive || timerTransition.current) return;
+    timerTransition.current = true;
+    try {
+      const rest = await finishSetAndStartRest(
+        execution.id, currentSlot.setIndex, currentSlot.restSeg, displayName
+      );
+      setRestSnapshot(rest);
+      setPhase('logging');
+    } finally {
+      timerTransition.current = false;
+    }
   };
 
   const handleSkipSet = async () => {
@@ -350,11 +374,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
   const handleSaveSet = async (e: React.FormEvent) => {
     e.preventDefault();
-    const restSec =
-      isRestTimerActive && timerMetrics ? timerMetrics.elapsedSec : null;
+    const savedAt = new Date().toISOString();
+    const rest = restSnapshot?.ref_id === currentSetRef ? restSnapshot : null;
+    const previous = loggedByIndex.get(currentSlot.setIndex);
+    const executionSec = rest ? rest.set_execution?.elapsed_sec : previous?.tempo_execucao_serie_seg;
+    let restSec = previous?.descanso_real_seg ?? null;
+    if (rest) restSec = countsCurrentRest ? computeElapsedTimerSec(rest, savedAt).elapsedSec : null;
 
     const record: SetLog = {
-      id: loggedByIndex.get(currentSlot.setIndex)?.id ?? genSetId(),
+      id: previous?.id ?? genSetId(),
       exercise_execution_id: execution.id,
       set_index: currentSlot.setIndex,
       tipo_serie: currentSlot.tipo,
@@ -362,14 +390,14 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       carga_kg: Math.max(0, cargaKg),
       reps_feitas: Math.max(0, reps),
       rir_real: currentSlot.tipo === 'aquecimento' ? null : rir,
-      tempo_execucao_serie_seg: capturedExecSec,
+      tempo_execucao_serie_seg: executionSec ?? null,
       descanso_real_seg: restSec,
       amplitude_rom: rom,
       fadiga_alta_serie: fadigaAlta,
       dor_0_10: dorScore,
       red_flags: redFlags,
-      started_at: execStartedAt,
-      finished_at: new Date().toISOString(),
+      started_at: rest?.set_execution?.started_at ?? rest?.started_at ?? previous?.started_at ?? savedAt,
+      finished_at: rest?.started_at ?? previous?.finished_at ?? savedAt,
     };
 
     await logSet(record, {
@@ -416,7 +444,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           className="bay-btn bay-btn-soft text-xs px-3"
         >
           <Dumbbell className="w-4 h-4 text-[#E63946]" />
-          {show3D ? 'Ocultar 3D' : 'Demo 3D / Mapa'}
+          {show3D ? 'Ocultar demonstração' : 'Ver demonstração'}
           {show3D ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
       </div>
@@ -428,7 +456,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             <h2 className="font-display font-bold text-lg leading-tight">{displayName}</h2>
             {execution.substituted_exercicio_id && (
               <p className="text-[11px] font-semibold text-[#525866] mt-0.5">
-                Troca pontual hoje (prescrito: {prescribed.nome})
+                Troca de hoje no lugar de {prescribed.nome}
               </p>
             )}
           </div>
@@ -439,15 +467,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
         <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
           <span className="bay-pill bg-white">
-            RIR {execution.prescribed_rir_min}–{execution.prescribed_rir_max}
+            {execution.prescribed_rir_min} a {execution.prescribed_rir_max} repetições em reserva
           </span>
           <span className="bay-pill bg-white">
-            Descanso {execution.prescribed_rest_seg}s
+            Descanso de {execution.prescribed_rest_seg} segundos
           </span>
           {incluirCalibracaoRir &&
             Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
               <span className="bay-pill bg-[#DBEAFE] text-[#1E3A8A]">
-                🧪 Calibração RIR 0–1 na última série
+                Última série com zero ou uma repetição em reserva
               </span>
             )}
         </div>
@@ -483,7 +511,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       )}
 
       {/* Persistent Rest Banner (continues counting across screen locks & while filling form!) */}
-      {isRestTimerActive && timerMetrics && (
+      {phase !== 'executing' && isRestTimerActive && timerMetrics && (
         <motion.div
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -496,7 +524,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wide">
                 {timerMetrics.exceededSec > 0
-                  ? 'Descanso excedido (sem travamento)'
+                  ? 'Tempo de descanso excedido'
                   : 'Descanso em andamento'}
               </p>
               <p className="font-mono-num text-xl font-bold leading-none mt-0.5">
@@ -515,7 +543,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             onClick={() => clearActiveTimer()}
             className="bay-btn bay-btn-soft text-xs px-3 min-h-[38px]"
           >
-            Zerar
+            Encerrar descanso
           </button>
         </motion.div>
       )}
@@ -526,6 +554,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           <span className="text-xs font-bold text-[#525866]">Séries deste exercício</span>
           <button
             type="button"
+            disabled={phase !== 'idle'}
             onClick={() => {
               setExtraCount((c) => c + 1);
               setSelectedSetIndex(slots.length + 1);
@@ -549,10 +578,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               <button
                 key={slot.setIndex}
                 type="button"
-                onClick={() => {
-                  setSelectedSetIndex(slot.setIndex);
-                  if (phase === 'idle') setPhase('idle');
-                }}
+                disabled={phase !== 'idle'}
+                onClick={() => setSelectedSetIndex(slot.setIndex)}
                 className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left transition-all ${
                   active
                     ? 'bg-[#E63946] text-white shadow-[0_3px_0_#111318]'
@@ -571,9 +598,9 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   {done
                     ? isSkipped
                       ? 'Pulada'
-                      : `${done.carga_kg ?? 0}kg×${done.reps_feitas ?? 0}`
+                      : `${done.carga_kg ?? 0} quilos · ${done.reps_feitas ?? 0} repetições`
                     : slot.suggestedLoadKg
-                      ? `${slot.suggestedLoadKg}kg · ${slot.repsLabel}`
+                      ? `${slot.suggestedLoadKg} quilos · ${slot.repsLabel} repetições`
                       : slot.repsLabel}
                 </span>
               </button>
@@ -588,12 +615,12 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[#525866]">
               {currentSlot.tipo === 'aquecimento'
-                ? 'Aquecimento (não conta no volume)'
+                ? 'Aquecimento'
                 : currentSlot.tipo === 'calibracao'
-                  ? 'Série de Calibração (0–1 RIR)'
+                  ? 'Calibração com zero ou uma repetição em reserva'
                   : currentSlot.isExtra
-                    ? 'Série Extra · Desvio de Protocolo'
-                    : 'Série Válida de Trabalho'}
+                    ? 'Série extra'
+                    : 'Série de trabalho'}
             </p>
             <h3 className="font-display font-bold text-lg">{currentSlot.label}</h3>
           </div>
@@ -615,18 +642,18 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">CARGA SUG.</span>
+                <span className="block text-[10px] font-bold text-[#525866]">Carga sugerida</span>
                 <span className="font-mono-num text-base font-bold">
-                  {currentSlot.suggestedLoadKg ?? workingReferenceLoad} kg
+                  {currentSlot.suggestedLoadKg ?? workingReferenceLoad} quilos
                 </span>
               </div>
               <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">REPS ALVO</span>
+                <span className="block text-[10px] font-bold text-[#525866]">Meta de repetições</span>
                 <span className="font-mono-num text-base font-bold">{currentSlot.repsLabel}</span>
               </div>
               <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">DESCANSO</span>
-                <span className="font-mono-num text-base font-bold">{currentSlot.restSeg}s</span>
+                <span className="block text-[10px] font-bold text-[#525866]">Descanso</span>
+                <span className="font-mono-num text-base font-bold">{currentSlot.restSeg} segundos</span>
               </div>
             </div>
 
@@ -637,17 +664,17 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 className="bay-btn bay-btn-primary w-full min-h-[54px] text-base"
               >
                 <Play className="w-5 h-5 fill-current" />
-                Iniciar Série
+                Iniciar série
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setCapturedExecSec(30);
+                  setRestSnapshot(null);
                   setPhase('logging');
                 }}
                 className="bay-btn bay-btn-soft w-full text-xs"
               >
-                Registrar série manualmente (sem cronômetro)
+                Registrar série sem cronômetro
               </button>
             </div>
           </div>
@@ -658,7 +685,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           <div className="space-y-4 text-center py-2">
             <div className="inline-flex items-center gap-2 bay-pill bg-[#FFE4E6] text-[#111318]">
               <Flame className="w-4 h-4 text-[#E63946] animate-pulse" />
-              Executando série · Foco na amplitude completa
+              Série em andamento
             </div>
 
             <div className="font-mono-num text-5xl font-bold tracking-tight text-[#111318]">
@@ -668,10 +695,11 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             <button
               type="button"
               onClick={handleFinishSet}
+              disabled={!isSetTimerActive}
               className="bay-btn bay-btn-ink w-full min-h-[56px] text-base"
             >
               <Square className="w-4 h-4 fill-current text-[#E63946]" />
-              Finalizar Série (Iniciar Descanso)
+              Finalizar série e iniciar descanso
             </button>
           </div>
         )}
@@ -679,17 +707,17 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
         {/* STAGE 3: 1-Hand Fast Logger (while rest timer runs!) */}
         {phase === 'logging' && (
           <form onSubmit={handleSaveSet} className="space-y-4">
-            {/* Carga (kg) */}
+            {/* Carga em quilogramas */}
             <div className="space-y-1.5">
               <label htmlFor="set-carga" className="block text-xs font-bold">
-                Carga (kg)
+                Carga em quilogramas
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setCargaKg((v) => Math.max(0, Math.round((v - 2.5) * 10) / 10))}
                   className="bay-btn bay-btn-soft px-3 min-h-[48px] font-mono-num text-sm"
-                  aria-label="Diminuir carga em 2,5 kg"
+                  aria-label="Diminuir carga em 2,5 quilogramas"
                 >
                   <Minus className="w-4 h-4" />
                   2.5
@@ -708,7 +736,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   type="button"
                   onClick={() => setCargaKg((v) => Math.round((v + 2.5) * 10) / 10)}
                   className="bay-btn bay-btn-soft px-3 min-h-[48px] font-mono-num text-sm"
-                  aria-label="Aumentar carga em 2,5 kg"
+                  aria-label="Aumentar carga em 2,5 quilogramas"
                 >
                   <Plus className="w-4 h-4" />
                   2.5
@@ -719,7 +747,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             {/* Reps */}
             <div className="space-y-1.5">
               <label htmlFor="set-reps" className="block text-xs font-bold">
-                Repetições Feitas (Alvo: {currentSlot.repsLabel})
+                Repetições feitas · Meta de {currentSlot.repsLabel}
               </label>
               <div className="flex items-center gap-2">
                 <button
@@ -755,7 +783,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             {currentSlot.tipo !== 'aquecimento' && (
               <fieldset className="space-y-1.5">
                 <legend className="text-xs font-bold">
-                  RIR Real (Alvo: {proximityTarget.rirMin}–{proximityTarget.rirMax})
+                  Repetições em reserva · Meta de {proximityTarget.rirMin} a {proximityTarget.rirMax}
                 </legend>
                 <div className="grid grid-cols-6 gap-1.5">
                   {[0, 1, 2, 3, 4, 5].map((val) => {
@@ -782,7 +810,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
             {/* Amplitude ROM */}
             <fieldset className="space-y-1.5">
-              <legend className="text-xs font-bold">Amplitude de Movimento (ROM)</legend>
+              <legend className="text-xs font-bold">Amplitude de movimento</legend>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
@@ -813,7 +841,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
             {/* Muito Cansado toggle */}
             <label className="flex items-center justify-between p-3 rounded-xl border-2 border-[#111318] bg-[#F5F6FA] cursor-pointer">
-              <span className="text-xs font-bold">Fadiga aguda / "Muito cansado" nesta série</span>
+              <span className="text-xs font-bold">Senti muita fadiga nesta série</span>
               <input
                 type="checkbox"
                 checked={fadigaAlta}
@@ -869,7 +897,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-[11px] font-bold text-[#525866]">Sinais de alerta (red flags):</p>
+                    <p className="text-[11px] font-bold text-[#525866]">Sinais de alerta</p>
                     <div className="flex flex-wrap gap-1.5">
                       {RED_FLAG_LABELS.map((rf) => {
                         const checked = redFlags.includes(rf.id);
@@ -909,17 +937,17 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold">
                     <Target className="w-4 h-4" />
-                    Proximidade do Protocolo:{' '}
+                    Proximidade da meta{' '}
                     {liveProximity.status === 'na_mosca'
-                      ? 'Na Mosca 🎯'
+                      ? 'Dentro da meta'
                       : liveProximity.status === 'quase_la'
-                        ? 'Quase lá ⚡'
-                        : 'Fora da Faixa'}
+                        ? 'Perto da meta'
+                        : 'Fora da meta'}
                   </span>
                   <span className="font-mono-num text-sm font-bold">{liveProximity.score}%</span>
                 </div>
                 <p className="text-[11px] font-medium mt-1 opacity-90">
-                  {liveProximity.details.join(' · ')}
+                  {liveProximity.details.map((detail) => detail.replace('Reps', 'Repetições').replace('RIR', 'Repetições em reserva')).join(' · ')}
                 </p>
               </div>
             )}

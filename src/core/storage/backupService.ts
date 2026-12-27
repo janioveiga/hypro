@@ -1,6 +1,6 @@
 import { upgradeV1ToV1_1, validatePlanoAtivo } from '@/core/engine/schemaValidator';
+import { validateBackupRecords, validateBackupRelationships } from './backupRecords';
 import {
-  createDefaultGamificationState,
   createEmptyDatabaseSnapshot,
   type HyproDatabaseSnapshot,
   type HyproRepository,
@@ -49,7 +49,7 @@ function stripSecretKeysDeep<T>(value: T): T {
 /**
  * Detects any forbidden secret key anywhere in an object tree (used on import validation).
  */
-function findForbiddenSecretKey(value: unknown, path = ''): string | null {
+export function findForbiddenSecretKey(value: unknown, path = ''): string | null {
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i++) {
       const hit = findForbiddenSecretKey(value[i], `${path}[${i}]`);
@@ -69,24 +69,6 @@ function findForbiddenSecretKey(value: unknown, path = ''): string | null {
   }
   return null;
 }
-
-const REQUIRED_ARRAY_KEYS: ReadonlyArray<keyof HyproDatabaseSnapshot> = [
-  'plan_versions',
-  'disabled_exercises',
-  'clinical_flags',
-  'workout_sessions',
-  'exercise_executions',
-  'set_logs',
-  'cardio_logs',
-  'meal_logs',
-  'meal_favorites',
-  'pending_ai_queue',
-  'hydration_logs',
-  'sleep_logs',
-  'daily_checkins',
-  'gamification_events',
-  'avatar_insights',
-];
 
 /**
  * Exports all local repository tables into a portable JSON snapshot.
@@ -110,15 +92,10 @@ export async function exportBackupJson(repo: HyproRepository): Promise<string> {
   return JSON.stringify(envelope, null, 2);
 }
 
-/**
- * Validates backup JSON structure, forbidden secret keys, and embedded plan versions
- * BEFORE atomically replacing repository data. Throws a descriptive error without
- * mutating existing data if validation fails.
- */
-export async function validateAndImportBackupJson(
-  repo: HyproRepository,
-  rawJson: string
-): Promise<BackupImportSummary> {
+function prepareBackupImport(rawJson: string): {
+  snapshot: HyproDatabaseSnapshot;
+  summary: BackupImportSummary;
+} {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
@@ -154,21 +131,12 @@ export async function validateAndImportBackupJson(
   }
 
   const rawData = parsed.data;
-  for (const key of REQUIRED_ARRAY_KEYS) {
-    if (!Array.isArray(rawData[key])) {
-      throw new Error(`Backup inválido: tabela "${key}" deve ser um array.`);
-    }
-  }
+  validateBackupRecords(rawData);
 
-  // Validate embedded plan_versions JSON payloads before mutating storage
-  const baseEmpty = createEmptyDatabaseSnapshot();
-  const validatedSnapshot: HyproDatabaseSnapshot = {
-    ...baseEmpty,
-    user_profile: (rawData.user_profile as HyproDatabaseSnapshot['user_profile']) ?? null,
-    plan_versions: (rawData.plan_versions as HyproDatabaseSnapshot['plan_versions']).map((pv) => {
-      if (!isPlainObject(pv) || typeof pv.plan_json !== 'string') {
-        throw new Error('Backup inválido: registro em plan_versions sem plan_json válido.');
-      }
+  const snapshot: HyproDatabaseSnapshot = {
+    ...createEmptyDatabaseSnapshot(),
+    ...rawData,
+    plan_versions: rawData.plan_versions.map((pv) => {
       let planObj: unknown;
       try {
         planObj = JSON.parse(pv.plan_json);
@@ -192,40 +160,39 @@ export async function validateAndImportBackupJson(
         plan_json: JSON.stringify(check.plan),
       };
     }),
-    disabled_exercises: rawData.disabled_exercises as HyproDatabaseSnapshot['disabled_exercises'],
-    clinical_flags: rawData.clinical_flags as HyproDatabaseSnapshot['clinical_flags'],
-    workout_sessions: rawData.workout_sessions as HyproDatabaseSnapshot['workout_sessions'],
-    exercise_executions: rawData.exercise_executions as HyproDatabaseSnapshot['exercise_executions'],
-    set_logs: rawData.set_logs as HyproDatabaseSnapshot['set_logs'],
-    cardio_logs: rawData.cardio_logs as HyproDatabaseSnapshot['cardio_logs'],
-    meal_logs: rawData.meal_logs as HyproDatabaseSnapshot['meal_logs'],
-    meal_favorites: rawData.meal_favorites as HyproDatabaseSnapshot['meal_favorites'],
-    pending_ai_queue: rawData.pending_ai_queue as HyproDatabaseSnapshot['pending_ai_queue'],
-    hydration_logs: rawData.hydration_logs as HyproDatabaseSnapshot['hydration_logs'],
-    sleep_logs: rawData.sleep_logs as HyproDatabaseSnapshot['sleep_logs'],
-    daily_checkins: rawData.daily_checkins as HyproDatabaseSnapshot['daily_checkins'],
-    gamification_state: isPlainObject(rawData.gamification_state)
-      ? (rawData.gamification_state as unknown as HyproDatabaseSnapshot['gamification_state'])
-      : createDefaultGamificationState(),
-    gamification_events: rawData.gamification_events as HyproDatabaseSnapshot['gamification_events'],
-    avatar_insights: rawData.avatar_insights as HyproDatabaseSnapshot['avatar_insights'],
-    active_timer: (rawData.active_timer as HyproDatabaseSnapshot['active_timer']) ?? null,
   };
 
-  // Atomic replacement only after every check succeeds
-  await repo.replaceAllData(validatedSnapshot);
+  validateBackupRelationships(snapshot);
 
   const uniqueDays = new Set<string>();
-  for (const ws of validatedSnapshot.workout_sessions) uniqueDays.add(ws.date.slice(0, 10));
-  for (const c of validatedSnapshot.cardio_logs) uniqueDays.add(c.date.slice(0, 10));
-  for (const m of validatedSnapshot.meal_logs) uniqueDays.add(m.date.slice(0, 10));
-  for (const h of validatedSnapshot.hydration_logs) uniqueDays.add(h.date.slice(0, 10));
-  for (const s of validatedSnapshot.sleep_logs) uniqueDays.add(s.date.slice(0, 10));
-  for (const d of validatedSnapshot.daily_checkins) uniqueDays.add(d.date.slice(0, 10));
+  for (const ws of snapshot.workout_sessions) uniqueDays.add(ws.date.slice(0, 10));
+  for (const c of snapshot.cardio_logs) uniqueDays.add(c.date.slice(0, 10));
+  for (const m of snapshot.meal_logs) uniqueDays.add(m.date.slice(0, 10));
+  for (const h of snapshot.hydration_logs) uniqueDays.add(h.date.slice(0, 10));
+  for (const s of snapshot.sleep_logs) uniqueDays.add(s.date.slice(0, 10));
+  for (const d of snapshot.daily_checkins) uniqueDays.add(d.date.slice(0, 10));
 
   return {
-    planVersionsCount: validatedSnapshot.plan_versions.length,
-    workoutsCount: validatedSnapshot.workout_sessions.length,
-    daysCount: uniqueDays.size,
+    snapshot,
+    summary: {
+      planVersionsCount: snapshot.plan_versions.length,
+      workoutsCount: snapshot.workout_sessions.length,
+      daysCount: uniqueDays.size,
+    },
   };
+}
+
+/** Validates the backup and returns the counts for user confirmation without opening storage. */
+export function previewBackupImport(rawJson: string): BackupImportSummary {
+  return prepareBackupImport(rawJson).summary;
+}
+
+/** Validates again before atomically replacing stored data. */
+export async function validateAndImportBackupJson(
+  repo: HyproRepository,
+  rawJson: string
+): Promise<BackupImportSummary> {
+  const { snapshot, summary } = prepareBackupImport(rawJson);
+  await repo.replaceAllData(snapshot);
+  return summary;
 }

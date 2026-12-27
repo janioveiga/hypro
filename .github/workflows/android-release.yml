@@ -9,6 +9,8 @@ on:
 jobs:
   build-android-release:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_BUILD_TOOLS_VERSION: '34.0.0'
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +24,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;$ANDROID_BUILD_TOOLS_VERSION"
+
       - name: Install dependencies and verify tests
         run: |
           npm ci
@@ -31,24 +36,37 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Decode Release Keystore
-        if: ${{ secrets.BAYGYM_KEYSTORE_BASE64 != '' }}
-        run: |
-          echo "${{ secrets.BAYGYM_KEYSTORE_BASE64 }}" | base64 -d > /tmp/baygym-release.keystore
-
       - name: Build Signed Release APK
         env:
-          BAYGYM_KEYSTORE_PATH: /tmp/baygym-release.keystore
+          BAYGYM_KEYSTORE_BASE64: ${{ secrets.BAYGYM_KEYSTORE_BASE64 }}
           BAYGYM_KEYSTORE_PASSWORD: ${{ secrets.BAYGYM_KEYSTORE_PASSWORD }}
           BAYGYM_KEY_ALIAS: ${{ secrets.BAYGYM_KEY_ALIAS }}
           BAYGYM_KEY_PASSWORD: ${{ secrets.BAYGYM_KEY_PASSWORD }}
+        working-directory: android
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease
+          for name in BAYGYM_KEYSTORE_BASE64 BAYGYM_KEYSTORE_PASSWORD BAYGYM_KEY_ALIAS BAYGYM_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required Android signing secret: $name"
+              exit 1
+            fi
+          done
+
+          BAYGYM_KEYSTORE_PATH="$(mktemp "$RUNNER_TEMP/baygym-release.XXXXXX")"
+          trap 'rm -f -- "$BAYGYM_KEYSTORE_PATH"' EXIT
+          printf '%s' "$BAYGYM_KEYSTORE_BASE64" | base64 --decode > "$BAYGYM_KEYSTORE_PATH"
+          unset BAYGYM_KEYSTORE_BASE64
+          test -s "$BAYGYM_KEYSTORE_PATH"
+          export BAYGYM_KEYSTORE_PATH
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify Release APK Signature
+        run: |
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner" verify --verbose \
+            android/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BayGym-Android-Release-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

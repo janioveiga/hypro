@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 
 export const DEFAULT_PROTOCOL_MODEL = 'gemini-4-neon' as const;
 export const PROTOCOL_MODEL_OPTIONS = [
@@ -55,15 +54,16 @@ export function createGeminiClient(apiKey: string): GeminiInteractionsTransport 
     throw new Error('Chave da API Gemini não informada.');
   }
 
-  const ai = new GoogleGenAI({ apiKey: trimmedKey });
 
   return {
     async createInteraction(request: GeminiInteractionRequest): Promise<GeminiInteractionResponse> {
+      const { GoogleGenAI } = await import('@google/genai');
+      const ai = new GoogleGenAI({ apiKey: trimmedKey });
       const response = await ai.interactions.create({
         model: request.model,
         system_instruction: request.system_instruction,
         input: request.input,
-        store: request.store ?? false,
+        store: false,
         ...(request.response_format ? { response_format: request.response_format } : {}),
       });
 

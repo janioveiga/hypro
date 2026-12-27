@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, Check, Minus, Moon, Plus } from 'lucide-react';
+import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 const SLEEP_QUALITY_META: Array<{
@@ -79,13 +79,7 @@ export const SleepTab: React.FC = () => {
     <div className="space-y-4 pb-6">
       <section className="bay-card p-4 space-y-4" aria-label="Registro de sono de hoje">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="bay-pill bg-[#E0E7FF] text-[#312E81]">
-              <Moon className="w-3.5 h-3.5 text-[#6366F1]" />
-              Recarga Neural
-            </span>
-            <h2 className="font-display font-bold text-lg mt-1.5">Sono & Recuperação</h2>
-          </div>
+          <h2 className="font-display font-bold text-lg">Sono de hoje</h2>
           <span className="bay-pill bg-white text-[#111318] font-mono-num">
             Meta {sleepMeta.min}h–{sleepMeta.ideal}h
           </span>
@@ -110,10 +104,10 @@ export const SleepTab: React.FC = () => {
                 </p>
                 <p className="text-[11px] font-bold text-[#525866]">
                   {hours >= sleepMeta.ideal
-                    ? 'Na faixa ideal! 🔋'
+                    ? 'Na faixa ideal'
                     : hours >= sleepMeta.min
                       ? 'Acima do mínimo'
-                      : `Abaixo da meta mínima (${sleepMeta.min}h)`}
+                      : `Abaixo do mínimo (${sleepMeta.min}h)`}
                 </p>
               </div>
 
@@ -180,35 +174,32 @@ export const SleepTab: React.FC = () => {
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
               <span>
-                Recarga baixa detectada ({hours.toFixed(1)}h · qualidade {quality}/5). Se ocorrer
-                por 3+ dias na semana, a revisão pode sugerir ajuste de sono/volume.
+                {hours < sleepMeta.min ? 'Você dormiu menos que a meta.' : 'Você indicou que dormiu mal.'}
               </span>
             </div>
           )}
 
-          {/* Optional Short Note */}
-          <div className="space-y-1">
-            <label htmlFor="sleep-note" className="text-xs font-bold block">
-              Observação curta (opcional)
-            </label>
+          <details className="space-y-1">
+            <summary className="cursor-pointer text-xs font-bold">Adicionar observação</summary>
+            <label htmlFor="sleep-note" className="visually-hidden">Observação sobre o sono</label>
             <input
               id="sleep-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Ex: acordei 1x de madrugada, cafeína tarde..."
+              placeholder="Ex.: acordei de madrugada"
               className="bay-input text-sm"
             />
-          </div>
+          </details>
 
           <button type="submit" className="bay-btn bay-btn-primary w-full text-sm">
             <Check className="w-4 h-4" />
-            {todaySleepLog ? 'Atualizar Sono de Hoje' : 'Salvar Sono de Hoje'}
+            {todaySleepLog ? 'Atualizar sono' : 'Salvar sono'}
           </button>
 
           {savedNotice && (
             <p className="text-center text-xs font-bold text-[#059669]">
-              Sono salvo com sucesso! 🌙
+              Sono salvo.
             </p>
           )}
         </form>
@@ -217,7 +208,7 @@ export const SleepTab: React.FC = () => {
       {/* 7-Day Sleep Trend Chart */}
       <section className="bay-card p-4 space-y-3" aria-label="Tendência de sono nos últimos 7 dias">
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Tendência de Sono (7d)</h3>
+          <h3 className="font-display font-bold text-base">Sono nos últimos 7 dias</h3>
           <span className="text-[11px] font-bold text-[#525866]">
             Meta ≥ {sleepMeta.min}h
           </span>
@@ -263,7 +254,7 @@ export const SleepTab: React.FC = () => {
                       lowAlert ? 'bg-amber-100 text-amber-900' : 'bg-indigo-100 text-indigo-900'
                     }`}
                   >
-                    Q{log.qualidade_sono}
+                    <span className="visually-hidden">Qualidade </span>{log.qualidade_sono}/5
                   </span>
                 ) : (
                   <span className="text-[10px] text-slate-400">—</span>

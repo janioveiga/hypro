@@ -1,3 +1,4 @@
+import { previewBackupImport } from '@/core/storage/backupService';
 import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,7 +9,7 @@ import {
   EyeOff,
   FileUp,
   KeyRound,
-  Sparkles,
+
   Zap,
 } from 'lucide-react';
 import { Baymax3DCompanion } from '@/components/avatar/Baymax3DCompanion';
@@ -26,13 +27,13 @@ import {
 } from '@/state/useBayGymStore';
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
-  segunda: 'Seg',
-  terca: 'Ter',
-  quarta: 'Qua',
-  quinta: 'Qui',
-  sexta: 'Sex',
-  sabado: 'Sáb',
-  domingo: 'Dom',
+  segunda: 'Segunda-feira',
+  terca: 'Terça-feira',
+  quarta: 'Quarta-feira',
+  quinta: 'Quinta-feira',
+  sexta: 'Sexta-feira',
+  sabado: 'Sábado',
+  domingo: 'Domingo',
 };
 
 const EXPERIENCE_OPTIONS: Array<{ value: ExperienceLevel; label: string; desc: string }> = [
@@ -120,6 +121,11 @@ export const OnboardingFlow: React.FC = () => {
     setImportFeedback(null);
     try {
       const text = await file.text();
+      const data = JSON.parse(text);
+      if (data?.backup_version) {
+        const summary = previewBackupImport(text);
+        if (!window.confirm(`A cópia contém ${summary.workoutsCount} treinos e ${summary.daysCount} dias de registros. Substituir os dados deste aparelho?`)) return;
+      }
       const res = await importPlanJsonOrBackup(text);
       setImportFeedback(res.summary);
     } catch (err) {
@@ -197,10 +203,10 @@ export const OnboardingFlow: React.FC = () => {
 
     try {
       if (mode === 'gemini' && apiKey.trim()) {
-        setGenStage('Consultando Agente Científico Gemini e validando schema v1.1.0...');
+        setGenStage('Conferindo o plano criado pelo Gemini…');
         await completeOnboardingWithGemini(profileInput, apiKey.trim());
       } else {
-        setGenStage('Montando protocolo modelo PPLUL 5x v1.1.0 com catálogo canônico...');
+        setGenStage('Preparando o treino de exemplo…');
         await completeOnboardingWithDemo(profileInput);
       }
     } catch (err) {
@@ -212,7 +218,7 @@ export const OnboardingFlow: React.FC = () => {
     setMode('demo');
     setStep(3);
     setGenError(null);
-    setGenStage('Inicializando BayGym offline com protocolo modelo v1.1.0...');
+    setGenStage('Preparando seu primeiro treino…');
     try {
       await completeOnboardingWithDemo(buildProfileInput());
     } catch (err) {
@@ -221,7 +227,7 @@ export const OnboardingFlow: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh max-w-[460px] mx-auto px-4 py-6 flex flex-col justify-between">
+    <div className="min-h-dvh max-w-[540px] mx-auto px-4 py-5 flex flex-col justify-center">
       {/* Progress Header */}
       <nav aria-label="Progresso do cadastro" className="mb-5">
         <div className="flex items-center justify-between mb-2">
@@ -257,36 +263,27 @@ export const OnboardingFlow: React.FC = () => {
             transition={{ type: 'spring', stiffness: 320, damping: 26 }}
             className="space-y-4 flex-1"
           >
-            <div className="bay-card p-5 text-center relative overflow-hidden">
-              <div className="inline-flex items-center gap-1.5 bay-pill bg-[#FFE4E6] text-[#111318] mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-[#E63946]" />
-                Operação Big Hero · 100% Local-First
+            <div className="hangar welcome">
+              <div className="city"><Baymax3DCompanion level={1} mood="neutro" themeMode="turbo" /></div>
+              <div className="p-5 text-center">
+                <h1 className="text-2xl font-bold">Olá, eu sou o Baymax!</h1>
+                <p className="mt-1 text-sm text-slate-600">Vou acompanhar seus treinos e sua recuperação. Seus registros ficam neste aparelho.</p>
               </div>
-
-              <Baymax3DCompanion level={1} mood="neutro" themeMode="turbo" />
-
-              <h1 className="text-2xl font-display font-bold mt-2 leading-tight">
-                Olá, eu sou o Baymax!
-              </h1>
-              <p className="text-sm text-[#525866] mt-1.5 leading-relaxed">
-                Seu companheiro científico de hipertrofia em malha fechada. Seus dados ficam 100% no
-                seu aparelho.
-              </p>
             </div>
-
-            {/* Option A: Gemini API Key (BYOK) */}
-            <div className="bay-card p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#E63946]" />
-                <h2 className="font-display font-bold text-base">Conectar sua Gemini API Key</h2>
-              </div>
-              <p className="text-xs text-[#525866]">
-                Opcional agora. Armazenada isoladamente e nunca incluída em backups.
-              </p>
-
+            <div className="space-y-3">
+              <button className="bay-btn bay-btn-primary w-full" onClick={handleQuickDemoStart}>
+                <Zap size={19} fill="currentColor"/> Explorar o treino de exemplo
+              </button>
+              <button className="bay-btn bay-btn-soft w-full" onClick={()=>{setMode('demo');setStep(2)}}>
+                Criar meu perfil sem internet <ArrowRight size={18}/>
+              </button>
+            </div>
+            <details className="bay-card p-4 space-y-3">
+              <summary className="font-bold text-sm cursor-pointer"><KeyRound className="inline mx-2" size={18}/>Criar um plano com o Gemini</summary>
+              <p className="text-sm">O Gemini recebe seu perfil para criar o plano. Sua chave fica fora das cópias de segurança.</p>
               <div className="space-y-1.5">
                 <label htmlFor="onboarding-gemini-key" className="block text-xs font-bold">
-                  Chave da API Gemini (AI Studio)
+                  Chave de acesso ao Gemini
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -333,7 +330,7 @@ export const OnboardingFlow: React.FC = () => {
                   }}
                   className="bay-btn bay-btn-primary flex-1 text-sm"
                 >
-                  Continuar IA
+                  Continuar
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -348,49 +345,9 @@ export const OnboardingFlow: React.FC = () => {
                   {keyStatus.msg}
                 </p>
               )}
-            </div>
-
-            {/* Option B: Offline Demo Quick-Start or Anamnesis */}
-            <div className="bay-card p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display font-bold text-sm">Começar sem API Key</h2>
-                  <p className="text-xs text-[#525866]">
-                    Explore agora com protocolo PPLUL 5x v1.1.0 + modelos 3D offline.
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={handleQuickDemoStart}
-                  className="bay-btn bay-btn-ink w-full text-sm"
-                >
-                  <Zap className="w-4 h-4 text-[#FACC15]" />
-                  Explorar com Protocolo Modelo (Offline)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('demo');
-                    setStep(2);
-                  }}
-                  className="bay-btn bay-btn-soft w-full text-sm"
-                >
-                  Personalizar Anamnese (Offline)
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Option C: Import JSON / Backup */}
-            <div className="bay-card-sm p-3.5 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-bold">Já tem um protocolo ou backup?</p>
-                <p className="text-[11px] text-[#525866]">
-                  Importe `plano_ativo.json` (v1.0 ou v1.1) ou backup completo.
-                </p>
-              </div>
+            </details>
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <p>Já tem um plano ou uma cópia de segurança?</p>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -442,7 +399,7 @@ export const OnboardingFlow: React.FC = () => {
                   Voltar
                 </button>
                 <span className="bay-pill bg-[#FFE4E6] text-[#111318]">
-                  {mode === 'gemini' ? 'Modo Gemini IA' : 'Modo Modelo Offline'}
+                  {mode === 'gemini' ? 'Com o Gemini' : 'Sem internet'}
                 </span>
               </div>
 
@@ -501,7 +458,7 @@ export const OnboardingFlow: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="an-altura" className="block text-xs font-bold">
-                      Altura (cm)
+                      Altura em centímetros
                     </label>
                     <input
                       id="an-altura"
@@ -519,7 +476,7 @@ export const OnboardingFlow: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
                     <label htmlFor="an-peso" className="block text-xs font-bold">
-                      Peso (kg) <span className="font-normal text-[#525866]">(opcional)</span>
+                      Peso em quilos <span className="font-normal text-[#525866]">(opcional)</span>
                     </label>
                     <input
                       id="an-peso"
@@ -658,7 +615,7 @@ export const OnboardingFlow: React.FC = () => {
                 <legend className="font-display font-bold text-base px-1">
                   Grade Semanal e Duração por Dia
                 </legend>
-                <div className="grid grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   {DAYS_OF_WEEK.map((day) => {
                     const active = selectedDays.includes(day);
                     return (

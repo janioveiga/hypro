@@ -42,7 +42,7 @@ function hasWebGL(): boolean {
 
 /**
  * STRICTLY OBJECTIVE & TECHNICAL 3D Exercise Biomechanics Viewer.
- * Neutral light slate studio (#F1F5F9), 360° touch orbit, Play/Pause, 0.5x/1x speed,
+ * Neutral light slate studio (#F1F5F9), 360° touch orbit, Play/Pause, 0,5×/1x speed,
  * Reset Camera, primary/synergist muscle indicators, IntersectionObserver rAF pausing,
  * and automatic fallback to `AnatomicalMuscleMap` when `possui_modelo_3d === false` or WebGL fails.
  */
@@ -311,12 +311,12 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
       <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-300/80">
         <div className="min-w-0">
           <p className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
-            Execução 3D Técnica · Orbit 360°
+            Arraste para girar o modelo
           </p>
           <p className="text-xs font-semibold text-slate-900 truncate">{nome}</p>
         </div>
         <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-700 shrink-0">
-          3D GLB
+          Anatomia
         </span>
       </div>
 
@@ -352,7 +352,7 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
             aria-pressed={speed === 0.5}
             onClick={() => setSpeed(0.5)}
           >
-            0.5x
+            0,5×
           </button>
 
           <button
@@ -369,10 +369,10 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
           type="button"
           className="clinical-btn"
           onClick={handleResetCamera}
-          aria-label="Resetar ângulo da câmera 3D"
+          aria-label="Restaurar ângulo da câmera"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          Reset Câmera
+          Restaurar câmera
         </button>
       </div>
 

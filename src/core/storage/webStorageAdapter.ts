@@ -97,6 +97,8 @@ export class WebHyproRepository implements HyproRepository {
   private readonly useIndexedDb: boolean;
   private memorySnapshot: HyproDatabaseSnapshot = createEmptyDatabaseSnapshot();
   private loadPromise: Promise<void> | null = null;
+  private loadError: Error | null = null;
+  private pendingWrite: Promise<void> = Promise.resolve();
   private dbPromise: Promise<IDBDatabase> | null = null;
 
   constructor(options: WebHyproRepositoryOptions = {}) {
@@ -136,26 +138,41 @@ export class WebHyproRepository implements HyproRepository {
         if (loaded) {
           this.memorySnapshot = { ...createEmptyDatabaseSnapshot(), ...structuredClone(loaded) };
         }
-      } catch {
-        // Fall back safely to in-memory state if IndexedDB is blocked in private mode
+      } catch (error) {
+        // Allow read-only fallback, but never overwrite a snapshot that could not be loaded.
+        this.loadError = error instanceof Error ? error : new Error('Falha ao carregar o histórico local.');
       }
     })();
     return this.loadPromise;
   }
 
-  private async persist(): Promise<void> {
+  private queueWrite(write: () => Promise<void>): Promise<void> {
+    const result = this.pendingWrite.then(write);
+    this.pendingWrite = result.catch(() => {});
+    return result;
+  }
+
+  private async writeSnapshot(
+    snapshot: HyproDatabaseSnapshot,
+    planVersions = snapshot.plan_versions
+  ): Promise<void> {
     if (!this.useIndexedDb) return;
+    if (this.loadError) throw this.loadError;
+    const db = await this.openDb();
+    const payload = structuredClone({ ...snapshot, plan_versions: planVersions });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('Gravação no IndexedDB cancelada.'));
+      tx.objectStore(IDB_STORE_NAME).put(payload, IDB_SNAPSHOT_KEY);
+    });
+  }
+
+  private async persist(): Promise<void> {
     try {
-      const db = await this.openDb();
-      const payload = structuredClone(this.memorySnapshot);
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
-        tx.objectStore(IDB_STORE_NAME).put(payload, IDB_SNAPSHOT_KEY);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      await this.queueWrite(() => this.writeSnapshot(this.memorySnapshot));
     } catch {
-      // In-memory state already updated
+      // Retain the usual in-memory fallback for ordinary log writes.
     }
   }
 
@@ -183,30 +200,31 @@ export class WebHyproRepository implements HyproRepository {
     return active ? structuredClone(active) : null;
   }
 
-  async savePlanVersion(record: PlanVersionRecord): Promise<void> {
+  private async updatePlanVersions(
+    update: (versions: PlanVersionRecord[]) => PlanVersionRecord[]
+  ): Promise<void> {
     await this.ensureLoaded();
+    await this.queueWrite(async () => {
+      const versions = update(this.memorySnapshot.plan_versions);
+      await this.writeSnapshot(this.memorySnapshot, versions);
+      this.memorySnapshot.plan_versions = versions;
+    });
+  }
+
+  async savePlanVersion(record: PlanVersionRecord): Promise<void> {
     const cloned = structuredClone(record);
-    if (cloned.is_active) {
-      this.memorySnapshot.plan_versions = this.memorySnapshot.plan_versions.map((p) => ({
-        ...p,
-        is_active: p.id === cloned.id,
-      }));
-    }
-    this.memorySnapshot.plan_versions = upsertByKey(
-      this.memorySnapshot.plan_versions,
+    await this.updatePlanVersions((versions) => upsertByKey(
+      cloned.is_active ? versions.map((plan) => ({ ...plan, is_active: false })) : versions,
       cloned,
-      (p) => p.id
-    );
-    await this.persist();
+      (plan) => plan.id
+    ));
   }
 
   async setActivePlanVersion(versionId: string): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.plan_versions = this.memorySnapshot.plan_versions.map((p) => ({
-      ...p,
-      is_active: p.id === versionId,
-    }));
-    await this.persist();
+    await this.updatePlanVersions((versions) => versions.map((plan) => ({
+      ...plan,
+      is_active: plan.id === versionId,
+    })));
   }
 
   async setExerciseDisabled(exercicioId: string, disabled: boolean, motivo = 'Desativado manualmente pelo usuário'): Promise<void> {

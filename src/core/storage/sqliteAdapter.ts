@@ -219,51 +219,40 @@ export class SqliteHyproRepository implements HyproRepository {
 
   async getPlanVersions(): Promise<PlanVersionRecord[]> {
     const db = await this.getDb();
-    const res = await db.query('SELECT payload_json FROM plan_versions ORDER BY version DESC');
-    return parseRows<PlanVersionRecord>(res.values);
+    const res = await db.query('SELECT payload_json, is_active FROM plan_versions ORDER BY version DESC');
+    return (res.values ?? []).map((row) => ({
+      ...(JSON.parse(row.payload_json as string) as PlanVersionRecord),
+      is_active: Number(row.is_active) === 1,
+    }));
   }
 
   async getActivePlanVersion(): Promise<PlanVersionRecord | null> {
     const db = await this.getDb();
     const res = await db.query('SELECT payload_json FROM plan_versions WHERE is_active = 1 LIMIT 1');
-    const items = parseRows<PlanVersionRecord>(res.values);
-    return items[0] ?? null;
+    const [active] = parseRows<PlanVersionRecord>(res.values);
+    return active ? { ...active, is_active: true } : null;
   }
 
   async savePlanVersion(record: PlanVersionRecord): Promise<void> {
     const db = await this.getDb();
+    const statements: capSQLiteSet[] = [];
     if (record.is_active) {
-      const existing = await this.getPlanVersions();
-      for (const prev of existing) {
-        if (prev.id !== record.id && prev.is_active) {
-          const updated: PlanVersionRecord = { ...prev, is_active: false };
-          await db.run(
-            'INSERT OR REPLACE INTO plan_versions (id, version, is_active, payload_json) VALUES (?, ?, ?, ?)',
-            [updated.id, updated.version, 0, JSON.stringify(updated)]
-          );
-        }
-      }
+      statements.push({
+        statement: 'UPDATE plan_versions SET is_active = 0 WHERE is_active = 1',
+        values: [],
+      });
     }
-    await db.run(
-      'INSERT OR REPLACE INTO plan_versions (id, version, is_active, payload_json) VALUES (?, ?, ?, ?)',
-      [record.id, record.version, record.is_active ? 1 : 0, JSON.stringify(record)]
-    );
+    statements.push({
+      statement:
+        'INSERT OR REPLACE INTO plan_versions (id, version, is_active, payload_json) VALUES (?, ?, ?, ?)',
+      values: [record.id, record.version, record.is_active ? 1 : 0, JSON.stringify(record)],
+    });
+    await db.executeSet(statements, true);
   }
 
   async setActivePlanVersion(versionId: string): Promise<void> {
     const db = await this.getDb();
-    const versions = await this.getPlanVersions();
-    const set: capSQLiteSet[] = versions.map((v) => {
-      const next: PlanVersionRecord = { ...v, is_active: v.id === versionId };
-      return {
-        statement:
-          'INSERT OR REPLACE INTO plan_versions (id, version, is_active, payload_json) VALUES (?, ?, ?, ?)',
-        values: [next.id, next.version, next.is_active ? 1 : 0, JSON.stringify(next)],
-      };
-    });
-    if (set.length > 0) {
-      await db.executeSet(set, true);
-    }
+    await db.run('UPDATE plan_versions SET is_active = (id = ?)', [versionId]);
   }
 
   async setExerciseDisabled(

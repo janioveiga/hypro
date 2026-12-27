@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Droplets, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { HydrationMode } from '@/core/types/logs';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
@@ -75,17 +75,11 @@ export const HydrationTab: React.FC = () => {
       {/* Animated Cartoon Liquid Water-Tank Gauge */}
       <section className="bay-card p-4 space-y-3.5" aria-label="Medidor de hidratação de hoje">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="bay-pill bg-[#E0F2FE] text-[#0C4A6E]">
-              <Droplets className="w-3.5 h-3.5 text-[#0EA5E9]" />
-              Tanque BayGym
-            </span>
-            <h2 className="font-display font-bold text-lg mt-1.5">Hidratação Diária</h2>
-          </div>
+          <h2 className="font-display font-bold text-lg">Água de hoje</h2>
           <div className="text-right">
-            <p className="font-mono-num font-bold text-2xl text-[#111318]">{consumedMl} ml</p>
+            <p className="font-mono-num font-bold text-lg text-[#111318]">{consumedMl} mililitros</p>
             <p className="text-[11px] font-bold text-[#525866]">
-              Meta: {metaMl} ml ({pct}%)
+              Meta de {metaMl} mililitros
             </p>
           </div>
         </div>
@@ -102,11 +96,11 @@ export const HydrationTab: React.FC = () => {
           </motion.div>
 
           <div className="relative z-10 text-center bg-white/85 backdrop-blur-xs border-2 border-[#111318] rounded-2xl px-4 py-2 shadow-[0_3px_0_#111318]">
-            <p className="font-display font-bold text-2xl text-[#111318] font-mono-num">{pct}%</p>
+            <p className="font-display font-bold text-lg text-[#111318] font-mono-num">{pct}%</p>
             <p className="text-xs font-bold text-[#0C4A6E]">
               {remainingMl === 0
-                ? 'Meta batida! 💧🔥'
-                : `Faltam ${remainingMl} ml`}
+                ? 'Meta atingida'
+                : `Faltam ${remainingMl} mililitros`}
             </p>
           </div>
         </div>
@@ -121,7 +115,7 @@ export const HydrationTab: React.FC = () => {
             }`}
           >
             <Droplets className="w-4 h-4" />
-            Por Copos
+            Por copos
           </button>
           <button
             type="button"
@@ -133,7 +127,7 @@ export const HydrationTab: React.FC = () => {
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
-            Estimativa do Dia
+            Estimativa do dia
           </button>
         </div>
 
@@ -145,10 +139,9 @@ export const HydrationTab: React.FC = () => {
                   key={ml}
                   type="button"
                   onClick={() => void addHydration(ml, 'copos')}
-                  className="bay-btn bay-btn-soft text-sm font-mono-num"
+                  className="bay-btn bay-btn-soft flex-col"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[#0EA5E9]" />
-                  +{ml} ml
+                  +{ml} <span className="text-xs">mililitros</span>
                 </button>
               ))}
             </div>
@@ -166,7 +159,7 @@ export const HydrationTab: React.FC = () => {
                 value={customMl}
                 onChange={(e) => setCustomMl(e.target.value)}
                 className="bay-input text-sm font-mono-num flex-1"
-                placeholder="Outro valor (ml)"
+                placeholder="Outro valor em mililitros"
               />
               <button type="submit" className="bay-btn bay-btn-ink text-xs px-4 shrink-0">
                 Adicionar
@@ -178,7 +171,7 @@ export const HydrationTab: React.FC = () => {
             <div className="flex items-center justify-between text-xs font-bold">
               <label htmlFor="estimate-water-slider">Total estimado do dia</label>
               <span className="font-mono-num text-sm text-[#0284C7]">
-                {(estimateMl / 1000).toFixed(2)} L ({estimateMl} ml)
+                {(estimateMl / 1000).toFixed(2)} litros ({estimateMl} mililitros)
               </span>
             </div>
             <input
@@ -192,7 +185,7 @@ export const HydrationTab: React.FC = () => {
               className="w-full accent-[#0EA5E9] h-3"
             />
             <button type="submit" className="bay-btn bay-btn-primary w-full text-sm">
-              Registrar Estimativa (+{estimateMl} ml)
+              Adicionar {estimateMl} mililitros
             </button>
           </form>
         )}
@@ -201,9 +194,9 @@ export const HydrationTab: React.FC = () => {
       {/* 7-Day Hydration Bar Chart */}
       <section className="bay-card p-4 space-y-3" aria-label="Gráfico de hidratação dos últimos 7 dias">
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Últimos 7 Dias</h3>
+          <h3 className="font-display font-bold text-base">Últimos 7 dias</h3>
           <span className="text-[11px] font-bold text-[#525866]">
-            Tracejado = Não preenchido
+            Tracejado indica dia sem registro
           </span>
         </div>
 
@@ -222,7 +215,7 @@ export const HydrationTab: React.FC = () => {
                       ? 'border-2 border-dashed border-slate-400 bg-slate-100'
                       : 'border-2 border-[#111318] bg-[#F0F9FF]'
                   }`}
-                  title={unfilled ? `${day.label}: Não preenchido` : `${day.label}: ${day.totalMl} ml`}
+                  title={unfilled ? `${day.label}: Não preenchido` : `${day.label}: ${day.totalMl} mililitros`}
                 >
                   {!unfilled && (
                     <motion.div
@@ -249,15 +242,15 @@ export const HydrationTab: React.FC = () => {
       {/* Today's Entries with Undo/Delete */}
       <section className="bay-card p-4 space-y-2.5" aria-label="Registros de água de hoje">
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Registros de Hoje</h3>
+          <h3 className="font-display font-bold text-base">Registros de hoje</h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
-            {todayHydrationLogs.length} item(ns)
+            {todayHydrationLogs.length} {todayHydrationLogs.length === 1 ? 'registro' : 'registros'}
           </span>
         </div>
 
         {todayHydrationLogs.length === 0 ? (
           <p className="text-xs text-[#525866] py-1">
-            Nenhum registro de água hoje ainda.
+            Nenhum registro de água hoje.
           </p>
         ) : (
           <div className="space-y-2">
@@ -269,7 +262,7 @@ export const HydrationTab: React.FC = () => {
                   className="p-2.5 rounded-xl bg-[#F5F6FA] border-2 border-[#111318] flex items-center justify-between gap-2"
                 >
                   <div>
-                    <p className="font-mono-num font-bold text-sm">+{entry.agua_ml} ml</p>
+                    <p className="font-mono-num font-bold text-sm">+{entry.agua_ml} mililitros</p>
                     <p className="text-[11px] text-[#525866]">
                       {entry.modo_registro === 'estimativa_fim_dia'
                         ? 'Estimativa do dia'
@@ -279,7 +272,7 @@ export const HydrationTab: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    aria-label={`Desfazer registro de ${entry.agua_ml} ml`}
+                    aria-label={`Desfazer registro de ${entry.agua_ml} mililitros`}
                     onClick={() => void deleteHydrationLog(entry.id)}
                     className="w-10 h-10 rounded-xl border-2 border-[#111318] bg-white text-[#E63946] flex items-center justify-center"
                   >

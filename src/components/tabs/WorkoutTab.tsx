@@ -8,12 +8,12 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Dumbbell,
   Play,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  MoreHorizontal,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -152,7 +152,10 @@ export const WorkoutTab: React.FC = () => {
     }
   }
 
-  const handleOpenRunner = async (prescribed: ResolvedExercise, existingExec?: ExerciseExecutionLog) => {
+  const handleOpenRunner = async (
+    prescribed: ResolvedExercise,
+    existingExec?: ExerciseExecutionLog
+  ) => {
     let targetExec = existingExec;
     if (!targetExec) {
       const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
@@ -167,7 +170,10 @@ export const WorkoutTab: React.FC = () => {
     }
   };
 
-  const handleDirectComplete = async (prescribed: ResolvedExercise, existingExec?: ExerciseExecutionLog) => {
+  const handleDirectComplete = async (
+    prescribed: ResolvedExercise,
+    existingExec?: ExerciseExecutionLog
+  ) => {
     let targetExec = existingExec;
     if (!targetExec) {
       const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
@@ -221,90 +227,52 @@ export const WorkoutTab: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Session Selector Strip (works on Rest Days or when user swaps training day!) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        {allSessions.map((s) => {
-          const isSelected = (selectedSessionId ?? effectiveSession?.sessao_id) === s.sessao_id;
-          const isTodayScheduled = resolvedDay?.session?.sessao_id === s.sessao_id;
-          return (
-            <button
-              key={s.sessao_id}
-              type="button"
-              onClick={() => selectSessionForToday(s.sessao_id)}
-              className={`shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-xs font-bold transition-all ${
-                isSelected
-                  ? 'bg-[#111318] text-white shadow-[0_2px_0_#E63946]'
-                  : 'bg-white text-[#111318]'
-              }`}
-            >
-              {s.nome.split('—')[0].trim()}
-              {isTodayScheduled ? ' · Hoje' : ''}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Rest Day Notice if no session scheduled today & none selected */}
-      {!effectiveSession ? (
-        <div className="bay-card p-5 text-center space-y-3">
-          <span className="bay-pill bg-[#E0F2FE] text-[#0C4A6E]">
-            🛡️ Dia de Descanso / Recuperação
-          </span>
-          <h2 className="font-display font-bold text-xl">
-            Bateria em recarga hoje!
-          </h2>
-          <p className="text-sm text-[#525866]">
-            {resolvedDay?.cardioPrescribedToday
-              ? 'Hoje temos cardio leve prescrito na aba Cardio. Se preferir treinar musculação hoje, escolha qualquer sessão acima.'
-              : 'Dia livre para sono, hidratação e proteína. Você também pode escolher qualquer sessão acima para adiantar.'}
-          </p>
-        </div>
-      ) : (
-        <>
-          {/* Session Header Summary Card */}
-          <div className="bay-card-accent p-4 space-y-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                  <span className="bay-pill bg-white text-[#111318]">
-                    Semana {resolvedDay?.weekNumber ?? 1}
-                  </span>
-                  <span className="bay-pill bg-white text-[#111318]">
-                    <Clock className="w-3 h-3" />
-                    {effectiveSession.duracao_alvo_min} min
-                  </span>
-                  {resolvedDay?.overrideActive && (
-                    <span className="bay-pill bg-[#E0F2FE] text-[#0C4A6E]">
-                      🛡️ Deload Ativo
-                    </span>
-                  )}
-                  {resolvedDay?.incluirCalibracaoRir && (
-                    <span className="bay-pill bg-[#DBEAFE] text-[#1E3A8A]">
-                      🧪 Calibração RIR
-                    </span>
-                  )}
-                </div>
-                <h2 className="font-display font-bold text-lg leading-snug">
-                  {effectiveSession.nome}
-                </h2>
-              </div>
-
-              {elapsedWorkoutMin !== null && (
-                <span className="bay-pill bg-[#111318] text-white font-mono-num shrink-0">
-                  ⏱ {elapsedWorkoutMin} min
-                </span>
-              )}
+      <section className="session">
+        <div className="flex items-center justify-between gap-2">
+          <span className="eyebrow">Semana {resolvedDay?.weekNumber ?? 1}</span>
+          <details className="plans">
+            <summary>{effectiveSession ? 'Trocar treino' : 'Escolher treino'}</summary>
+            <div className="bay-card">
+              {allSessions.map((s) => (
+                <button
+                  key={s.sessao_id}
+                  aria-pressed={(selectedSessionId ?? effectiveSession?.sessao_id) === s.sessao_id}
+                  onClick={(e) => {
+                    e.currentTarget.closest('details')?.removeAttribute('open');
+                    selectSessionForToday(s.sessao_id);
+                  }}
+                >
+                  {s.nome}
+                  {resolvedDay?.session?.sessao_id === s.sessao_id ? ' · Hoje' : ''}
+                </button>
+              ))}
             </div>
-
-            {activeWorkoutSession?.status === 'completed' &&
-              activeWorkoutSession.sessao_id === effectiveSession.sessao_id && (
-                <div className="flex items-center gap-2 text-xs font-bold bg-[#D1FAE5] text-[#064E3B] px-3 py-2 rounded-xl border-2 border-[#111318]">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  Treino concluído hoje ({activeWorkoutSession.tempo_total_treino_min ?? 0} min)! Ba-la-la-la! 👊
-                </div>
-              )}
-          </div>
-
+          </details>
+        </div>
+        <h1>{effectiveSession?.nome.split('—').at(-1)?.trim() || 'Dia de descanso'}</h1>
+        {effectiveSession ? (
+          <p>
+            {orderedCards.length} exercícios · {effectiveSession.duracao_alvo_min} minutos previstos
+            {elapsedWorkoutMin !== null && <> · {elapsedWorkoutMin} minutos de treino</>}
+          </p>
+        ) : (
+          <p>
+            {resolvedDay?.cardioPrescribedToday
+              ? 'Você tem uma atividade leve na aba Cardio.'
+              : 'Não há treino programado para hoje. Você pode escolher outra sessão acima.'}
+          </p>
+        )}
+        {resolvedDay?.overrideActive && <p>Semana de recuperação com carga reduzida.</p>}
+        {resolvedDay?.incluirCalibracaoRir && (
+          <p>Hoje vamos conferir quantas repetições ainda cabem em cada série.</p>
+        )}
+        {activeWorkoutSession?.status === 'completed' &&
+          activeWorkoutSession.sessao_id === effectiveSession?.sessao_id && (
+            <p>Treino concluído em {activeWorkoutSession.tempo_total_treino_min} minutos.</p>
+          )}
+      </section>
+      {effectiveSession && (
+        <>
           {/* Exercise Cards */}
           <div className="space-y-3">
             {orderedCards.map(({ exec, prescribed }, idx) => {
@@ -335,72 +303,36 @@ export const WorkoutTab: React.FC = () => {
                   key={prescribed.exercicio_id}
                   layout
                   transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                  className={`bay-card p-4 space-y-3 ${isDisabled ? 'opacity-65 bg-slate-100' : ''}`}
+                  className={`bay-card exercise p-4 space-y-2 ${isDisabled ? 'opacity-65 bg-slate-100' : ''}`}
                 >
-                  {/* Card Top Row: Order + Name + Reorder Up/Down */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#111318] text-white font-mono-num text-xs font-bold shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="font-display font-bold text-base leading-tight">
-                          {displayName}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <span className="text-[11px] font-mono-num font-bold text-[#111318] bg-[#EEF1F8] px-2 py-0.5 rounded-md">
-                            {prescribed.series_alvo}× {prescribed.reps_alvo_min}–{prescribed.reps_alvo_max}
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#525866]">
-                            RIR {prescribed.rir_alvo_min}–{prescribed.rir_alvo_max} · {prescribed.descanso_alvo_seg}s
-                          </span>
-                          {catEx?.possui_modelo_3d && (
-                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700">
-                              3D
-                            </span>
-                          )}
-                          {isReordered && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
-                              Reordenado
-                            </span>
-                          )}
-                        </div>
-                        {exec?.substituted_exercicio_id && (
-                          <p className="text-[11px] font-semibold text-[#E63946] mt-0.5">
-                            Trocado hoje (original: {prescribed.nome})
-                          </p>
-                        )}
-                      </div>
+                  <div className="exercise-row">
+                    <span className="sequence">{idx + 1}</span>
+                    <div>
+                      <h3>{displayName}</h3>
+                      <p>
+                        {prescribed.series_alvo} séries de {prescribed.reps_alvo_min} a{' '}
+                        {prescribed.reps_alvo_max} repetições
+                      </p>
+                      {isReordered && <small>Ordem alterada</small>}
+                      {exec?.substituted_exercicio_id && (
+                        <p>Trocado hoje (original: {prescribed.nome})</p>
+                      )}
                     </div>
-
-                    {/* Up / Down Reorder Controls */}
-                    <div className="flex flex-col gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => handleReorder(prescribed, 'up', exec)}
-                        aria-label={`Mover ${displayName} para cima`}
-                        className="w-9 h-9 rounded-lg border-2 border-[#111318] bg-white flex items-center justify-center disabled:opacity-35"
-                      >
-                        <ArrowUp className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === orderedCards.length - 1}
-                        onClick={() => handleReorder(prescribed, 'down', exec)}
-                        aria-label={`Mover ${displayName} para baixo`}
-                        className="w-9 h-9 rounded-lg border-2 border-[#111318] bg-white flex items-center justify-center disabled:opacity-35"
-                      >
-                        <ArrowDown className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={isDisabled || isDirectDone}
+                      onClick={() => handleOpenRunner(prescribed, exec)}
+                      className="bay-btn bay-btn-primary"
+                    >
+                      <Play size={15} fill="currentColor" />
+                      {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}
+                    </button>
                   </div>
-
                   {/* Double Progression Banner */}
                   {readyForLoadUp && !isDisabled && (
                     <div className="flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl bg-[#FFEDD5] border-2 border-[#111318] text-[#7C2D12]">
                       <TrendingUp className="w-4 h-4 text-[#FF6B00] shrink-0" />
-                      Bateu o topo das reps! Suba a carga hoje (+2,5 kg) 🔥
+                      Você atingiu a meta de repetições. Já pode aumentar a carga.
                     </div>
                   )}
 
@@ -423,7 +355,7 @@ export const WorkoutTab: React.FC = () => {
                   {isDirectDone && (
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-700">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Concluído direto · volume não verificado (+10 XP)
+                      Concluído sem verificar as séries. Você ganhou 10 pontos.
                     </div>
                   )}
                   {!isDirectDone && completedWorkingCount > 0 && (
@@ -439,96 +371,117 @@ export const WorkoutTab: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Technical Biomechanics Note + Toggle Objective 3D Viewer */}
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <p className="text-xs text-[#525866] line-clamp-2 flex-1">
-                      {catEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
-                    </p>
-                    <button
-                      type="button"
-                      aria-expanded={show3d}
-                      onClick={() =>
-                        setExpanded3dMap((prev) => ({
-                          ...prev,
-                          [prescribed.exercicio_id]: !prev[prescribed.exercicio_id],
-                        }))
-                      }
-                      className="clinical-btn shrink-0"
-                    >
-                      <Dumbbell className="w-3.5 h-3.5" />
-                      {catEx?.possui_modelo_3d ? '3D' : 'Mapa'}
-                      {show3d ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
+                  <details className="exercise-tools">
+                    <summary>
+                      <MoreHorizontal size={17} /> Técnica e opções
+                    </summary>
+                    <div className="flex items-center gap-2 text-sm">
+                      <p className="flex-1">
+                        Deixe de {prescribed.rir_alvo_min} a {prescribed.rir_alvo_max} repetições em
+                        reserva. Descanse {prescribed.descanso_alvo_seg} segundos entre as séries.
+                      </p>
+                      {/* Up / Down Reorder Controls */}
+                      <div className="flex  gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleReorder(prescribed, 'up', exec)}
+                          aria-label={`Mover ${displayName} para cima`}
+                          className="w-9 h-9 rounded-lg border border-slate-300 bg-white flex items-center justify-center disabled:opacity-35"
+                        >
+                          <ArrowUp className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === orderedCards.length - 1}
+                          onClick={() => handleReorder(prescribed, 'down', exec)}
+                          aria-label={`Mover ${displayName} para baixo`}
+                          className="w-9 h-9 rounded-lg border border-slate-300 bg-white flex items-center justify-center disabled:opacity-35"
+                        >
+                          <ArrowDown className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    {/* Technical Biomechanics Note + Toggle Objective 3D Viewer */}
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <p className="text-xs text-[#525866]  flex-1">
+                        {catEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
+                      </p>
+                      <button
+                        type="button"
+                        aria-expanded={show3d}
+                        onClick={() =>
+                          setExpanded3dMap((prev) => ({
+                            ...prev,
+                            [prescribed.exercicio_id]: !prev[prescribed.exercicio_id],
+                          }))
+                        }
+                        className="clinical-btn shrink-0"
+                      >
+                        <Dumbbell className="w-3.5 h-3.5" />
+                        {catEx?.possui_modelo_3d ? 'Modelo 3D' : 'Mapa muscular'}
+                        {show3d ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
 
-                  {/* Strictly Objective Clinical 3D Viewer / Anatomical Fallback */}
-                  {show3d && (
-                    <Exercise3DViewer
-                      exercicioId={executedId}
-                      nome={displayName}
-                      grupoPrimario={primaryGroup}
-                      gruposSinergistas={synergists}
-                      possuiModelo3d={catEx?.possui_modelo_3d ?? prescribed.possui_modelo_3d}
-                      glbAssetPath={catEx?.glb_asset_path}
-                      cues={catEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
-                      compact
-                    />
-                  )}
+                    {/* Strictly Objective Clinical 3D Viewer / Anatomical Fallback */}
+                    {show3d && (
+                      <Exercise3DViewer
+                        exercicioId={executedId}
+                        nome={displayName}
+                        grupoPrimario={primaryGroup}
+                        gruposSinergistas={synergists}
+                        possuiModelo3d={catEx?.possui_modelo_3d ?? prescribed.possui_modelo_3d}
+                        glbAssetPath={catEx?.glb_asset_path}
+                        cues={catEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
+                        compact
+                      />
+                    )}
 
-                  {/* 4 Crisp Mobile-First Actions */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isDisabled}
-                      onClick={() => handleOpenRunner(prescribed, exec)}
-                      className="bay-btn bay-btn-primary text-xs"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => handleDirectComplete(prescribed, exec)}
+                        className="bay-btn bay-btn-soft text-xs"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {isDirectDone ? 'Desfazer Direto' : 'Concluir Direto'}
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isDisabled}
-                      onClick={() => handleDirectComplete(prescribed, exec)}
-                      className="bay-btn bay-btn-soft text-xs"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {isDirectDone ? 'Desfazer Direto' : 'Concluir Direto'}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isDisabled || loggedForThis.some((s) => s.status_serie !== 'pulada')}
+                        onClick={() => handleOpenSwap(prescribed, exec)}
+                        className="bay-btn bay-btn-soft text-xs"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Trocar só hoje
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={isDisabled}
-                      onClick={() => handleOpenSwap(prescribed, exec)}
-                      className="bay-btn bay-btn-soft text-xs"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      Trocar só hoje
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleExerciseDisabled(prescribed.exercicio_id, !isDisabled)}
-                      className="bay-btn bay-btn-soft text-xs"
-                    >
-                      {isDisabled ? (
-                        <>
-                          <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />
-                          Reativar
-                        </>
-                      ) : (
-                        <>
-                          <Ban className="w-3.5 h-3.5 text-slate-600" />
-                          Desativar
-                        </>
-                      )}
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleExerciseDisabled(prescribed.exercicio_id, !isDisabled)}
+                        className="bay-btn bay-btn-soft text-xs"
+                      >
+                        {isDisabled ? (
+                          <>
+                            <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />
+                            Reativar
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="w-3.5 h-3.5 text-slate-600" />
+                            Desativar
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </details>
                 </motion.article>
               );
             })}
@@ -564,9 +517,7 @@ export const WorkoutTab: React.FC = () => {
                 <h1 id="swap-dialog-title" className="font-display font-bold text-base">
                   Trocar só hoje ({swapTarget.prescribed.grupo_primario})
                 </h1>
-                <p className="text-xs text-[#525866]">
-                  Substituição pontual sem alterar o plano base.
-                </p>
+                <p className="text-xs text-[#525866]">Substituição pontual sem alterar o plano base.</p>
               </div>
               <button
                 type="button"

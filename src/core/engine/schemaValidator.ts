@@ -156,7 +156,7 @@ export function validatePlanoAtivo(raw: unknown, options: ValidatePlanoOptions =
   }
 
   // If root structure is missing critical objects, stop early after reporting schema errors
-  if (!isPlainObject(raw) || !isPlainObject(raw.mesociclo_ativo) || !isPlainObject(raw.perfil_resumo)) {
+  if (!schemaValid || !isPlainObject(raw) || !isPlainObject(raw.mesociclo_ativo) || !isPlainObject(raw.perfil_resumo)) {
     return { valid: false, errors };
   }
 

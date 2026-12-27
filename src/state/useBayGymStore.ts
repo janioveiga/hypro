@@ -1,28 +1,27 @@
+import { findForbiddenSecretKey } from '@/core/storage/backupService';
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { BayGymAvatarId } from '@/components/avatar/BayGymAvatars';
 import {
-  buildLocalDeterministicInsight,
   createGeminiClient,
   DEFAULT_FAST_MODEL,
   DEFAULT_PROTOCOL_MODEL,
   estimateMealFromPhotoOrText,
-  generateAvatarInsight,
   generateInitialProtocol,
   processPendingMealQueue,
   queueOfflineMealEstimation,
   replanFromProfile,
   runPeriodicReview,
   testGeminiApiKey,
-  type AvatarContextSummary,
   type MealEstimationResult,
 } from '@/core/ai';
 import { createDemoPlanoAtivoV1_1 } from '@/core/catalog/demoPlan';
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import {
   computeDailyThemeMode,
+  computeElapsedTimerSec,
   computeLevelFromXp,
   computeReviewAggregates,
   computeWorkoutXp,
@@ -66,7 +65,7 @@ import type {
 } from '@/core/types/logs';
 import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 
-export type BayGymTabId = 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin';
+export type BayGymTabId = 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo';
 
 const AVATAR_STORAGE_KEY = 'baygym_avatar_id';
 const REST_NOTIFICATION_ID = 42001;
@@ -381,73 +380,6 @@ function computeDerived(params: {
   };
 }
 
-function buildAvatarSummary(state: {
-  userProfile: UserProfile | null;
-  todayIso: string;
-  gamification: GamificationState;
-  resolvedDay: ResolvedDayPlan | null;
-  painAdvisories: Record<string, PainGateAdvisory>;
-  doubleProgressionReady: Record<string, boolean>;
-  recentSleepLogs: SleepLog[];
-  todayHydrationLogs: HydrationLog[];
-  todayMeals: MealLog[];
-  todayCheckin: DailyCheckinLog | null;
-  activePlan: PlanoAtivo | null;
-}): AvatarContextSummary {
-  const redPain = Object.values(state.painAdvisories).find((a) => a.zone === 'vermelho');
-  const yellowPain = Object.values(state.painAdvisories).find((a) => a.zone === 'amarelo');
-  const worstPain = redPain ?? yellowPain;
-  const painExName = worstPain
-    ? getCatalogExercise(worstPain.exercicio_id)?.nome ?? worstPain.exercicio_id
-    : null;
-
-  const prExId = Object.entries(state.doubleProgressionReady).find(([, ready]) => ready)?.[0];
-  const prExName = prExId ? getCatalogExercise(prExId)?.nome ?? prExId : null;
-
-  const sleep7 = state.recentSleepLogs.slice(-7);
-  const avgSleep =
-    sleep7.length > 0 ? sleep7.reduce((acc, s) => acc + s.horas_sono, 0) / sleep7.length : null;
-
-  const waterToday = state.todayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0);
-  const waterPct =
-    state.resolvedDay && state.resolvedDay.hydrationMetaMl > 0
-      ? Math.round((waterToday / state.resolvedDay.hydrationMetaMl) * 100)
-      : null;
-
-  const protToday = state.todayMeals.reduce((acc, m) => acc + m.proteina_g, 0);
-  const protPct =
-    state.resolvedDay && state.resolvedDay.nutrition.proteina_g > 0
-      ? Math.round((protToday / state.resolvedDay.nutrition.proteina_g) * 100)
-      : null;
-
-  let daysUntilNextReview: number | null = null;
-  if (state.activePlan) {
-    const todayMs = Date.parse(`${state.todayIso}T00:00:00Z`);
-    const nextMs = Date.parse(`${state.activePlan.data_proxima_revisao.slice(0, 10)}T00:00:00Z`);
-    daysUntilNextReview = Math.round((nextMs - todayMs) / 86_400_000);
-  }
-
-  return {
-    userName: state.userProfile?.nome,
-    dateIso: state.todayIso,
-    streakDays: state.gamification.current_streak_days,
-    level: state.gamification.level,
-    prAchievedRecently: Boolean(prExId),
-    prExerciseName: prExName,
-    isDeloadActive: Boolean(
-      state.resolvedDay?.overrideActive && state.resolvedDay?.overrideApplied?.tipo === 'deload'
-    ),
-    calibracaoRirPendente: Boolean(state.resolvedDay?.incluirCalibracaoRir),
-    painAlertZone: worstPain?.zone ?? 'verde',
-    painExerciseName: painExName,
-    averageSleepHours7d: avgSleep,
-    hydrationPctToday: waterPct,
-    proteinPctToday: protPct,
-    daysUntilNextReview,
-    fatigueMedian1to5: state.todayCheckin?.fadiga_1_5 ?? null,
-  };
-}
-
 export interface BayGymState {
   initialized: boolean;
   loading: boolean;
@@ -576,7 +508,7 @@ export interface BayGymState {
     precisionBonus?: boolean,
     badgeToUnlock?: string
   ) => Promise<void>;
-  requestAvatarInsight: (useGemini?: boolean) => Promise<AvatarInsight>;
+  previewManualPlan: (text: string) => void;
 
   // Periodic Review, Replan & Backup
   computeLocalReviewAggregates: () => ReviewAggregates | null;
@@ -741,27 +673,6 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       const selectedSessionId =
         activeWorkoutSession?.sessao_id ?? derived.resolvedDay?.session?.sessao_id ?? null;
 
-      let insights = avatarInsights;
-      if (insights.length === 0 && activePlan) {
-        const localInsight = buildLocalDeterministicInsight(
-          buildAvatarSummary({
-            userProfile,
-            todayIso,
-            gamification,
-            resolvedDay: derived.resolvedDay,
-            painAdvisories: derived.painAdvisories,
-            doubleProgressionReady: derived.doubleProgressionReady,
-            recentSleepLogs,
-            todayHydrationLogs,
-            todayMeals,
-            todayCheckin,
-            activePlan,
-          })
-        );
-        await repo.saveAvatarInsight(localInsight);
-        insights = [localInsight];
-      }
-
       set({
         initialized: true,
         loading: false,
@@ -796,7 +707,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         recentCheckins,
         gamification,
         gamificationEvents,
-        avatarInsights: insights,
+        avatarInsights,
         themeMode: derived.themeMode,
         reviewDue: derived.reviewDue,
       });
@@ -1184,7 +1095,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   swapExerciseForToday: async (executionId, newExercicioId, reason = 'Troca pontual no dia') => {
     const state = get();
     const target = state.exerciseExecutions.find((e) => e.id === executionId);
-    if (!target) return;
+    if (!target || state.setLogs.some((s) => s.exercise_execution_id === executionId && s.status_serie !== "pulada")) return;
 
     const updated: ExerciseExecutionLog = {
       ...target,
@@ -1286,24 +1197,35 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     };
     await cancelRestEndNotification();
     await getRepo().saveActiveTimer(timer);
-    await triggerBayHaptic('medium');
     set({ activeTimer: timer });
+    await triggerBayHaptic('medium');
     return timer;
   },
 
   finishSetAndStartRest: async (executionId, setIndex, targetRestSec, exerciseName) => {
+    const refId = `${executionId}:${setIndex}`;
+    const startedAt = new Date().toISOString();
+    const activeTimer = get().activeTimer;
+    if (activeTimer?.kind === 'workout_rest' && activeTimer.ref_id === refId) return activeTimer;
+
     const timer: ActiveTimerSnapshot = {
       kind: 'workout_rest',
-      ref_id: `${executionId}:${setIndex}`,
-      started_at: new Date().toISOString(),
+      ref_id: refId,
+      started_at: startedAt,
       paused_at: null,
       accumulated_paused_ms: 0,
       target_sec: Math.max(15, targetRestSec),
     };
+    if (activeTimer?.kind === 'workout_set' && activeTimer.ref_id === refId) {
+      timer.set_execution = {
+        started_at: activeTimer.started_at,
+        elapsed_sec: computeElapsedTimerSec(activeTimer, startedAt).elapsedSec,
+      };
+    }
     await getRepo().saveActiveTimer(timer);
+    set({ activeTimer: timer });
     await triggerBayHaptic('heavy');
     await scheduleRestEndNotification(timer.target_sec, exerciseName);
-    set({ activeTimer: timer });
     return timer;
   },
 
@@ -1791,31 +1713,43 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     });
   },
 
-  requestAvatarInsight: async (useGemini = false) => {
+  previewManualPlan: (text) => {
     const state = get();
-    const summary = buildAvatarSummary(state);
-    const repo = getRepo();
-
-    let insight: AvatarInsight;
-    if (useGemini) {
-      const apiKey = await secureKeyStore.getGeminiApiKey();
-      if (apiKey) {
-        const transport = createGeminiClient(apiKey);
-        insight = await generateAvatarInsight({
-          summary,
-          transport,
-          model: state.userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL,
-        });
-      } else {
-        insight = buildLocalDeterministicInsight(summary);
-      }
-    } else {
-      insight = buildLocalDeterministicInsight(summary);
+    const current = state.activePlan;
+    if (!current) throw new Error('Selecione um plano inicial antes da revisão.');
+    let input;
+    try {
+      input = JSON.parse(text.replace(/^\uFEFF/, ''));
+    } catch {
+      throw new Error('Não foi possível ler o arquivo. Selecione o plano em formato JSON.');
     }
-
-    await repo.saveAvatarInsight(insight);
-    set({ avatarInsights: [insight, ...state.avatarInsights].slice(0, 10) });
-    return insight;
+    if (!input || typeof input !== 'object' || 'backup_version' in input) {
+      throw new Error('Escolha o plano atualizado. Para restaurar uma cópia, abra Configurações.');
+    }
+    if (findForbiddenSecretKey(input)) throw new Error('Remova as chaves de acesso do arquivo.');
+    const check = validatePlanoAtivo(input.plano_ativo ?? input, {
+      enforceCatalog: true,
+      disabledExerciseIds: new Set(state.disabledExercises.map(item => item.exercicio_id)),
+    });
+    if (!check.valid || !check.plan) throw new Error('Plano inválido. ' + check.errors.slice(0, 3).join(' '));
+    const next = check.plan;
+    if (next.versao !== current.versao + 1) {
+      throw new Error(`O plano atual está na versão ${current.versao}. Importe a versão ${current.versao + 1}.`);
+    }
+    const calories = (plan: PlanoAtivo) =>
+      plan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal;
+    if (calories(next) !== calories(current) &&
+        state.computeLocalReviewAggregates()?.peso.peso_status !== 'valido') {
+      throw new Error('Ainda não há pesagens suficientes para alterar a meta de calorias.');
+    }
+    const history = next.historico_ajustes.find(entry => entry.versao === next.versao);
+    const proposal: PendingPlanProposal = {
+      previousPlan: current, proposedPlan: next,
+      triggerEvent: history?.tipo_evento === 'replanejamento_perfil' ? 'replanejamento_perfil' : 'revisao_periodica',
+      reportMarkdown: typeof input.relatorio_tecnico_markdown === 'string' ? input.relatorio_tecnico_markdown : 'Plano importado manualmente.',
+      summaryDiffMarkdown: typeof input.resumo_diferencas_markdown === 'string' ? input.resumo_diferencas_markdown : history?.resumo_alteracoes.join('\n') ?? '',
+    };
+    set({pendingPlanProposal:proposal,reviewOpen:true});
   },
 
   computeLocalReviewAggregates: () => {
@@ -1961,6 +1895,16 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   installPendingPlanProposal: async () => {
     const proposal = get().pendingPlanProposal;
     if (!proposal) return;
+    if (get().activeWorkoutSession?.status === 'in_progress' || get().activeTimer) {
+      throw new Error('Finalize o treino ou o cronômetro antes de mudar o plano.');
+    }
+    if (proposal.previousPlan !== get().activePlan) {
+      throw new Error('O plano mudou. Confira a proposta novamente.');
+    }
+    const check = validatePlanoAtivo(proposal.proposedPlan, {
+      disabledExerciseIds: new Set(get().disabledExercises.map(item => item.exercicio_id)),
+    });
+    if (!check.valid) throw new Error('Revise a proposta antes de continuar. ' + check.errors[0]);
     const repo = getRepo();
     const nowIso = new Date().toISOString();
     await repo.savePlanVersion({

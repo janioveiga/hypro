@@ -4,6 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.janioveiga.baygym',
   appName: 'BayGym',
   webDir: 'dist',
+  loggingBehavior: "none",
   android: {
     allowMixedContent: false,
     backgroundColor: '#F5F6FA',

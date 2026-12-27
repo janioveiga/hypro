@@ -133,6 +133,7 @@ async function runValidatedProtocolLoop(params: {
   model: string;
   disabledExerciseIds?: Set<string>;
   expectedVersion?: number;
+  frozenCalories?: number;
 }): Promise<VerifiedEnvelope> {
   let currentInput = params.userPrompt;
   let lastErrors: string[] = [];
@@ -195,6 +196,11 @@ async function runValidatedProtocolLoop(params: {
         errors.push(
           `Campo "versao" inválido: esperado ${params.expectedVersion}, recebido ${String(rawPlan.versao)}.`
         );
+      }
+
+      if (validation.plan && params.frozenCalories !== undefined &&
+          validation.plan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal !== params.frozenCalories) {
+        errors.push(`Pesagens insuficientes. Mantenha calorias_kcal em ${params.frozenCalories}.`);
       }
 
       if (errors.length === 0 && validation.plan) {
@@ -290,6 +296,9 @@ export async function runPeriodicReview(
 
   const verified = await runValidatedProtocolLoop({
     taskName: 'revisao_periodica',
+    frozenCalories: params.aggregates.peso.peso_status === 'insuficiente_congelar_calorias'
+      ? params.currentPlan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal
+      : undefined,
     systemInstruction,
     userPrompt,
     responseSchema: PERIODIC_REVIEW_RESPONSE_SCHEMA,

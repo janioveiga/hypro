@@ -1,1 +1,3 @@
 See `AGENTS.md` and `HANDOFF_CONTEXT.md` for full project instructions, invariants, architecture map, and next steps.
+
+Read the current scope in `docs/superpowers/plans/baygym-next.md`. Use the existing role contracts under `.agents/subagents/` for focused assignments. Request only changed paths, test results and blockers. For routine discovery prefer `rg -l`, `git diff --stat` or, if installed, `rtk git status`. Read the full original instructions, relevant code, errors and final diff. Never filter security or clinical decisions through a summary. Use `/baygym-check` for compact local checks.

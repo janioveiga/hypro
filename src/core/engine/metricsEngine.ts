@@ -295,7 +295,7 @@ function resolveExerciseAnatomy(
 
 function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boolean {
   const ordered = [...sets]
-    .filter((s) => s.tipo_serie === 'trabalho' && s.status_serie !== 'pulada')
+    .filter((s) => s.tipo_serie === 'trabalho')
     .sort((a, b) => a.set_index - b.set_index);
 
   if (ordered.length < 3) return false;
@@ -306,9 +306,9 @@ function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boole
     const validRir = cur.rir_real !== null && cur.rir_real >= 1 && cur.rir_real <= 2;
     const validData = cur.reps_feitas !== null && cur.carga_kg !== null;
     const restOk =
-      cur.descanso_real_seg === null || prescribedRestSeg <= 0 || cur.descanso_real_seg >= prescribedRestSeg * 0.8;
+      runLength === 0 || prescribedRestSeg <= 0 || (cur.descanso_real_seg !== null && cur.descanso_real_seg >= prescribedRestSeg * 0.8);
 
-    if (!validRir || !validData || !restOk) {
+    if (cur.status_serie === 'pulada' || !validRir || !validData || !restOk) {
       runLength = 0;
       continue;
     }
@@ -317,7 +317,7 @@ function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boole
       runLength = 1;
     } else {
       const prev = ordered[i - 1];
-      if (prev.reps_feitas === cur.reps_feitas && prev.carga_kg === cur.carga_kg) {
+      if (prev.set_index + 1 === cur.set_index && prev.reps_feitas === cur.reps_feitas && prev.carga_kg === cur.carga_kg) {
         runLength += 1;
         if (runLength >= 3) return true;
       } else {
@@ -662,12 +662,12 @@ export function computeReviewAggregates(
 
   if (weighIns.length >= 12) {
     const firstMs = weighIns[0].dayMs;
-    const lastMs = weighIns[weighIns.length - 1].dayMs;
+    const lastMs = endMs;
     const spanDays = (lastMs - firstMs) / 86_400_000 + 1;
     const spanWeeks = Math.max(4, spanDays / 7);
     const avgPerWeek = weighIns.length / spanWeeks;
 
-    if (spanDays >= 21 && avgPerWeek >= 3) {
+    if (spanDays >= 28 && avgPerWeek >= 3) {
       const xs = weighIns.map((p) => (p.dayMs - firstMs) / 86_400_000);
       const ys = weighIns.map((p) => p.weight);
       const xBar = xs.reduce((a, b) => a + b, 0) / xs.length;

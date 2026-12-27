@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
 /**
@@ -6,6 +6,12 @@ import { Preferences } from '@capacitor/preferences';
  * Completely separate from `HyproRepository` SQLite/IndexedDB tables and NEVER exported in backups.
  */
 export const WEB_GEMINI_KEY_STORAGE_KEY = 'hypro_secure_gemini_key';
+
+const vault = registerPlugin<{
+  read(): Promise<{ value?: string }>;
+  write(options: { value: string }): Promise<void>;
+  clear(): Promise<void>;
+}>('BayGymVault');
 
 let inMemoryFallbackKey: string | null = null;
 
@@ -26,6 +32,15 @@ export interface SecureKeyStore {
 
 export const secureKeyStore: SecureKeyStore = {
   async getGeminiApiKey(): Promise<string | null> {
+    if (Capacitor.getPlatform() === 'android') {
+      const current = await vault.read();
+      if (current.value) return current.value;
+      const legacy = await Preferences.get({ key: WEB_GEMINI_KEY_STORAGE_KEY });
+      if (!legacy.value?.trim()) return null;
+      await this.setGeminiApiKey(legacy.value);
+      return legacy.value.trim();
+    }
+
     if (Capacitor.isNativePlatform()) {
       const { value } = await Preferences.get({ key: WEB_GEMINI_KEY_STORAGE_KEY });
       return value && value.trim().length > 0 ? value.trim() : null;
@@ -47,6 +62,11 @@ export const secureKeyStore: SecureKeyStore = {
     }
 
     if (Capacitor.isNativePlatform()) {
+      if (Capacitor.getPlatform() === 'android') {
+        await vault.write({ value: trimmed });
+        await Preferences.remove({ key: WEB_GEMINI_KEY_STORAGE_KEY });
+        return;
+      }
       await Preferences.set({ key: WEB_GEMINI_KEY_STORAGE_KEY, value: trimmed });
       return;
     }
@@ -62,6 +82,7 @@ export const secureKeyStore: SecureKeyStore = {
   async clearGeminiApiKey(): Promise<void> {
     if (Capacitor.isNativePlatform()) {
       await Preferences.remove({ key: WEB_GEMINI_KEY_STORAGE_KEY });
+      if (Capacitor.getPlatform() === 'android') await vault.clear();
       return;
     }
 
@@ -72,7 +93,7 @@ export const secureKeyStore: SecureKeyStore = {
   },
 
   async hasGeminiApiKey(): Promise<boolean> {
-    const key = await this.getGeminiApiKey();
+    const key = await this.getGeminiApiKey().catch(() => null);
     return Boolean(key && key.length > 0);
   },
 };

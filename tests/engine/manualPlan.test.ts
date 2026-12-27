@@ -5,6 +5,7 @@ import {
   createManualPlanDraft,
   estimateManualTargets,
   finalizeManualPlan,
+  getManualRestRange,
 } from '@/core/engine/manualPlan';
 import { validatePlanoAtivo } from '@/core/engine/schemaValidator';
 import type { UserProfile } from '@/core/types/logs';
@@ -71,6 +72,7 @@ it('estimates adult maintenance and macro targets and requires sufficient profil
   const adult = { ...profile, sexo: 'masculino' as const, altura_cm: 175, peso_inicial_kg: 70 };
   const activity = ACTIVITY_LEVELS[2];
   expect(estimateManualTargets(adult, activity)).toEqual({
+    resting: 1649,
     calories: 2556,
     water: 2100,
     nutrition: {
@@ -84,4 +86,29 @@ it('estimates adult maintenance and macro targets and requires sufficient profil
   expect(estimateManualTargets({ ...adult, idade: 17 }, activity)).toBeNull();
   expect(estimateManualTargets({ ...adult, peso_inicial_kg: null }, activity)).toBeNull();
   expect(estimateManualTargets({ ...adult, sexo: 'outro' }, activity)).toBeNull();
+});
+
+it('estimates the published example for a moderately active woman', () => {
+  const adult = { ...profile, idade: 25, sexo: 'feminino' as const, altura_cm: 165, peso_inicial_kg: 60 };
+  expect(estimateManualTargets(adult, ACTIVITY_LEVELS[2])).toEqual({
+    resting: 1345, calories: 2085, water: 1800,
+    nutrition: { calorias_kcal: 2085, proteina_g: 96, gordura_g: 58, carboidrato_g: 295, fibras_g: 29 },
+  });
+});
+
+it('preserves the rest range alongside a compatible scalar rest target', () => {
+  const draft = createManualPlanDraft(profile, null, '2027-01-06');
+  const exercise = createManualExercise('flexao_solo', 1);
+  exercise.descanso_min_seg = 60;
+  exercise.descanso_max_seg = 120;
+  draft.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.push({
+    sessao_id: 'quarta', nome: 'Treino A', dia_semana: 'quarta', duracao_alvo_min: 45, exercicios: [exercise],
+  });
+  const plan = finalizeManualPlan(draft);
+  const saved = plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino[0].exercicios[0];
+  expect(getManualRestRange(saved)).toEqual({ min: 60, max: 120 });
+  expect(saved.descanso_alvo_seg).toBe(90);
+  expect(saved.series_aquecimento_sugeridas[0].pct_carga_trabalho * 20 / 100).toBe(12);
+  exercise.descanso_min_seg = 121;
+  expect(() => finalizeManualPlan(draft)).toThrow('descanso válido');
 });

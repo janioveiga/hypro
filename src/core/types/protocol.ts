@@ -111,6 +111,8 @@ export interface PrescribedExercise {
   rir_alvo_min: number;
   rir_alvo_max: number;
   descanso_alvo_seg: number;
+  descanso_min_seg?: number;
+  descanso_max_seg?: number;
   tipo_serie_padrao: 'trabalho';
   permite_serie_calibracao?: boolean;
   notas_tecnicas_biomecanica?: string;

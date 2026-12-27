@@ -24,6 +24,8 @@ export function createManualExercise(id: string, order: number): PrescribedExerc
     rir_alvo_min: 1,
     rir_alvo_max: 2,
     descanso_alvo_seg: 120,
+    descanso_min_seg: 90,
+    descanso_max_seg: 150,
     tipo_serie_padrao: 'trabalho',
     permite_serie_calibracao: item.permite_serie_calibracao,
     notas_tecnicas_biomecanica: item.cues_padrao,
@@ -114,6 +116,13 @@ export function createManualPlanDraft(
   return draft;
 }
 
+export function getManualRestRange(exercise: PrescribedExercise) {
+  return {
+    min: exercise.descanso_min_seg ?? exercise.descanso_alvo_seg,
+    max: exercise.descanso_max_seg ?? exercise.descanso_alvo_seg,
+  };
+}
+
 export function finalizeManualPlan(draft: PlanoAtivo): PlanoAtivo {
   const plan = structuredClone(draft);
   const {
@@ -146,6 +155,15 @@ export function finalizeManualPlan(draft: PlanoAtivo): PlanoAtivo {
   for (const session of sessions) {
     session.exercicios.forEach((exercise, index) => {
       exercise.ordem = index + 1;
+      const { min, max } = getManualRestRange(exercise);
+      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 30 || max < min) {
+        throw new Error(`Informe um descanso válido para ${exercise.nome}. Use pelo menos 30 segundos e mantenha o máximo igual ou acima do mínimo.`);
+      }
+      if (exercise.descanso_min_seg !== undefined || exercise.descanso_max_seg !== undefined) {
+        exercise.descanso_min_seg = min;
+        exercise.descanso_max_seg = max;
+        exercise.descanso_alvo_seg = Math.round((min + max) / 2);
+      }
       base[exercise.grupo_primario] += exercise.series_validas_base;
       effective[exercise.grupo_primario] += exercise.series_validas_base;
       for (const group of exercise.grupos_sinergistas)
@@ -219,6 +237,7 @@ export function estimateManualTargets(
   if (calories < 1000 || protein < 40 || fat < 20 || carbs < 0 || water < 1000 || fiber < 10)
     return null;
   return {
+    resting: Math.round(resting),
     calories,
     water,
     nutrition: {

@@ -7,6 +7,7 @@ import {
   createManualPlanDraft,
   estimateManualTargets,
   finalizeManualPlan,
+  getManualRestRange,
 } from '@/core/engine/manualPlan';
 import type { UserProfile } from '@/core/types/logs';
 import {
@@ -146,7 +147,7 @@ export function PlanEditor({
         className="rounded-2xl bg-white border border-blue-100 p-4 space-y-3"
         aria-label="Divisão semanal"
       >
-        <h2 className="text-lg font-bold text-[#315df5]">Divisão semanal</h2>
+        <h2 className="text-lg font-bold text-[var(--brand)]">Divisão semanal</h2>
         {DAYS_OF_WEEK.filter((day) => profile.disponibilidade_dias_semana_lista.includes(day)).map(
           (day) => {
             const maxMinutes = profile.duracao_por_dia_min?.[day] ?? profile.duracao_sessao_min.max;
@@ -229,6 +230,17 @@ export function PlanEditor({
                             />
                           ))}
                         </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {([
+                            ['descanso_min_seg', 'Descanso mínimo (segundos)', getManualRestRange(exercise).min],
+                            ['descanso_max_seg', 'Descanso máximo (segundos)', getManualRestRange(exercise).max],
+                          ] as const).map(([field, label, current]) => (
+                            <NumberField key={field} label={label} min={30} value={current}
+                              onChange={(value) => updateSession(session.sessao_id, (item) => {
+                                item.exercicios[index][field] = value;
+                              })} />
+                          ))}
+                        </div>
                       </div>
                     ))}
                     <label className="block space-y-1 text-sm font-semibold">
@@ -308,19 +320,19 @@ export function PlanEditor({
         className="rounded-2xl bg-white border border-blue-100 p-4 space-y-3"
         aria-label="Metas"
       >
-        <h2 className="text-lg font-bold text-[#315df5]">Metas</h2>
+        <h2 className="text-lg font-bold text-[var(--brand)]">Metas</h2>
         {!plan && !estimateApplied && (
           <p className="text-sm text-slate-600">
             Os valores iniciais são exemplos. Personalize as metas antes de salvar.
           </p>
         )}
         <details className="rounded-xl border border-blue-100 p-3 space-y-3">
-          <summary className="cursor-pointer font-semibold text-[#315df5]">
+          <summary className="cursor-pointer font-semibold text-[var(--brand)]">
             Calcular metas estimadas
           </summary>
-          <details className="text-sm">
-            <summary>Como calculamos as metas?</summary>
-            <p>
+          <details className="rounded-lg bg-slate-50 p-3 text-sm leading-relaxed">
+            <summary className="cursor-pointer font-semibold">Como calculamos as metas?</summary>
+            <p className="mt-2">
               A fórmula de Mifflin–St Jeor usa idade, altura, peso e sexo para estimar o gasto em
               repouso. O nível de atividade ajusta o resultado para estimar as calorias de
               manutenção do peso. A estimativa usa 1,6 grama de proteína por quilo, 25% da energia
@@ -345,6 +357,24 @@ export function PlanEditor({
               ))}
             </select>
           </label>
+          {estimation && (
+            <dl className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-4 text-sm sm:grid-cols-2">
+              {([
+                ['Gasto em repouso', `${estimation.resting} quilocalorias`],
+                ['Gasto de manutenção', `${estimation.calories} quilocalorias`],
+                ['Proteínas', `${estimation.nutrition.proteina_g} gramas`],
+                ['Gorduras', `${estimation.nutrition.gordura_g} gramas`],
+                ['Carboidratos', `${estimation.nutrition.carboidrato_g} gramas`],
+                ['Fibras', `${estimation.nutrition.fibras_g} gramas`],
+                ['Água', `${estimation.water} mililitros`],
+              ]).map(([label, value]) => (
+                <div key={label} className="space-y-1">
+                  <dt className="text-slate-600">{label}</dt>
+                  <dd className="font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {estimation ? (
             <button
               type="button"
@@ -373,7 +403,7 @@ export function PlanEditor({
           )}
         </details>
         <details open className="rounded-xl border border-blue-100 p-3">
-          <summary className="cursor-pointer font-semibold text-[#315df5]">
+          <summary className="cursor-pointer font-semibold text-[var(--brand)]">
             Alimentação, água e sono
           </summary>
           <div className="grid grid-cols-2 gap-3 pt-3">
@@ -423,7 +453,7 @@ export function PlanEditor({
           </div>
         </details>
         <details className="rounded-xl border border-blue-100 p-3">
-          <summary className="cursor-pointer font-semibold text-[#315df5]">Cardio</summary>
+          <summary className="cursor-pointer font-semibold text-[var(--brand)]">Cardio</summary>
           <div className="grid grid-cols-2 gap-3 pt-3">
             <NumberField
               label="Sessões de cardio por semana"

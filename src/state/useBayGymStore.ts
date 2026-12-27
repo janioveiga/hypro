@@ -482,7 +482,8 @@ export interface BayGymState {
   finishWorkoutSession: () => Promise<void>;
 
   // Cardio
-  startCardioTimer: (targetMin: number) => Promise<ActiveTimerSnapshot>;
+  prolongCardio: (ref: string, meta: NonNullable<ActiveTimerSnapshot['cardio_meta']>) => Promise<void>;
+  startCardioTimer: (targetMin: number, meta?: ActiveTimerSnapshot['cardio_meta']) => Promise<ActiveTimerSnapshot>;
   toggleCardioTimerPause: () => Promise<ActiveTimerSnapshot | null>;
   saveCardioLog: (log: Omit<CardioLog, 'id'>) => Promise<CardioLog>;
 
@@ -1495,10 +1496,19 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     });
   },
 
-  startCardioTimer: async (targetMin) => {
+  prolongCardio: async (ref, meta) => {
+    const current = get().activeTimer;
+    if (current?.kind !== 'cardio' || current.ref_id !== ref) return;
+    const updated = { ...current, cardio_meta: { ...meta, prolonging: true } };
+    await getRepo().saveActiveTimer(updated);
+    set({ activeTimer: updated });
+  },
+
+  startCardioTimer: async (targetMin, meta) => {
     const timer: ActiveTimerSnapshot = {
       kind: 'cardio',
       ref_id: genId('cardio_run'),
+      ...(meta && { cardio_meta: meta }),
       started_at: new Date().toISOString(),
       paused_at: null,
       accumulated_paused_ms: 0,

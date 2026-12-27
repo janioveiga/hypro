@@ -240,5 +240,13 @@ export interface ActiveTimerSnapshot {
   paused_at: string | null;
   accumulated_paused_ms: number;
   target_sec: number;
+  cardio_meta?: {
+    isAlternativo: boolean;
+    modalidade: string;
+    intensidade: CardioIntensity;
+    impacto: CardioImpact;
+    duracaoMetaMin: number;
+    prolonging: boolean;
+  };
   set_execution?: { started_at: string; elapsed_sec: number };
 }

@@ -249,6 +249,14 @@ const singletonRecords = {
         paused_at: timestampOrNull,
         accumulated_paused_ms: number,
         target_sec: number,
+        cardio_meta: record({
+          isAlternativo: boolean,
+          modalidade: string,
+          intensidade: choices('Z2', 'moderada', 'alta'),
+          impacto: choices('baixo', 'moderado', 'alto'),
+          duracaoMetaMin: { type: 'number', exclusiveMinimum: 0 },
+          prolonging: boolean,
+        }),
         set_execution: record({
           started_at: timestamp,
           elapsed_sec: { type: 'integer', minimum: 0 },

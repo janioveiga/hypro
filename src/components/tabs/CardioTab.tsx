@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { computeElapsedTimerSec } from '@/core/engine/metricsEngine';
 import type {
+  ActiveTimerSnapshot,
   CardioImpact,
   CardioIntensity,
   CardioTrainingRelation,
@@ -24,15 +25,7 @@ import { useBayGymStore } from '@/state/useBayGymStore';
 
 const CARDIO_META_STORAGE_KEY = 'baygym_active_cardio_meta';
 
-interface ActiveCardioMeta {
-  refId: string;
-  isAlternativo: boolean;
-  modalidade: string;
-  intensidade: CardioIntensity;
-  impacto: CardioImpact;
-  duracaoMetaMin: number;
-  prolonging: boolean;
-}
+type ActiveCardioMeta = NonNullable<ActiveTimerSnapshot['cardio_meta']>;
 
 const RELATION_OPTIONS: Array<{ value: CardioTrainingRelation; label: string }> = [
   { value: 'separado_3h+', label: 'Pelo menos 3 horas de intervalo' },
@@ -81,27 +74,17 @@ function normalizeIntensity(raw: string | undefined): CardioIntensity {
   return 'Z2';
 }
 
-function readStoredCardioMeta(): ActiveCardioMeta | null {
+// Version 2.0 used a shared key. Only accept a legacy record for this exact timer.
+function readLegacyMeta(timer: ActiveTimerSnapshot): ActiveCardioMeta | null {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
     const raw = window.localStorage.getItem(CARDIO_META_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as ActiveCardioMeta;
+    const meta = JSON.parse(raw);
+    if (meta?.refId !== timer.ref_id) return null;
+    const { isAlternativo, modalidade, intensidade, impacto, duracaoMetaMin, prolonging } = meta;
+    return { isAlternativo, modalidade, intensidade, impacto, duracaoMetaMin, prolonging };
   } catch {
     return null;
-  }
-}
-
-function writeStoredCardioMeta(meta: ActiveCardioMeta | null): void {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    if (!meta) {
-      window.localStorage.removeItem(CARDIO_META_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(CARDIO_META_STORAGE_KEY, JSON.stringify(meta));
-    }
-  } catch {
-    // ignore storage errors
   }
 }
 
@@ -124,6 +107,7 @@ export const CardioTab: React.FC = () => {
     allCardioLogs,
     startCardioTimer,
     toggleCardioTimerPause,
+    prolongCardio,
     clearActiveTimer,
     saveCardioLog,
   } = useBayGymStore();
@@ -167,7 +151,9 @@ export const CardioTab: React.FC = () => {
     setRelation(inferredRelation);
   }, [inferredRelation]);
 
-  const [activeMeta, setActiveMeta] = useState<ActiveCardioMeta | null>(() => readStoredCardioMeta());
+  const activeMeta = useMemo(() => activeTimer?.kind === 'cardio'
+    ? activeTimer.cardio_meta ?? readLegacyMeta(activeTimer)
+    : null, [activeTimer]);
   const [nowIso, setNowIso] = useState<string>(() => new Date().toISOString());
   const [saving, setSaving] = useState(false);
 
@@ -215,45 +201,43 @@ export const CardioTab: React.FC = () => {
 
   const handleStartPrescribed = async () => {
     const targetMin = prescription?.duracao_sessao_min ?? 25;
-    const timer = await startCardioTimer(targetMin);
-    const meta: ActiveCardioMeta = {
-      refId: timer.ref_id,
+    await startCardioTimer(targetMin, {
       isAlternativo: false,
       modalidade: selectedModality,
       intensidade: normalizeIntensity(prescription?.intensidade),
       impacto: prescription?.impacto ?? 'baixo',
       duracaoMetaMin: targetMin,
       prolonging: false,
-    };
-    setActiveMeta(meta);
-    writeStoredCardioMeta(meta);
+    });
     setNowIso(new Date().toISOString());
   };
 
   const handleStartAlternative = async (e: React.FormEvent) => {
     e.preventDefault();
     const safeMin = Math.max(5, Math.min(180, Math.round(altMinutes) || 20));
-    const timer = await startCardioTimer(safeMin);
-    const meta: ActiveCardioMeta = {
-      refId: timer.ref_id,
+    await startCardioTimer(safeMin, {
       isAlternativo: true,
       modalidade: altModality.trim() || 'Cardio alternativo',
       intensidade: altIntensity,
       impacto: altImpact,
       duracaoMetaMin: safeMin,
       prolonging: false,
-    };
-    setActiveMeta(meta);
-    writeStoredCardioMeta(meta);
+    });
     setShowAltForm(false);
     setNowIso(new Date().toISOString());
   };
 
+  const currentMeta = (): ActiveCardioMeta => activeMeta ?? {
+    isAlternativo: false,
+    modalidade: selectedModality,
+    intensidade: normalizeIntensity(prescription?.intensidade),
+    impacto: prescription?.impacto ?? 'baixo',
+    duracaoMetaMin: Math.round((activeTimer?.target_sec ?? 60) / 60),
+    prolonging: false,
+  };
+
   const handleEnableProlong = () => {
-    if (!activeMeta) return;
-    const updated: ActiveCardioMeta = { ...activeMeta, prolonging: true };
-    setActiveMeta(updated);
-    writeStoredCardioMeta(updated);
+    if (activeTimer) void prolongCardio(activeTimer.ref_id, currentMeta());
   };
 
   const handleCompleteAndSave = async () => {
@@ -264,15 +248,7 @@ export const CardioTab: React.FC = () => {
       const finalMetrics = computeElapsedTimerSec(activeTimer, finishedIso);
       const baseSec = Math.min(finalMetrics.elapsedSec, activeTimer.target_sec);
       const prolongedSec = Math.max(0, finalMetrics.elapsedSec - activeTimer.target_sec);
-      const meta = activeMeta ?? {
-        refId: activeTimer.ref_id,
-        isAlternativo: false,
-        modalidade: selectedModality,
-        intensidade: normalizeIntensity(prescription?.intensidade),
-        impacto: prescription?.impacto ?? 'baixo',
-        duracaoMetaMin: Math.round(activeTimer.target_sec / 60),
-        prolonging: prolongedSec > 0,
-      };
+      const meta = currentMeta();
 
       await saveCardioLog({
         date: todayIso,
@@ -287,9 +263,6 @@ export const CardioTab: React.FC = () => {
         started_at: activeTimer.started_at,
         finished_at: finishedIso,
       });
-
-      setActiveMeta(null);
-      writeStoredCardioMeta(null);
     } finally {
       setSaving(false);
     }
@@ -297,8 +270,6 @@ export const CardioTab: React.FC = () => {
 
   const handleDiscardTimer = async () => {
     await clearActiveTimer();
-    setActiveMeta(null);
-    writeStoredCardioMeta(null);
   };
 
   return (

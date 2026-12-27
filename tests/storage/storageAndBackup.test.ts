@@ -323,6 +323,23 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     }
   });
 
+  it('round trips the active cardio details with the timer and rejects invalid intensity', async () => {
+    const timer: ActiveTimerSnapshot = {
+      kind: 'cardio', ref_id: 'test-cardio', started_at: '2027-01-04T08:10:00.000Z',
+      paused_at: null, accumulated_paused_ms: 0, target_sec: 1800,
+      cardio_meta: { isAlternativo: true, modalidade: 'Bicicleta', intensidade: 'moderada',
+        impacto: 'baixo', duracaoMetaMin: 30, prolonging: false },
+    };
+    await repo.saveActiveTimer(timer);
+    const json = await exportBackupJson(repo);
+    await repo.clearActiveTimer();
+    await validateAndImportBackupJson(repo, json);
+    expect(await repo.getActiveTimer()).toEqual(timer);
+    const invalid = JSON.parse(json);
+    invalid.data.active_timer.cardio_meta.intensidade = 'invalid';
+    expect(() => previewBackupImport(JSON.stringify(invalid))).toThrow();
+  });
+
   it('persists and recovers active timer snapshots accurately across reloads', async () => {
     const timer: ActiveTimerSnapshot = {
       kind: 'workout_rest',

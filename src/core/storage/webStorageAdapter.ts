@@ -96,7 +96,7 @@ export class WebHyproRepository implements HyproRepository {
   private readonly dbName: string;
   private readonly useIndexedDb: boolean;
   private memorySnapshot: HyproDatabaseSnapshot = createEmptyDatabaseSnapshot();
-  private initialized = false;
+  private loadPromise: Promise<void> | null = null;
   private dbPromise: Promise<IDBDatabase> | null = null;
 
   constructor(options: WebHyproRepositoryOptions = {}) {
@@ -120,25 +120,27 @@ export class WebHyproRepository implements HyproRepository {
     return this.dbPromise;
   }
 
-  private async ensureLoaded(): Promise<void> {
-    if (this.initialized) return;
-    this.initialized = true;
-    if (!this.useIndexedDb) return;
+  private ensureLoaded(): Promise<void> {
+    if (this.loadPromise) return this.loadPromise;
+    this.loadPromise = (async () => {
+      if (!this.useIndexedDb) return;
 
-    try {
-      const db = await this.openDb();
-      const loaded = await new Promise<HyproDatabaseSnapshot | undefined>((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE_NAME, 'readonly');
-        const req = tx.objectStore(IDB_STORE_NAME).get(IDB_SNAPSHOT_KEY);
-        req.onsuccess = () => resolve(req.result as HyproDatabaseSnapshot | undefined);
-        req.onerror = () => reject(req.error);
-      });
-      if (loaded) {
-        this.memorySnapshot = { ...createEmptyDatabaseSnapshot(), ...structuredClone(loaded) };
+      try {
+        const db = await this.openDb();
+        const loaded = await new Promise<HyproDatabaseSnapshot | undefined>((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE_NAME, 'readonly');
+          const req = tx.objectStore(IDB_STORE_NAME).get(IDB_SNAPSHOT_KEY);
+          req.onsuccess = () => resolve(req.result as HyproDatabaseSnapshot | undefined);
+          req.onerror = () => reject(req.error);
+        });
+        if (loaded) {
+          this.memorySnapshot = { ...createEmptyDatabaseSnapshot(), ...structuredClone(loaded) };
+        }
+      } catch {
+        // Fall back safely to in-memory state if IndexedDB is blocked in private mode
       }
-    } catch {
-      // Fall back safely to in-memory state if IndexedDB is blocked in private mode
-    }
+    })();
+    return this.loadPromise;
   }
 
   private async persist(): Promise<void> {

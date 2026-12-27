@@ -66,6 +66,11 @@ export const SeasonRecapModal: React.FC = () => {
         }
       }
     } else if (dialog.open) {
+      if(dialog.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+        const exit=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px)'}],{duration:360,easing:'ease-in-out'})
+        exit.onfinish=()=>dialog.close()
+        return ()=>exit.cancel()
+      }
       if (typeof dialog.close === 'function') {
         dialog.close();
       } else {
@@ -153,12 +158,13 @@ export const SeasonRecapModal: React.FC = () => {
 
   return (
     <dialog
+      onCancel={event=>{event.preventDefault();setReviewOpen(false)}}
       ref={dialogRef}
       aria-labelledby="season-recap-title"
       onClose={() => setReviewOpen(false)}
       className="p-0"
     >
-      {reviewOpen && activePlan && (
+      {activePlan && (
         <div className="p-4 space-y-4 max-h-[85dvh] overflow-y-auto">
           {/* Header */}
           <div className="flex items-start justify-between gap-2 border-b-2 border-[#111318] pb-3">
@@ -337,8 +343,8 @@ export const SeasonRecapModal: React.FC = () => {
                 </div>
                 <p className="text-xs font-semibold text-[#065F46]">
                   {diffSummary.override?.ativo
-                    ? `🛡️ Ajuste temporário: ${diffSummary.override.tipo ?? 'deload'} (${diffSummary.override.motivo ?? 'recuperação'})`
-                    : '⚡ Ciclo normal de treino'}
+                    ? `Ajuste temporário: ${diffSummary.override.tipo ?? 'deload'} (${diffSummary.override.motivo ?? 'recuperação'})`
+                    : 'Ciclo normal de treino'}
                 </p>
               </div>
 

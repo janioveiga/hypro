@@ -24,7 +24,7 @@
   --violet-ink: #4c1d95;
 }
 
-:root[data-scheme='dark'] {
+:root[data-scheme="dark"] {
   color-scheme: dark;
   --brand: #91afff;
   --solid: #315bf0;
@@ -50,9 +50,17 @@
   --violet-ink: #dfcbff;
 }
 
-body :is(.bay-btn-primary, .history-primary, .metrics-period[aria-pressed='true'], .gb-slide,
-  .flow .steps button[aria-current], .rail .flyout button[aria-current],
-  [class~='bg-[var(--brand)]'][class~='text-white'], [class~='bg-[#315df5]'][class~='text-white']) {
+body
+  :is(
+    .bay-btn-primary,
+    .history-primary,
+    .metrics-period[aria-pressed="true"],
+    .gb-slide,
+    .flow .steps button[aria-current],
+    .rail .flyout button[aria-current],
+    [class~="bg-[var(--brand)]"][class~="text-white"],
+    [class~="bg-[#315df5]"][class~="text-white"]
+  ) {
   background-color: var(--solid);
   color: white;
 }
@@ -63,42 +71,85 @@ body :is(.bay-card-accent, .hangar, .history-card) {
   border-color: var(--line);
 }
 
-body :is(.history-set, .day-cards button > div, .steps, .mode-toggle,
-  .week button:not([aria-pressed='true']), .flow [aria-label='Divisão semanal'] details[open]) {
+body
+  :is(
+    .history-set,
+    .day-cards button > div,
+    .steps,
+    .mode-toggle,
+    .week button:not([aria-pressed="true"]),
+    .flow [aria-label="Divisão semanal"] details[open]
+  ) {
   background: var(--paper);
 }
 
-body :is(.history-summary dt, .history-summary small, .metrics-day-summary, .metrics-date-step:disabled,
-  .start-v2 > p, .start-v2 footer, .start-v2 section[aria-label='Conta local'] button,
-  .modes span, .flow p, .flow label, .flow .steps button:not([aria-current]),
-  .mode-toggle button:not([aria-pressed='true']), .week button:not([aria-pressed='true'])) {
+body
+  :is(
+    .history-summary dt,
+    .history-summary small,
+    .metrics-day-summary,
+    .metrics-date-step:disabled,
+    .start-v2 > p,
+    .start-v2 footer,
+    .start-v2 section[aria-label="Conta local"] button,
+    .modes span,
+    .flow p,
+    .flow label,
+    .flow .steps button:not([aria-current]),
+    .mode-toggle button:not([aria-pressed="true"]),
+    .week button:not([aria-pressed="true"])
+  ) {
   color: var(--muted-ink);
 }
 
-body :is(.metrics-date-step, .brief strong, .brief button, .wave,
-  .flow [aria-label='Divisão semanal'] details[open] summary) {
+body
+  :is(
+    .metrics-date-step,
+    .brief strong,
+    .brief button,
+    .wave,
+    .flow [aria-label="Divisão semanal"] details[open] summary
+  ) {
   color: var(--brand);
 }
 
-body :is(.metrics-day:hover, .metrics-date-step:not(:disabled):hover, .history-edit:hover) {
+body
+  :is(
+    .metrics-day:hover,
+    .metrics-date-step:not(:disabled):hover,
+    .history-edit:hover
+  ) {
   background: var(--tint);
 }
 
-body :is(.metrics-day:focus-visible, .metrics-date-step:focus-visible, .metrics-period:focus-visible) {
+body
+  :is(
+    .metrics-day:focus-visible,
+    .metrics-date-step:focus-visible,
+    .metrics-period:focus-visible
+  ) {
   outline-color: var(--brand);
 }
 
-body .metrics-bar-missing { border-color: var(--muted-ink); }
+body .metrics-bar-missing {
+  border-color: var(--muted-ink);
+}
 
-body :is(.history-fields input:not([type='checkbox']), .history-fields select,
-  .flow input:not([type='checkbox']):focus, .flow textarea:focus, .flow select:focus,
-  .flow [aria-label='Divisão semanal'] .bay-input) {
+body
+  :is(
+    .history-fields input:not([type="checkbox"]),
+    .history-fields select,
+    .flow input:not([type="checkbox"]):focus,
+    .flow textarea:focus,
+    .flow select:focus,
+    .flow [aria-label="Divisão semanal"] .bay-input
+  ) {
   background: var(--paper);
   border-color: var(--line);
   color: var(--ink);
 }
 
-body :is(.flow, .start-v2) [role='alert'] {
+body :is(.flow, .start-v2) [role="alert"] {
   color: var(--danger-ink);
   background: var(--danger-bg);
   border-color: var(--danger-line);
@@ -109,7 +160,9 @@ body :is(.profile, .win-panel) {
   color: var(--ink);
 }
 
-body .rail .flyout { background: var(--surface); }
+body .rail .flyout {
+  background: var(--surface);
+}
 body .rail .flyout button:not([aria-current]) {
   background: var(--paper);
   color: var(--ink);
@@ -121,120 +174,332 @@ body .brief button {
   box-shadow: 0 3px var(--line);
 }
 
-body .session .plans { color: var(--ink); }
-body .session .plans p { color: var(--muted-ink); }
+body .session .plans {
+  color: var(--ink);
+}
+body .session .plans p {
+  color: var(--muted-ink);
+}
 
-body :is(.history-editor, .activity-success) [role='alert'] { color: var(--danger-ink); }
+body :is(.history-editor, .activity-success) [role="alert"] {
+  color: var(--danger-ink);
+}
 
-body :is([class~='bg-amber-400'], [class~='bg-[#F59E0B]'])[class~='text-[#111318]'] {
+body
+  :is(
+    [class~="bg-amber-400"],
+    [class~="bg-[#F59E0B]"]
+  )[class~="text-[#111318]"] {
   background-color: var(--warning-bg);
   color: var(--warning-ink);
 }
 
 /* Keep photographic, mascot and clinical rendering palettes intact. */
-:root[data-scheme='dark'] body :is([class~='bg-white'], [class~='bg-white/85'], [class~='bg-white/90']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is([class~="bg-white"], [class~="bg-white/85"], [class~="bg-white/90"]):not(
+    :where(.clinical-studio, .clinical-studio *)
+  ) {
   background-color: var(--surface);
   color: var(--ink);
 }
 
-:root[data-scheme='dark'] body :is([class~='bg-[#F5F6FA]'], [class~='bg-[#EEF1F8]'], [class~='bg-[#F1F5F9]'],
-  [class~='bg-[#f5f7ff]'], [class~='bg-slate-50'], [class~='bg-slate-100'], [class~='bg-slate-200']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="bg-[#F5F6FA]"],
+    [class~="bg-[#EEF1F8]"],
+    [class~="bg-[#F1F5F9]"],
+    [class~="bg-[#f5f7ff]"],
+    [class~="bg-slate-50"],
+    [class~="bg-slate-100"],
+    [class~="bg-slate-200"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   background-color: var(--paper);
 }
 
-:root[data-scheme='dark'] body :is([class~='text-[#111318]'], [class~='text-slate-900']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is([class~="text-[#111318]"], [class~="text-slate-900"]):not(
+    :where(.clinical-studio, .clinical-studio *)
+  ) {
   color: var(--ink);
 }
 
-:root[data-scheme='dark'] body :is([class~='text-[#525866]'], [class~='text-slate-400'], [class~='text-slate-500'],
-  [class~='text-slate-600'], [class~='text-slate-700']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="text-[#525866]"],
+    [class~="text-slate-400"],
+    [class~="text-slate-500"],
+    [class~="text-slate-600"],
+    [class~="text-slate-700"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   color: var(--muted-ink);
 }
 
-:root[data-scheme='dark'] body :is([class~='border-[#111318]'], [class~='border-[#111318]/20'],
-  [class~='border-[#111318]/25'], [class~='border-[#dce6f5]'], [class~='border-slate-200'],
-  [class~='border-slate-300'], [class~='border-slate-400']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="border-[#111318]"],
+    [class~="border-[#111318]/20"],
+    [class~="border-[#111318]/25"],
+    [class~="border-[#dce6f5]"],
+    [class~="border-slate-200"],
+    [class~="border-slate-300"],
+    [class~="border-slate-400"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   border-color: var(--line);
 }
 
-:root[data-scheme='dark'] body :is([class~='hover:bg-[#EEF1F8]'], [class~='hover:bg-slate-100']):hover:not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is([class~="hover:bg-[#EEF1F8]"], [class~="hover:bg-slate-100"]):hover:not(
+    :where(.clinical-studio, .clinical-studio *)
+  ) {
   background-color: var(--tint);
 }
 
-:root[data-scheme='dark'] body :is([class~='bg-[#111318]'], [class~='bg-[#E63946]'])[class~='text-white']:not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="bg-[#111318]"],
+    [class~="bg-[#E63946]"]
+  )[class~="text-white"]:not(:where(.clinical-studio, .clinical-studio *)) {
   background-color: var(--solid);
   color: white;
 }
 
-body :is([class~='bg-[#10B981]'], [class~='bg-emerald-500'])[class~='text-white'] { background-color: #057653; }
-body [class~='bg-[#0EA5E9]'][class~='text-white'] { background-color: #08759f; }
-body [class~='bg-[#FF6B00]'][class~='text-white'] { background-color: #a64000; }
+body
+  :is([class~="bg-[#10B981]"], [class~="bg-emerald-500"])[class~="text-white"] {
+  background-color: #057653;
+}
+body [class~="bg-[#0EA5E9]"][class~="text-white"] {
+  background-color: #08759f;
+}
+body [class~="bg-[#FF6B00]"][class~="text-white"] {
+  background-color: #a64000;
+}
 
-:root[data-scheme='dark'] body :is([class~='bg-[#D1FAE5]'], [class~='bg-[#f1fbfa]']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is([class~="bg-[#D1FAE5]"], [class~="bg-[#f1fbfa]"]):not(
+    :where(.clinical-studio, .clinical-studio *)
+  ) {
   background-color: var(--success-bg);
 }
-:root[data-scheme='dark'] body :is([class~='text-[#064E3B]'], [class~='text-[#065F46]'],
-  [class~='text-[#059669]'], [class~='text-[#10B981]'], [class~='text-[#078f89]'],
-  [class~='text-emerald-600']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="text-[#064E3B]"],
+    [class~="text-[#065F46]"],
+    [class~="text-[#059669]"],
+    [class~="text-[#10B981]"],
+    [class~="text-[#078f89]"],
+    [class~="text-emerald-600"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   color: var(--success-ink);
 }
 
-:root[data-scheme='dark'] body :is([class~='bg-[#FEF3C7]'], [class~='bg-[#FFEDD5]'],
-  [class~='bg-[#FFF7ED]'], [class~='bg-amber-50'], [class~='bg-amber-100']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="bg-[#FEF3C7]"],
+    [class~="bg-[#FFEDD5]"],
+    [class~="bg-[#FFF7ED]"],
+    [class~="bg-amber-50"],
+    [class~="bg-amber-100"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   background-color: var(--warning-bg);
 }
-:root[data-scheme='dark'] body :is([class~='text-[#78350F]'], [class~='text-[#92400E]'],
-  [class~='text-[#7C2D12]'], [class~='text-[#D97706]'], [class~='text-[#FF6B00]'],
-  [class~='text-amber-800'], [class~='text-amber-900'], [class~='text-amber-950']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="text-[#78350F]"],
+    [class~="text-[#92400E]"],
+    [class~="text-[#7C2D12]"],
+    [class~="text-[#D97706]"],
+    [class~="text-[#FF6B00]"],
+    [class~="text-amber-800"],
+    [class~="text-amber-900"],
+    [class~="text-amber-950"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   color: var(--warning-ink);
 }
-:root[data-scheme='dark'] body :is([class~='border-amber-200'], [class~='border-amber-300'], [class~='border-[#F59E0B]']) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="border-amber-200"],
+    [class~="border-amber-300"],
+    [class~="border-[#F59E0B]"]
+  ) {
   border-color: var(--warning-line);
 }
 
-:root[data-scheme='dark'] body :is([class~='bg-[#FFE4E6]'], [class~='bg-rose-50'], [class~='bg-rose-100'],
-  [class~='bg-red-50']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="bg-[#FFE4E6]"],
+    [class~="bg-rose-50"],
+    [class~="bg-rose-100"],
+    [class~="bg-red-50"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   background-color: var(--danger-bg);
 }
-:root[data-scheme='dark'] body :is([class~='text-[#E63946]'], [class~='text-[#9F1239]'], [class~='text-rose-700'],
-  [class~='text-rose-900'], [class~='text-red-700'], [class~='text-red-800']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="text-[#E63946]"],
+    [class~="text-[#9F1239]"],
+    [class~="text-rose-700"],
+    [class~="text-rose-900"],
+    [class~="text-red-700"],
+    [class~="text-red-800"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   color: var(--danger-ink);
 }
-:root[data-scheme='dark'] body :is([class~='border-red-200'], [class~='border-rose-300'], [class~='border-rose-500']) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="border-red-200"],
+    [class~="border-rose-300"],
+    [class~="border-rose-500"]
+  ) {
   border-color: var(--danger-line);
 }
 
-:root[data-scheme='dark'] body :is([class~='bg-[#DBEAFE]'], [class~='bg-[#E0F2FE]'],
-  [class~='bg-[#F0F9FF]']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="bg-[#DBEAFE]"],
+    [class~="bg-[#E0F2FE]"],
+    [class~="bg-[#F0F9FF]"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   background-color: var(--info-bg);
 }
-:root[data-scheme='dark'] body :is([class~='text-[#1E3A8A]'], [class~='text-[#0C4A6E]'], [class~='text-[#0284C7]'],
-  [class~='text-[#0EA5E9]']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="text-[#1E3A8A]"],
+    [class~="text-[#0C4A6E]"],
+    [class~="text-[#0284C7]"],
+    [class~="text-[#0EA5E9]"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   color: var(--info-ink);
 }
-:root[data-scheme='dark'] body [class~='border-blue-100'] { border-color: var(--info-line); }
+:root[data-scheme="dark"] body [class~="border-blue-100"] {
+  border-color: var(--info-line);
+}
 
-:root[data-scheme='dark'] body :is([class~='bg-[#EDE9FE]'], [class~='bg-[#E0E7FF]'], [class~='bg-[#EEF2FF]'],
-  [class~='bg-indigo-100']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="bg-[#EDE9FE]"],
+    [class~="bg-[#E0E7FF]"],
+    [class~="bg-[#EEF2FF]"],
+    [class~="bg-indigo-100"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   background-color: var(--violet-bg);
 }
-:root[data-scheme='dark'] body :is([class~='text-[#4C1D95]'], [class~='text-[#312E81]'],
-  [class~='text-[#6366F1]'], [class~='text-indigo-900']):not(:where(.clinical-studio, .clinical-studio *)) {
+:root[data-scheme="dark"]
+  body
+  :is(
+    [class~="text-[#4C1D95]"],
+    [class~="text-[#312E81]"],
+    [class~="text-[#6366F1]"],
+    [class~="text-indigo-900"]
+  ):not(:where(.clinical-studio, .clinical-studio *)) {
   color: var(--violet-ink);
 }
 
-:root[data-scheme='dark'] body .gb-modes i { box-shadow: 0 2px 6px #0005; }
+:root[data-scheme="dark"] body .gb-modes i {
+  box-shadow: 0 2px 6px #0005;
+}
 
-:root[data-scheme='dark'] body :is(.activity-success, .notice-art) {
+:root[data-scheme="dark"] body :is(.activity-success, .notice-art) {
   --tone: var(--brand);
   color: var(--ink);
 }
 
-:root[data-scheme='dark'] body .activity-success .notice-art {
+:root[data-scheme="dark"] body .activity-success .notice-art {
   background: var(--tint);
   color: var(--brand);
 }
 
-:root[data-scheme='dark'] body .history-card {
+:root[data-scheme="dark"] body .history-card {
   box-shadow: 0 4px 16px #0003;
+}
+body .appbar button.profile {
+  background: transparent;
+  color: var(--ink);
+}
+body .bay-btn.bay-btn-soft,
+body .bay-btn.bay-btn-soft:hover:not(:disabled) {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--line);
+  box-shadow: 0 3px var(--line);
+}
+body .bay-btn.bay-btn-ink,
+body .bay-btn.bay-btn-primary:hover:not(:disabled) {
+  background: var(--solid);
+  color: white;
+}
+body .preferences button:disabled {
+  opacity: 0.78;
+}
+body
+  :is(.history-tab, .gb-choice, .gb-focus)
+  button
+  svg:not(.gb-week button svg) {
+  flex-shrink: 0;
+}
+body .session > p {
+  text-align: center;
+}
+body .rail .flyout button {
+  position: relative;
+  isolation: isolate;
+}
+body .gb-choice:has([aria-expanded="true"]) {
+  z-index: 25;
+}
+body .flow .fields:has(.gb-options) {
+  overflow: visible;
+}
+body .gb-trigger span {
+  min-width: 0;
+}
+body
+  :where(
+    .gb-choice,
+    .bay-card,
+    .flow,
+    .fields,
+    main,
+    article,
+    section,
+    form,
+    fieldset,
+    label
+  ) {
+  min-width: 0;
+}
+body .preferences .gb-colors button i svg {
+  color: white;
+}
+body .gb-focus .gb-week button[data-qualified="true"] {
+  color: var(--brand);
+}
+body [aria-label="Cronômetro ativo de cardio"] p {
+  user-select: none;
+}
+@media (max-width: 480px) {
+  body .preferences > section {
+    padding: 14px;
+  }
+  body .gb-modes button {
+    flex-direction: column;
+    padding-block: 6px;
+  }
 }

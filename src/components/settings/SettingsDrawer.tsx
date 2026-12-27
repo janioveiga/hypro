@@ -1,3 +1,6 @@
+import {Expand} from '@/components/Expand';
+import {Appearance} from '@/components/Appearance';
+import {Choice} from '@/components/Choice';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import React, { useEffect, useRef, useState } from 'react';
 import { saveJsonFile } from '@/core/storage/saveJsonFile';
@@ -123,6 +126,11 @@ export const SettingsDrawer: React.FC = () => {
         }
       }
     } else if (dialog.open) {
+      if(dialog.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+        const exit=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px)'}],{duration:360,easing:'ease-in-out'})
+        exit.onfinish=()=>dialog.close()
+        return ()=>exit.cancel()
+      }
       if (typeof dialog.close === 'function') {
         dialog.close();
       } else {
@@ -294,6 +302,7 @@ export const SettingsDrawer: React.FC = () => {
 
   return (
     <dialog
+      onCancel={event=>{event.preventDefault();setSettingsOpen(false)}}
       ref={dialogRef}
       aria-labelledby="settings-drawer-title"
       onClose={() => {
@@ -302,13 +311,13 @@ export const SettingsDrawer: React.FC = () => {
       }}
       className="p-0"
     >
-      {settingsOpen && (
-        <div className="p-4 space-y-5 max-h-[88dvh] overflow-y-auto">
+      {(
+        <div className="preferences p-4 space-y-5 max-h-[88dvh] overflow-y-auto">
           {/* Drawer Header */}
           <div className="flex items-center justify-between gap-2 border-b-2 border-[#111318] pb-3">
             <div>
               <h1 id="settings-drawer-title" className="font-display font-bold text-lg">
-                Configurações BayGym
+                Configurações GymBay
               </h1>
               <p className="text-xs text-[#525866]">
                 Seus registros ficam neste aparelho.
@@ -335,7 +344,7 @@ export const SettingsDrawer: React.FC = () => {
             </div>
           )}
 
-          <AccountSwitcher/>
+          <Appearance/><AccountSwitcher/>
           <section className="space-y-2.5" aria-label="Chave do Gemini">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
@@ -424,7 +433,7 @@ export const SettingsDrawer: React.FC = () => {
                 <label htmlFor="settings-protocol-model" className="text-xs font-bold block">
                   Agente de Protocolo & Revisão
                 </label>
-                <select
+                <Choice
                   id="settings-protocol-model"
                   value={protocolModel}
                   onChange={(e) => setProtocolModel(e.target.value)}
@@ -435,13 +444,13 @@ export const SettingsDrawer: React.FC = () => {
                       {m}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </div>
               <div className="space-y-1">
                 <label htmlFor="settings-fast-model" className="text-xs font-bold block">
                   Visão de Macros & Dicas do Avatar
                 </label>
-                <select
+                <Choice
                   id="settings-fast-model"
                   value={fastModel}
                   onChange={(e) => setFastModel(e.target.value)}
@@ -452,7 +461,7 @@ export const SettingsDrawer: React.FC = () => {
                       {m}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </div>
             </div>
           </section>
@@ -661,7 +670,7 @@ export const SettingsDrawer: React.FC = () => {
               </button>
             </div>
 
-            {pendingBackup && (
+            <Expand>{pendingBackup && (
               <div className="space-y-2 rounded-lg border border-[#111318]/15 p-3">
                 <p role="status" className="text-sm">
                   O arquivo {pendingBackup.name} contém {pendingBackup.summary.planVersionsCount} versão(ões) do plano,{' '}
@@ -687,7 +696,7 @@ export const SettingsDrawer: React.FC = () => {
                   </button>
                 </div>
               </div>
-            )}
+            )}</Expand>
           </section>
         </div>
       )}

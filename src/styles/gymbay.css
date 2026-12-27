@@ -1,0 +1,530 @@
+:root {
+  --brand: #315bf0;
+  --solid: #315bf0;
+  --motion: 360ms;
+  --curve: ease-in-out;
+  --surface: #fff;
+  --paper: #f5f8fe;
+  --ink: #142345;
+  --muted-ink: #475675;
+  --line: #dae3f1;
+  --tint: color-mix(in srgb, var(--brand) 11%, var(--surface));
+  --bay-ink: var(--ink);
+  --bay-bg: var(--paper);
+  --bay-surface: var(--surface);
+  --bay-surface-soft: var(--tint);
+  --bay-ink-muted: var(--muted-ink);
+}
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --paper: #0e1627;
+  --surface: #192642;
+  --ink: #eff5ff;
+  --muted-ink: #c2d0e8;
+  --line: #394a6b;
+}
+html body,
+html #root {
+  background: var(--paper);
+  color: var(--ink);
+}
+body
+  :where(
+    button,
+    summary,
+    input,
+    textarea,
+    section,
+    article,
+    dialog,
+    header,
+    svg,
+    div,
+    a
+  ) {
+  transition-property:
+    background-color, color, border-color, box-shadow, transform, opacity;
+  transition-duration: var(--motion);
+  transition-timing-function: var(--curve);
+}
+body :is(.shell, .start-v2, .flow, .rail, main) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+.shell main > * + * {
+  margin-block-start: 22px;
+}
+body
+  :is(
+    .bay-card,
+    .bay-card-sm,
+    .exercise,
+    .fields,
+    .metrics-card,
+    dialog,
+    .plans > div,
+    .day-cards button,
+    .modes button,
+    .gb-options,
+    .gb-trigger
+  ) {
+  border-radius: 23px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--line);
+}
+body :is(.bay-card, .fields, .exercise) {
+  padding: clamp(16px, 2.2vw, 26px);
+}
+body .appbar {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+}
+body .appbar button:not(.profile),
+body .session summary {
+  background: var(--surface);
+  color: var(--brand);
+  border-color: var(--line);
+  box-shadow: 0 2px var(--line);
+}
+body
+  :is(
+    .bay-btn-primary,
+    .profile b,
+    .metrics-period[aria-pressed="true"],
+    .steps b,
+    .week button[aria-pressed="true"],
+    .mode-toggle button[aria-pressed="true"]
+  ) {
+  background: var(--solid);
+  color: white;
+  box-shadow: inset 0 -3px #0002;
+}
+body
+  :is(
+    .eyebrow,
+    .exercise-tools summary,
+    .plans summary,
+    .flow .back,
+    .start-v2 footer button,
+    .flow summary
+  ) {
+  color: var(--brand);
+}
+body .session .eyebrow {
+  color: white;
+}
+body :is(.bay-input, .flow input, .flow textarea, dialog input, textarea) {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:is(button, input, summary, textarea):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+body
+  :is(.profile small, .exercise-row p, .metrics-day-summary, .day-cards span) {
+  color: var(--muted-ink);
+}
+body .metrics-card,
+body .day-cards button {
+  --metric-color: var(--brand) !important;
+  --tone: var(--brand);
+}
+body .metrics-dashboard {
+  background: transparent;
+}
+body .metrics-chart {
+  background: var(--paper);
+}
+body .metrics-day[aria-pressed="true"],
+body .metrics-icon,
+body .day-cards i,
+body .plans button[aria-pressed="true"] {
+  background: var(--tint);
+}
+body .session {
+  background: linear-gradient(
+    115deg,
+    var(--solid),
+    color-mix(in srgb, var(--solid) 65%, #07264b)
+  );
+  box-shadow: 0 4px var(--line);
+}
+body .rail > button {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+body .rail > button:is([aria-current], [data-selected="true"]) {
+  background: transparent;
+  box-shadow: none;
+  color: white;
+}
+.rail .nav-marker {
+  position: absolute;
+  inset: 0;
+  background: var(--solid);
+  border-radius: 17px;
+  z-index: -1;
+  box-shadow: inset 0 -4px #0002;
+  transition: background-color var(--motion);
+}
+body .rail .routine {
+  display: flex;
+  background: #ffffff16;
+  border: 1px solid #ffffff35;
+  border-radius: 18px;
+}
+body .rail .routine svg {
+  width: 25px;
+  height: 25px;
+}
+body .rail .flyout {
+  display: grid;
+}
+body .shade {
+  display: block;
+}
+body .rail .flyout button[aria-current] {
+  background: var(--solid);
+}
+body .rail .daily {
+  display: none;
+}
+@media (min-width: 900px) {
+  body .rail {
+    left: 18px;
+    width: 202px;
+  }
+  body .rail .flyout {
+    left: calc(100% + 14px);
+    bottom: auto;
+    top: 35%;
+    width: 315px;
+  }
+}
+@media (max-width: 520px) {
+  body .rail > button {
+    font-size: clamp(9px, 2.5vw, 12px);
+    padding-inline: 0;
+    letter-spacing: -0.25px;
+  }
+}
+body summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+summary::marker,
+summary::after,
+summary::before {
+  content: none !important;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+body :is(h1, h2, h3):not(.flex):not(.sr-only):only-child,
+body :is(section, article, main, header, .flow) > :is(h1, h2, h3):not(.flex),
+.flow header:has(h1) {
+  text-align: center;
+  justify-content: center;
+}
+.gb-choice {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  margin-top: 6px;
+}
+body .gb-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 8px;
+  padding: 11px 14px;
+  width: 100%;
+  border-radius: 15px;
+  min-height: 48px;
+  box-shadow: none;
+  font-weight: 600;
+}
+.gb-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.gb-trigger span {
+  animation: gb-in var(--motion) var(--curve);
+  overflow-wrap: anywhere;
+}
+body .gb-options {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  z-index: 60;
+  padding: 7px;
+  overflow: auto;
+  max-height: min(245px, 38dvh);
+  box-shadow: 0 14px 36px #03153a26;
+}
+body .gb-options.above {
+  inset: auto 0 calc(100% + 6px);
+}
+.gb-options [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 10px 12px;
+  cursor: pointer;
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.gb-options [role="option"]:is(:hover, [data-focus="true"]) {
+  background: var(--tint);
+}
+.gb-options [aria-selected="true"] {
+  font-weight: 800;
+  color: var(--brand);
+}
+.gb-options [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+button[aria-pressed] {
+  position: relative;
+}
+.gb-slide {
+  position: absolute;
+  inset: 0;
+  background: var(--brand);
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: 2;
+  transition: none;
+}
+body dialog[open] {
+  width: min(720px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  margin: auto;
+  animation: gb-in var(--motion) var(--curve);
+  box-shadow: 0 22px 85px #0004;
+  background: var(--paper);
+}
+dialog::backdrop {
+  background: #09163288;
+  backdrop-filter: blur(3px);
+  animation: gb-fade var(--motion);
+}
+dialog .preferences > section {
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  padding: 19px;
+  background: var(--surface);
+  margin-top: 18px;
+}
+.preferences h2 {
+  font: 700 18px var(--font-display);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: center;
+  margin-bottom: 15px;
+}
+.preferences h2 svg,
+.preferences h1,
+.preferences button:not(.bay-btn) svg {
+  color: var(--brand);
+}
+.preferences .text-xs {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.preferences button {
+  min-height: 44px;
+}
+.gb-colors,
+.gb-modes {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0;
+}
+.gb-modes {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 4px;
+  margin-bottom: 18px;
+}
+.gb-appearance button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  font-size: 13px;
+  font-weight: 700;
+  flex-wrap: wrap;
+}
+.gb-modes i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #0002;
+  border-radius: 14px;
+}
+.gb-colors i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.gb-colors button[aria-pressed="true"] i {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.preferences .gb-colors button i svg {
+  color: white;
+}
+@keyframes gb-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+@keyframes gb-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms !important;
+  }
+  *,
+  *::after,
+  *::before {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+.gb-focus,
+.gb-score,
+.gb-week p,
+.gb-week footer,
+.gb-week footer span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gb-focus {
+  gap: clamp(20px, 4vw, 60px);
+  flex-wrap: wrap;
+}
+.gb-score {
+  gap: 18px;
+  justify-content: center;
+  flex: 1 0 auto;
+}
+.gb-score h2,
+.gb-week p {
+  font-size: 15px;
+  font-weight: 700;
+}
+.gb-score strong {
+  font: 700 42px var(--font-display);
+  color: var(--brand);
+}
+.gb-week {
+  flex: 3 1 390px;
+  min-width: 0;
+}
+.gb-week p {
+  justify-content: center;
+}
+.gb-week > div {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-block: 13px;
+}
+.gb-week button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 12px;
+  min-height: 48px;
+}
+.gb-week button span {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+.gb-week button svg {
+  color: white;
+  background: var(--solid);
+  border-radius: 50%;
+  padding: 5px;
+  width: 100%;
+  height: 100%;
+}
+.gb-week button[aria-pressed="true"] span {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.gb-week button:disabled {
+  opacity: 0.55;
+}
+.gb-week footer {
+  animation: gb-in var(--motion);
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--muted-ink);
+}
+.gb-week footer span {
+  gap: 4px;
+}
+.gb-week footer [data-ok="true"] {
+  color: var(--brand);
+  font-weight: 750;
+}
+@media (max-width: 550px) {
+  .gb-score svg {
+    width: 76px;
+    height: 76px;
+  }
+  .gb-week p {
+    font-size: 13px;
+  }
+}
+body .flow form,
+body .flow section {
+  animation: gb-in var(--motion) var(--curve);
+}
+body .gb-options [role="option"] {
+  transition:
+    color var(--motion),
+    background-color var(--motion);
+}
+body .gb-week button:disabled {
+  opacity: 0.68;
+}
+body .rail button,
+body .appbar button {
+  min-height: 44px;
+}

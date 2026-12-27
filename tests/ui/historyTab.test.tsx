@@ -28,7 +28,7 @@ it('edits a past cardio in local storage and refreshes its duration in history',
   fireEvent.change(editor.getByLabelText('Duração sem prolongamento em segundos'), { target: { value: '1800' } });
   fireEvent.click(editor.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(screen.queryByRole('form', { name: 'Editar registro' })).toBeNull());
-  expect((await repo.getCardioLogs())[0].duracao_real_seg).toBe(1800);
+  expect((await repo.getCardioLogs())[0]).toMatchObject({ duracao_real_seg: 1800, intensidade: 'moderada' });
   expect(useBayGymStore.getState().todayCardioLogs).toEqual([]);
   expect(screen.getAllByText(/30 minutos/).length).toBeGreaterThan(0);
 });

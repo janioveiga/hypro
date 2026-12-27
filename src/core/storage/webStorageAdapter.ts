@@ -169,11 +169,7 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   private async persist(): Promise<void> {
-    try {
-      await this.queueWrite(() => this.writeSnapshot(this.memorySnapshot));
-    } catch {
-      // Retain the usual in-memory fallback for ordinary log writes.
-    }
+    await this.queueWrite(() => this.writeSnapshot(this.memorySnapshot));
   }
 
   async getUserProfile(): Promise<UserProfile | null> {

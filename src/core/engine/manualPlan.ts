@@ -58,6 +58,7 @@ export function createManualPlanDraft(
   };
   draft.estado_controle.data_inicio_creatina = profile.data_inicio_creatina;
   if (!profile.usa_creatina) daily.suplementacao_diaria = [];
+  else if(!daily.suplementacao_diaria.length)daily.suplementacao_diaria=[{nome:'Creatina Monohidratada',dose:'Conforme uso informado',frequencia:'Diária',observacao:'Registro de uso informado no perfil.'}];
   if (!existing) {
     draft.intervalo_revisao_dias = profile.intervalo_revisao_dias;
     const reviewDate = new Date(`${today}T12:00:00Z`);
@@ -80,7 +81,7 @@ export function createManualPlanDraft(
       fibras_g: 28,
       diferenciar_dia_treino_descanso: false,
     };
-    daily.hidratacao_meta_ml = 2000;
+    daily.hidratacao_meta_ml = profile.peso_inicial_kg && profile.peso_inicial_kg>=34 ? Math.round(profile.peso_inicial_kg*30/100)*100 : 2000;
 
     draft.historico_ajustes = [
       {

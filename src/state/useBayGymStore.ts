@@ -166,7 +166,7 @@ export async function scheduleRestEndNotification(
       notifications: [
         {
           id: REST_NOTIFICATION_ID,
-          title: 'BayGym — Descanso concluído! 👊',
+          title: 'GymBay — Descanso concluído!',
           body: `Hora da próxima série de ${exerciseName}.`,
           schedule: { at: new Date(Date.now() + delaySec * 1000) },
           smallIcon: 'ic_stat_icon_config_sample',
@@ -720,7 +720,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       set({
         initialized: true,
         loading: false,
-        error: err instanceof Error ? err.message : 'Erro ao inicializar o BayGym.',
+        error: err instanceof Error ? err.message : 'Erro ao inicializar o GymBay.',
       });
     }
   },
@@ -841,7 +841,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         trigger_event: 'planejamento_inicial',
         plan_json: JSON.stringify(check.plan),
         report_markdown:
-          'Protocolo modelo PPLUL 5x v1.1.0 pronto para uso offline no BayGym.',
+          'Protocolo modelo PPLUL 5x v1.1.0 pronto para uso offline no GymBay.',
         summary_diff_markdown: 'Versão inicial instalada.',
         is_active: true,
       });
@@ -931,9 +931,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         const pr = check.plan.perfil_resumo;
         await repo.saveUserProfile({
           id: 'default',
-          nome: 'Atleta BayGym',
-          idade: 28,
-          sexo: pr.sexo ?? 'masculino',
+          nome: 'Atleta GymBay',
+          idade: 0,
+          sexo: pr.sexo ?? 'outro',
           altura_cm: pr.altura_cm ?? null,
           peso_inicial_kg: pr.peso_referencia_kg ?? null,
           gordura_corporal_estimada_pct: pr.gordura_corporal_estimada_pct ?? null,
@@ -944,7 +944,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
           duracao_sessao_min: pr.duracao_sessao_min,
           duracao_por_dia_min: pr.duracao_por_dia_min ?? null,
           janela_horario_preferencial: pr.janela_horario_preferencial ?? null,
-          equipamentos: pr.equipamentos ?? 'Academia completa',
+          equipamentos: pr.equipamentos ?? '',
           restricoes_movimento: pr.restricoes_movimento ?? [],
           preferencias_rotina: '',
           intervalo_revisao_dias: check.plan.intervalo_revisao_dias || 20,
@@ -1411,7 +1411,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     });
 
     // Award scientific XP for completed working / calibration sets
-    if (setLog.tipo_serie !== 'aquecimento' && setLog.status_serie !== 'pulada' && exec) {
+    if (existingIdx < 0 && setLog.tipo_serie !== 'aquecimento' && setLog.status_serie !== 'pulada' && exec) {
       const xpRes = computeWorkoutXp({
         exercises: [
           {
@@ -1479,7 +1479,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     await get().awardXp(
       isDeload ? 'deload' : 'treino',
       isDeload ? 40 : 25,
-      isDeload ? 'Sessão de deload respeitada!' : 'Treino concluído no BayGym!',
+      isDeload ? 'Sessão de deload respeitada!' : 'Treino concluído no GymBay!',
       true,
       isDeload ? 'escudo_recarga' : 'balalala'
     );

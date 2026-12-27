@@ -1,3 +1,4 @@
+import type { HistoryEdit } from '@/core/engine/history';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import { accountStorageName } from '@/core/storage/localAccounts';
 import { findForbiddenSecretKey } from '@/core/storage/backupService';
@@ -383,6 +384,7 @@ function computeDerived(params: {
 }
 
 export interface BayGymState {
+  editHistory: (edit: HistoryEdit) => Promise<void>;
   initialized: boolean;
   loading: boolean;
   error: string | null;
@@ -1222,6 +1224,90 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     set({
       disabledExercises,
       resolvedDay: derived.resolvedDay,
+      themeMode: derived.themeMode,
+    });
+  },
+
+  editHistory: async (edit) => {
+    const repo = getRepo();
+    const replace = <T extends { id: string }>(rows: T[], record: T) =>
+      rows.map((row) => row.id === record.id ? record : row);
+    const ensureExists = (rows: { id: string }[], id: string) => {
+      if (!rows.some((row) => row.id === id)) throw new Error('Registro não encontrado.');
+    };
+    const today = (date: string) => date.slice(0, 10) === get().todayIso;
+    const record = edit.record;
+    switch (edit.kind) {
+      case 'workout':
+        ensureExists(get().workoutSessions, record.id);
+        await repo.saveWorkoutSession(edit.record);
+        set((state) => ({
+          workoutSessions: replace(state.workoutSessions, edit.record),
+          activeWorkoutSession: state.activeWorkoutSession?.id === record.id
+            ? edit.record : state.activeWorkoutSession,
+        }));
+        break;
+      case 'set':
+        ensureExists(get().setLogs, record.id);
+        await repo.saveSetLog(edit.record);
+        set((state) => ({ setLogs: replace(state.setLogs, edit.record) }));
+        break;
+      case 'cardio':
+        ensureExists(get().allCardioLogs, record.id);
+        await repo.saveCardioLog(edit.record);
+        set((state) => {
+          const logs = replace(state.allCardioLogs, edit.record);
+          return { allCardioLogs: logs, todayCardioLogs: logs.filter((log) => today(log.date)) };
+        });
+        break;
+      case 'meal':
+        ensureExists(get().allMealLogs, record.id);
+        await repo.saveMealLog(edit.record);
+        set((state) => {
+          const logs = replace(state.allMealLogs, edit.record);
+          const yesterday = addDaysIso(state.todayIso, -1);
+          return {
+            allMealLogs: logs,
+            todayMeals: logs.filter((log) => today(log.date)),
+            yesterdayMeals: logs.filter((log) => log.date.slice(0, 10) === yesterday),
+          };
+        });
+        break;
+      case 'water':
+        ensureExists(get().allHydrationLogs, record.id);
+        await repo.saveHydrationLog(edit.record);
+        set((state) => {
+          const logs = replace(state.allHydrationLogs, edit.record);
+          return { allHydrationLogs: logs, todayHydrationLogs: logs.filter((log) => today(log.date)) };
+        });
+        break;
+      case 'sleep':
+        ensureExists(get().recentSleepLogs, record.id);
+        await repo.saveSleepLog(edit.record);
+        set((state) => ({
+          recentSleepLogs: replace(state.recentSleepLogs, edit.record),
+          todaySleepLog: today(edit.record.date) ? edit.record : state.todaySleepLog,
+        }));
+        break;
+      case 'checkin':
+        ensureExists(get().recentCheckins, record.id);
+        await repo.saveDailyCheckin(edit.record);
+        set((state) => ({
+          recentCheckins: replace(state.recentCheckins, edit.record),
+          todayCheckin: today(edit.record.date) ? edit.record : state.todayCheckin,
+        }));
+        break;
+    }
+    if (!['workout', 'set', 'sleep', 'checkin'].includes(edit.kind)) return;
+    const lastWorkingLoads = edit.kind === 'set'
+      ? await repo.getLastWorkingLoadsByExercise() : get().lastWorkingLoads;
+    const state = get();
+    const derived = computeDerived({ ...state, plan: state.activePlan, lastWorkingLoads });
+    set({
+      lastWorkingLoads,
+      resolvedDay: derived.resolvedDay,
+      painAdvisories: derived.painAdvisories,
+      doubleProgressionReady: derived.doubleProgressionReady,
       themeMode: derived.themeMode,
     });
   },

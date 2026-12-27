@@ -272,7 +272,11 @@ function scan(node, parents, prefix, depth, ancestry, collection) {
   }
 }
 for (const [collection, type] of Object.entries(mapping)) {
-  const records = objects([backup.data[collection]]);
+  if (!Object.hasOwn(data, collection)) {
+    lines.push(`## ${collection}`, '', 'Coleção ausente no backup. Volume indisponível.', '');
+    continue;
+  }
+  const records = recordsOf(collection);
   const pk = ['sleep_logs', 'daily_checkins'].includes(collection)
     ? 'date'
     : ['disabled_exercises', 'clinical_flags'].includes(collection)
@@ -300,13 +304,13 @@ lines.splice(
   0,
   '## Verificações estruturais',
   '',
-  `- ${rows} registros em ${Object.keys(mapping).length} coleções. ${duplicates} chaves primárias repetidas.`,
+  `- ${rows} registros nas ${Object.keys(mapping).filter((key) => Object.hasOwn(data, key)).length} coleções presentes de ${Object.keys(mapping).length} previstas. ${duplicates} chaves primárias repetidas.`,
   `- ${requiredMissing} ocorrências de campo obrigatório ausente ou nulo indevido. ${brokenPlans} planos com JSON ilegível.`,
-  `- ${recordsOf('plan_versions').filter((r) => r.is_active).length} versão(ões) ativa(s). ${orphanCount('workout_sessions', 'plan_version', 'plan_versions', 'version')} sessões sem versão correspondente.`,
+  `- Versões ativas — ${recordsOf('plan_versions').filter((r) => r.is_active).length}. ${orphanCount('workout_sessions', 'plan_version', 'plan_versions', 'version')} sessões sem versão correspondente.`,
   `- ${orphanCount('exercise_executions', 'session_id', 'workout_sessions', 'id')} execuções sem sessão. ${orphanCount('set_logs', 'exercise_execution_id', 'exercise_executions', 'id')} séries sem execução.`,
   '',
 );
-const result = lines.join('\n') + '\n';
+const result = lines.join('\n').trimEnd() + '\n';
 if (output && resolve(output) === resolve(input))
   throw new Error('Escolha um arquivo diferente do backup.');
 if (output) writeFileSync(output, result, { flag: 'wx' });

@@ -2,9 +2,9 @@
 
 ## Verificações estruturais
 
-- 18 registros em 18 coleções. 0 chaves primárias repetidas.
+- 18 registros nas 18 coleções presentes de 18 previstas. 0 chaves primárias repetidas.
 - 0 ocorrências de campo obrigatório ausente ou nulo indevido. 0 planos com JSON ilegível.
-- 1 versão(ões) ativa(s). 0 sessões sem versão correspondente.
+- Versões ativas — 1. 0 sessões sem versão correspondente.
 - 0 execuções sem sessão. 0 séries sem execução.
 
 O denominador conta os objetos que podem conter o campo. Zero e falso são valores. Nulos, textos em branco, objetos e listas vazios são excluídos da coluna de preenchimento. Uma lista vazia pode ser válida. Falhas contam apenas propriedades obrigatórias ausentes ou nulas sem previsão de nulo. As regras vêm dos tipos TypeScript. Não há valores de usuários neste arquivo.
@@ -504,4 +504,3 @@ Cronômetro · retomar atividade. Pessoal, pode revelar dados sensíveis de saú
 | set_execution | { started_at: string; elapsed_sec: number } | não | 0/0 | 0 | Cronômetro | set execution | src/components/tabs/ActiveExerciseRunner.tsx |
 | set_execution.started_at | string | sim | 0/0 | 0 | Automático ou importado | início | src/components/tabs/ActiveExerciseRunner.tsx |
 | set_execution.elapsed_sec | number | sim | 0/0 | 0 | Cronômetro | tempo decorrido em segundos | src/components/tabs/ActiveExerciseRunner.tsx |
-

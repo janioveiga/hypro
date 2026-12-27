@@ -10,7 +10,7 @@ export async function saveJsonFile(fileName: string, data: string) {
       directory: Directory.Cache,
       encoding: Encoding.UTF8,
     });
-    await Share.share({ title: 'Dados do BayGym', url: written.uri });
+    await Share.share({ title: 'Dados do GymBay', url: written.uri });
     return;
   }
 

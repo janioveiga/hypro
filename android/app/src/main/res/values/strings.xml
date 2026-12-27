@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">BayGym</string>
-    <string name="title_activity_main">BayGym</string>
+    <string name="app_name">GymBay</string>
+    <string name="title_activity_main">GymBay</string>
     <string name="package_name">com.janioveiga.baygym</string>
     <string name="custom_url_scheme">com.janioveiga.baygym</string>
 </resources>

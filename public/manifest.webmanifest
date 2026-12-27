@@ -1,6 +1,6 @@
 {
-  "name": "BayGym — Protocolo Científico de Hipertrofia",
-  "short_name": "BayGym",
+  "name": "GymBay — Protocolo Científico de Hipertrofia",
+  "short_name": "GymBay",
   "description": "Companheiro local-first de monitoramento de hipertrofia em malha fechada.",
   "start_url": "/",
   "display": "standalone",

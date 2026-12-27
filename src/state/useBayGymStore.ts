@@ -67,7 +67,7 @@ import type {
 } from '@/core/types/logs';
 import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 
-export type BayGymTabId = 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
+export type BayGymTabId = 'historico' | 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
 
 const AVATAR_STORAGE_KEY = accountStorageName('baygym_avatar_id');
 const REST_NOTIFICATION_ID = 42001;

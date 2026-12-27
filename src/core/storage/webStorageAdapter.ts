@@ -432,6 +432,14 @@ export class WebHyproRepository implements HyproRepository {
     await this.persist();
   }
 
+  async deleteHydrationLog(id: string): Promise<void> {
+    await this.ensureLoaded();
+    this.memorySnapshot.hydration_logs = this.memorySnapshot.hydration_logs.filter(
+      (h) => h.id !== id
+    );
+    await this.persist();
+  }
+
   async getHydrationLogs(fromDate?: string, toDate?: string): Promise<HydrationLog[]> {
     await this.ensureLoaded();
     return structuredClone(

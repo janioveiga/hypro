@@ -477,6 +477,11 @@ export class SqliteHyproRepository implements HyproRepository {
     );
   }
 
+  async deleteHydrationLog(id: string): Promise<void> {
+    const db = await this.getDb();
+    await db.run('DELETE FROM hydration_logs WHERE id = ?', [id]);
+  }
+
   async getHydrationLogs(fromDate?: string, toDate?: string): Promise<HydrationLog[]> {
     const db = await this.getDb();
     const { clause, params } = buildDateWhere(fromDate, toDate);

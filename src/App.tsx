@@ -20,6 +20,13 @@ import {
 } from '@/components/avatar/BayGymAvatars';
 import { Baymax3DCompanion } from '@/components/avatar/Baymax3DCompanion';
 import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
+import { SeasonRecapModal } from '@/components/review/SeasonRecapModal';
+import { SettingsDrawer } from '@/components/settings/SettingsDrawer';
+import { CardioTab } from '@/components/tabs/CardioTab';
+import { HydrationTab } from '@/components/tabs/HydrationTab';
+import { MacrosTab } from '@/components/tabs/MacrosTab';
+import { SelfAssessmentTab } from '@/components/tabs/SelfAssessmentTab';
+import { SleepTab } from '@/components/tabs/SleepTab';
 import { WorkoutTab } from '@/components/tabs/WorkoutTab';
 import {
   computeLevelFromXp,
@@ -59,7 +66,6 @@ export const App: React.FC = () => {
     hasGeminiKey,
     userProfile,
     activePlan,
-    resolvedDay,
     gamification,
     avatarInsights,
     themeMode,
@@ -174,16 +180,22 @@ export const App: React.FC = () => {
               {themeMeta.emoji} {themeMeta.label}
             </span>
 
-            {reviewDue && (
-              <button
-                type="button"
-                onClick={() => setReviewOpen(true)}
-                aria-label="Revisão científica periódica disponível"
-                className="w-10 h-10 rounded-xl border-2 border-[#111318] bg-[#FFE4E6] text-[#E63946] flex items-center justify-center shadow-[0_2px_0_#111318] animate-pulse"
-              >
-                <BellRing className="w-4 h-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setReviewOpen(true)}
+              aria-label={
+                reviewDue
+                  ? 'Revisão científica periódica disponível'
+                  : 'Abrir revisão científica sob demanda'
+              }
+              className={`w-10 h-10 rounded-xl border-2 border-[#111318] flex items-center justify-center shadow-[0_2px_0_#111318] ${
+                reviewDue
+                  ? 'bg-[#FFE4E6] text-[#E63946] animate-pulse'
+                  : 'bg-white text-[#111318]'
+              }`}
+            >
+              <BellRing className="w-4 h-4" />
+            </button>
 
             <button
               type="button"
@@ -279,58 +291,16 @@ export const App: React.FC = () => {
 
         {/* Active Tab View */}
         {activeTab === 'treino' && <WorkoutTab />}
-
-        {activeTab === 'cardio' && (
-          <section className="bay-card p-5 space-y-2">
-            <h2 className="font-display font-bold text-lg">Cardio</h2>
-            <p className="text-sm text-[#525866]">
-              Meta prescrita: {resolvedDay?.cardioPrescription.frequencia_semanal ?? 0}×/sem ·{' '}
-              {resolvedDay?.cardioPrescription.duracao_sessao_min ?? 0} min (
-              {resolvedDay?.cardioPrescription.intensidade ?? 'Z2'}).
-            </p>
-          </section>
-        )}
-
-        {activeTab === 'macros' && (
-          <section className="bay-card p-5 space-y-2">
-            <h2 className="font-display font-bold text-lg">Macros & Nutrição</h2>
-            <p className="text-sm text-[#525866]">
-              Meta diária: {resolvedDay?.nutrition.calorias_kcal ?? 0} kcal · P{' '}
-              {resolvedDay?.nutrition.proteina_g ?? 0}g · C{' '}
-              {resolvedDay?.nutrition.carboidrato_g ?? 0}g · G{' '}
-              {resolvedDay?.nutrition.gordura_g ?? 0}g · Fibras{' '}
-              {resolvedDay?.nutrition.fibras_g ?? 0}g.
-            </p>
-          </section>
-        )}
-
-        {activeTab === 'agua' && (
-          <section className="bay-card p-5 space-y-2">
-            <h2 className="font-display font-bold text-lg">Hidratação</h2>
-            <p className="text-sm text-[#525866]">
-              Meta diária: {resolvedDay?.hydrationMetaMl ?? 2500} ml.
-            </p>
-          </section>
-        )}
-
-        {activeTab === 'sono' && (
-          <section className="bay-card p-5 space-y-2">
-            <h2 className="font-display font-bold text-lg">Sono & Recuperação</h2>
-            <p className="text-sm text-[#525866]">
-              Meta de sono: {resolvedDay?.sleepMeta.min ?? 7}h–{resolvedDay?.sleepMeta.ideal ?? 8}h.
-            </p>
-          </section>
-        )}
-
-        {activeTab === 'checkin' && (
-          <section className="bay-card p-5 space-y-2">
-            <h2 className="font-display font-bold text-lg">Check-in & Evolução</h2>
-            <p className="text-sm text-[#525866]">
-              Fadiga diária, creatina, notas de exceção, peso/cintura opcionais e emblemas Operação Big Hero.
-            </p>
-          </section>
-        )}
+        {activeTab === 'cardio' && <CardioTab />}
+        {activeTab === 'macros' && <MacrosTab />}
+        {activeTab === 'agua' && <HydrationTab />}
+        {activeTab === 'sono' && <SleepTab />}
+        {activeTab === 'checkin' && <SelfAssessmentTab />}
       </main>
+
+      {/* Native <dialog> Modals */}
+      <SeasonRecapModal />
+      <SettingsDrawer />
 
       {/* 6-Tab Colorful Cartoon Bottom Navigation Bar */}
       <nav

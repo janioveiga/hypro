@@ -73,7 +73,11 @@ export const WorkoutTab: React.FC = () => {
         }
       }
     } else if (dialog.open) {
-      dialog.close();
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
     }
   }, [swapTarget]);
 
@@ -100,6 +104,37 @@ export const WorkoutTab: React.FC = () => {
     }
     return map;
   }, [effectiveSession]);
+
+  // Ordered display list: follows persisted ordem_executada when session exists, otherwise prescribed order
+  const orderedCards = useMemo(() => {
+    if (!effectiveSession) return [];
+    if (sessionExecutions.length > 0) {
+      return sessionExecutions
+        .map((exec) => ({
+          exec,
+          prescribed: prescribedById.get(exec.exercicio_id),
+        }))
+        .filter((item): item is { exec: ExerciseExecutionLog; prescribed: ResolvedExercise } =>
+          Boolean(item.prescribed)
+        );
+    }
+    return effectiveSession.exercicios.map((prescribed) => ({
+      exec: undefined as ExerciseExecutionLog | undefined,
+      prescribed,
+    }));
+  }, [effectiveSession, sessionExecutions, prescribedById]);
+
+  const elapsedWorkoutMin = useMemo(() => {
+    if (!activeWorkoutSession || activeWorkoutSession.status !== 'in_progress') return null;
+    return Math.max(0, Math.floor((nowMs - Date.parse(activeWorkoutSession.started_at)) / 60_000));
+  }, [activeWorkoutSession, nowMs]);
+
+  const swapAlternatives = useMemo(() => {
+    if (!swapTarget) return [];
+    return getCatalogByGroup(swapTarget.prescribed.grupo_primario).filter(
+      (item) => !disabledSet.has(item.exercicio_id)
+    );
+  }, [swapTarget, disabledSet]);
 
   // If ActiveExerciseRunner is open, render it full-focus!
   if (activeExerciseExecutionId) {
@@ -183,37 +218,6 @@ export const WorkoutTab: React.FC = () => {
       await reorderExercise(targetExec.id, direction);
     }
   };
-
-  // Ordered display list: follows persisted ordem_executada when session exists, otherwise prescribed order
-  const orderedCards = useMemo(() => {
-    if (!effectiveSession) return [];
-    if (sessionExecutions.length > 0) {
-      return sessionExecutions
-        .map((exec) => ({
-          exec,
-          prescribed: prescribedById.get(exec.exercicio_id),
-        }))
-        .filter((item): item is { exec: ExerciseExecutionLog; prescribed: ResolvedExercise } =>
-          Boolean(item.prescribed)
-        );
-    }
-    return effectiveSession.exercicios.map((prescribed) => ({
-      exec: undefined as ExerciseExecutionLog | undefined,
-      prescribed,
-    }));
-  }, [effectiveSession, sessionExecutions, prescribedById]);
-
-  const elapsedWorkoutMin = useMemo(() => {
-    if (!activeWorkoutSession || activeWorkoutSession.status !== 'in_progress') return null;
-    return Math.max(0, Math.floor((nowMs - Date.parse(activeWorkoutSession.started_at)) / 60_000));
-  }, [activeWorkoutSession, nowMs]);
-
-  const swapAlternatives = useMemo(() => {
-    if (!swapTarget) return [];
-    return getCatalogByGroup(swapTarget.prescribed.grupo_primario).filter(
-      (item) => !disabledSet.has(item.exercicio_id)
-    );
-  }, [swapTarget, disabledSet]);
 
   return (
     <div className="space-y-4 pb-6">
@@ -564,15 +568,14 @@ export const WorkoutTab: React.FC = () => {
                   Substituição pontual sem alterar o plano base.
                 </p>
               </div>
-              <form method="dialog">
-                <button
-                  type="submit"
-                  aria-label="Fechar seleção de exercício"
-                  className="w-10 h-10 rounded-xl border-2 border-[#111318] bg-white flex items-center justify-center"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </form>
+              <button
+                type="button"
+                onClick={() => setSwapTarget(null)}
+                aria-label="Fechar seleção de exercício"
+                className="w-10 h-10 rounded-xl border-2 border-[#111318] bg-white flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="space-y-2 max-h-[55dvh] overflow-y-auto pr-1">

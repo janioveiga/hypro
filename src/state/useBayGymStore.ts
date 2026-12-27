@@ -34,6 +34,7 @@ import {
   type PhysiologicalThemeMode,
   type ResolvedDayPlan,
   type ResolvedSession,
+  type ReviewAggregates,
 } from '@/core/engine';
 import {
   createDefaultGamificationState,
@@ -188,6 +189,14 @@ export type OnboardingProfileInput = Omit<
   UserProfile,
   'id' | 'modelo_agente_protocolo' | 'modelo_assistente_rapido' | 'created_at' | 'updated_at'
 >;
+
+export interface PendingPlanProposal {
+  triggerEvent: 'revisao_periodica' | 'replanejamento_perfil';
+  previousPlan: PlanoAtivo;
+  proposedPlan: PlanoAtivo;
+  reportMarkdown: string;
+  summaryDiffMarkdown: string;
+}
 
 interface DerivedAnalytics {
   resolvedDay: ResolvedDayPlan | null;
@@ -470,9 +479,11 @@ export interface BayGymState {
   allCardioLogs: CardioLog[];
   todayMeals: MealLog[];
   yesterdayMeals: MealLog[];
+  allMealLogs: MealLog[];
   mealFavorites: MealFavorite[];
   pendingAiQueue: PendingAiQueueItem[];
   todayHydrationLogs: HydrationLog[];
+  allHydrationLogs: HydrationLog[];
   todaySleepLog: SleepLog | null;
   recentSleepLogs: SleepLog[];
   todayCheckin: DailyCheckinLog | null;
@@ -485,6 +496,7 @@ export interface BayGymState {
   reviewDue: boolean;
   settingsOpen: boolean;
   reviewOpen: boolean;
+  pendingPlanProposal: PendingPlanProposal | null;
 
   // Navigation & UI
   init: () => Promise<void>;
@@ -552,6 +564,7 @@ export interface BayGymState {
 
   // Hydration, Sleep & Check-in
   addHydration: (aguaMl: number, modo?: 'copos' | 'estimativa_fim_dia') => Promise<void>;
+  deleteHydrationLog: (id: string) => Promise<void>;
   saveSleepLog: (horas: number, qualidade: 1 | 2 | 3 | 4 | 5, observacao?: string) => Promise<void>;
   saveDailyCheckin: (input: Partial<Omit<DailyCheckinLog, 'id' | 'date'>>) => Promise<void>;
 
@@ -566,6 +579,11 @@ export interface BayGymState {
   requestAvatarInsight: (useGemini?: boolean) => Promise<AvatarInsight>;
 
   // Periodic Review, Replan & Backup
+  computeLocalReviewAggregates: () => ReviewAggregates | null;
+  generatePeriodicReviewProposal: () => Promise<PendingPlanProposal>;
+  generateProfileReplanProposal: (updatedProfile: UserProfile) => Promise<PendingPlanProposal>;
+  installPendingPlanProposal: () => Promise<void>;
+  discardPendingPlanProposal: () => void;
   runPeriodicReviewWithAi: () => Promise<{
     plan: PlanoAtivo;
     reportMarkdown: string;
@@ -611,9 +629,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   allCardioLogs: [],
   todayMeals: [],
   yesterdayMeals: [],
+  allMealLogs: [],
   mealFavorites: [],
   pendingAiQueue: [],
   todayHydrationLogs: [],
+  allHydrationLogs: [],
   todaySleepLog: null,
   recentSleepLogs: [],
   todayCheckin: null,
@@ -626,6 +646,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   reviewDue: false,
   settingsOpen: false,
   reviewOpen: false,
+  pendingPlanProposal: null,
 
   init: async () => {
     set({ loading: true, error: null });
@@ -645,11 +666,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         exerciseExecutions,
         setLogs,
         allCardioLogs,
-        todayMeals,
-        yesterdayMeals,
+        allMealLogs,
         mealFavorites,
         pendingAiQueue,
-        todayHydrationLogs,
+        allHydrationLogs,
         recentSleepLogs,
         recentCheckins,
         gamification,
@@ -667,11 +687,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         repo.getAllExerciseExecutions(),
         repo.getAllSetLogs(),
         repo.getCardioLogs(),
-        repo.getMealLogs(todayIso, todayIso),
-        repo.getMealLogs(yesterdayIso, yesterdayIso),
+        repo.getMealLogs(),
         repo.getMealFavorites(),
         repo.getPendingAiQueue(),
-        repo.getHydrationLogs(todayIso, todayIso),
+        repo.getHydrationLogs(),
         repo.getSleepLogs(),
         repo.getDailyCheckins(),
         repo.getGamificationState(),
@@ -691,6 +710,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       }
 
       const todayCardioLogs = allCardioLogs.filter((c) => c.date.slice(0, 10) === todayIso);
+      const todayMeals = allMealLogs.filter((m) => m.date.slice(0, 10) === todayIso);
+      const yesterdayMeals = allMealLogs.filter((m) => m.date.slice(0, 10) === yesterdayIso);
+      const todayHydrationLogs = allHydrationLogs.filter((h) => h.date.slice(0, 10) === todayIso);
       const todaySleepLog = recentSleepLogs.find((s) => s.date.slice(0, 10) === todayIso) ?? null;
       const todayCheckin = recentCheckins.find((c) => c.date.slice(0, 10) === todayIso) ?? null;
 
@@ -763,9 +785,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         allCardioLogs,
         todayMeals,
         yesterdayMeals,
+        allMealLogs,
         mealFavorites,
         pendingAiQueue,
         todayHydrationLogs,
+        allHydrationLogs,
         todaySleepLog,
         recentSleepLogs,
         todayCheckin,
@@ -1493,11 +1517,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     };
     await getRepo().saveMealLog(meal);
     const state = get();
+    const nextAll = [...state.allMealLogs, meal];
     const nextMeals =
       meal.date.slice(0, 10) === state.todayIso
         ? [...state.todayMeals, meal]
         : state.todayMeals;
-    set({ todayMeals: nextMeals });
+    set({ todayMeals: nextMeals, allMealLogs: nextAll });
     await get().awardXp('macros', 15, `Refeição registrada: ${meal.nome_refeicao}`, false);
     await triggerBayHaptic('light');
     return meal;
@@ -1505,7 +1530,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
   deleteMealLog: async (id) => {
     await getRepo().deleteMealLog(id);
-    set((s) => ({ todayMeals: s.todayMeals.filter((m) => m.id !== id) }));
+    set((s) => ({
+      todayMeals: s.todayMeals.filter((m) => m.id !== id),
+      allMealLogs: s.allMealLogs.filter((m) => m.id !== id),
+    }));
   },
 
   estimateMealWithAi: async ({ imageBase64, mimeType, textDescription }) => {
@@ -1551,7 +1579,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       await repo.saveMealLog(next);
       copied.push(next);
     }
-    set({ todayMeals: [...state.todayMeals, ...copied] });
+    set({
+      todayMeals: [...state.todayMeals, ...copied],
+      allMealLogs: [...state.allMealLogs, ...copied],
+    });
     await triggerBayHaptic('medium');
     return copied.length;
   },
@@ -1583,11 +1614,13 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const transport = createGeminiClient(apiKey);
     const model = get().userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL;
     const res = await processPendingMealQueue({ repo, transport, model });
-    const [pendingAiQueue, todayMeals] = await Promise.all([
+    const [pendingAiQueue, allMealLogs] = await Promise.all([
       repo.getPendingAiQueue(),
-      repo.getMealLogs(get().todayIso, get().todayIso),
+      repo.getMealLogs(),
     ]);
-    set({ pendingAiQueue, todayMeals });
+    const todayIso = get().todayIso;
+    const todayMeals = allMealLogs.filter((m) => m.date.slice(0, 10) === todayIso);
+    set({ pendingAiQueue, todayMeals, allMealLogs });
     return res;
   },
 
@@ -1602,7 +1635,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     };
     await getRepo().saveHydrationLog(log);
     const nextLogs = [...state.todayHydrationLogs, log];
-    set({ todayHydrationLogs: nextLogs });
+    const nextAll = [...state.allHydrationLogs, log];
+    set({ todayHydrationLogs: nextLogs, allHydrationLogs: nextAll });
 
     const total = nextLogs.reduce((acc, h) => acc + h.agua_ml, 0);
     const meta = state.resolvedDay?.hydrationMetaMl ?? 2500;
@@ -1619,6 +1653,14 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       total >= meta && sleepHit ? 'bateria_100' : undefined
     );
     await triggerBayHaptic('light');
+  },
+
+  deleteHydrationLog: async (id) => {
+    await getRepo().deleteHydrationLog(id);
+    set((s) => ({
+      todayHydrationLogs: s.todayHydrationLogs.filter((h) => h.id !== id),
+      allHydrationLogs: s.allHydrationLogs.filter((h) => h.id !== id),
+    }));
   },
 
   saveSleepLog: async (horas, qualidade, observacao) => {
@@ -1776,7 +1818,30 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     return insight;
   },
 
-  runPeriodicReviewWithAi: async () => {
+  computeLocalReviewAggregates: () => {
+    const state = get();
+    if (!state.activePlan) return null;
+    const endIso = state.todayIso;
+    const interval = state.activePlan.intervalo_revisao_dias || 20;
+    const startIso = addDaysIso(endIso, -(interval - 1));
+    return computeReviewAggregates(
+      state.activePlan,
+      {
+        workoutSessions: state.workoutSessions,
+        exerciseExecutions: state.exerciseExecutions,
+        setLogs: state.setLogs,
+        cardioLogs: state.allCardioLogs,
+        mealLogs: state.allMealLogs,
+        hydrationLogs: state.allHydrationLogs,
+        sleepLogs: state.recentSleepLogs,
+        dailyCheckins: state.recentCheckins,
+      },
+      startIso,
+      endIso
+    );
+  },
+
+  generatePeriodicReviewProposal: async () => {
     const state = get();
     if (!state.activePlan) {
       throw new Error('Nenhum plano ativo encontrado.');
@@ -1843,29 +1908,18 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       disabledExerciseIds: disabledSet,
     });
 
-    const nowIso = new Date().toISOString();
-    await repo.savePlanVersion({
-      id: genId(`plan_v${result.plan.versao}`),
-      version: result.plan.versao,
-      schema_version: result.plan.schema_version,
-      created_at: nowIso,
-      next_review_date: result.plan.data_proxima_revisao,
-      trigger_event: 'revisao_periodica',
-      plan_json: JSON.stringify(result.plan),
-      report_markdown: result.reportMarkdown,
-      summary_diff_markdown: result.summaryDiffMarkdown,
-      is_active: true,
-    });
-
-    await get().init();
-    return {
-      plan: result.plan,
+    const proposal: PendingPlanProposal = {
+      triggerEvent: 'revisao_periodica',
+      previousPlan: state.activePlan,
+      proposedPlan: result.plan,
       reportMarkdown: result.reportMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
+    set({ pendingPlanProposal: proposal, reviewOpen: true });
+    return proposal;
   },
 
-  replanFromProfileWithAi: async (updatedProfile) => {
+  generateProfileReplanProposal: async (updatedProfile) => {
     const state = get();
     if (!state.activePlan) {
       throw new Error('Nenhum plano ativo encontrado.');
@@ -1876,36 +1930,76 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
 
     const repo = getRepo();
-    await repo.saveUserProfile({ ...updatedProfile, updated_at: new Date().toISOString() });
+    const savedProfile: UserProfile = {
+      ...updatedProfile,
+      updated_at: new Date().toISOString(),
+    };
+    await repo.saveUserProfile(savedProfile);
+    set({ userProfile: savedProfile });
 
     const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
     const transport = createGeminiClient(apiKey);
     const result = await replanFromProfile({
       currentPlan: state.activePlan,
-      updatedProfile,
+      updatedProfile: savedProfile,
       transport,
-      model: updatedProfile.modelo_agente_protocolo ?? DEFAULT_PROTOCOL_MODEL,
+      model: savedProfile.modelo_agente_protocolo ?? DEFAULT_PROTOCOL_MODEL,
       disabledExerciseIds: disabledSet,
     });
 
+    const proposal: PendingPlanProposal = {
+      triggerEvent: 'replanejamento_perfil',
+      previousPlan: state.activePlan,
+      proposedPlan: result.plan,
+      reportMarkdown: result.summaryDiffMarkdown,
+      summaryDiffMarkdown: result.summaryDiffMarkdown,
+    };
+    set({ pendingPlanProposal: proposal, settingsOpen: false, reviewOpen: true });
+    return proposal;
+  },
+
+  installPendingPlanProposal: async () => {
+    const proposal = get().pendingPlanProposal;
+    if (!proposal) return;
+    const repo = getRepo();
     const nowIso = new Date().toISOString();
     await repo.savePlanVersion({
-      id: genId(`plan_v${result.plan.versao}`),
-      version: result.plan.versao,
-      schema_version: result.plan.schema_version,
+      id: genId(`plan_v${proposal.proposedPlan.versao}`),
+      version: proposal.proposedPlan.versao,
+      schema_version: proposal.proposedPlan.schema_version,
       created_at: nowIso,
-      next_review_date: result.plan.data_proxima_revisao,
-      trigger_event: 'replanejamento_perfil',
-      plan_json: JSON.stringify(result.plan),
-      report_markdown: result.summaryDiffMarkdown,
-      summary_diff_markdown: result.summaryDiffMarkdown,
+      next_review_date: proposal.proposedPlan.data_proxima_revisao,
+      trigger_event: proposal.triggerEvent,
+      plan_json: JSON.stringify(proposal.proposedPlan),
+      report_markdown: proposal.reportMarkdown,
+      summary_diff_markdown: proposal.summaryDiffMarkdown,
       is_active: true,
     });
-
+    set({ pendingPlanProposal: null, reviewOpen: false });
+    await triggerBayHaptic('heavy');
     await get().init();
+  },
+
+  discardPendingPlanProposal: () => {
+    set({ pendingPlanProposal: null });
+  },
+
+  runPeriodicReviewWithAi: async () => {
+    const proposal = await get().generatePeriodicReviewProposal();
+    await get().installPendingPlanProposal();
     return {
-      plan: result.plan,
-      summaryDiffMarkdown: result.summaryDiffMarkdown,
+      plan: proposal.proposedPlan,
+      reportMarkdown: proposal.reportMarkdown,
+      summaryDiffMarkdown: proposal.summaryDiffMarkdown,
+    };
+  },
+
+  replanFromProfileWithAi: async (updatedProfile) => {
+    const proposal = await get().generateProfileReplanProposal(updatedProfile);
+    await get().installPendingPlanProposal();
+    return {
+      plan: proposal.proposedPlan,
+      summaryDiffMarkdown: proposal.summaryDiffMarkdown,
     };
   },
 

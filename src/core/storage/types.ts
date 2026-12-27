@@ -140,6 +140,7 @@ export interface HyproRepository {
 
   // 12. Hydration Logs
   saveHydrationLog(log: HydrationLog): Promise<void>;
+  deleteHydrationLog(id: string): Promise<void>;
   getHydrationLogs(fromDate?: string, toDate?: string): Promise<HydrationLog[]>;
 
   // 13. Sleep Logs (unique per date)

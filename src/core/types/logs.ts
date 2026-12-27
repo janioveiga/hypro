@@ -20,6 +20,7 @@ export type HydrationMode = 'copos' | 'estimativa_fim_dia';
 export type ExceptionType = 'nenhuma' | 'doenca' | 'viagem' | 'semana_atipica' | 'outra';
 
 export interface UserProfile {
+  modo?: 'manual' | 'assistente';
   id: 'default';
   nome: string;
   idade: number;

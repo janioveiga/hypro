@@ -1,5 +1,6 @@
+import { WorkoutMedal } from '../WorkoutMedal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowDown,
@@ -45,8 +46,22 @@ export const WorkoutTab: React.FC = () => {
     completeExerciseDirect,
     toggleExerciseDisabled,
     finishWorkoutSession,
+    setActiveTab,
   } = useBayGymStore();
 
+  const reducedMotion = useReducedMotion();
+  const finishingRef = useRef(false);
+  const summaryRef = useRef<HTMLElement | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  useEffect(() => {
+    if (showSummary)
+      summaryRef.current?.scrollIntoView?.({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+  }, [showSummary, reducedMotion]);
   const [expanded3dMap, setExpanded3dMap] = useState<Record<string, boolean>>({});
   const [swapTarget, setSwapTarget] = useState<{
     executionId: string;
@@ -129,6 +144,33 @@ export const WorkoutTab: React.FC = () => {
     return Math.max(0, Math.floor((nowMs - Date.parse(activeWorkoutSession.started_at)) / 60_000));
   }, [activeWorkoutSession, nowMs]);
 
+  const sessionSetCount = useMemo(() => {
+    const ids = new Set(sessionExecutions.map((execution) => execution.id));
+    return setLogs.filter(
+      (set) => ids.has(set.exercise_execution_id) && set.status_serie !== 'pulada'
+    ).length;
+  }, [sessionExecutions, setLogs]);
+
+  const handleFinish = async () => {
+    if (finishingRef.current || activeWorkoutSession?.status !== 'in_progress') return;
+    finishingRef.current = true;
+    setFinishing(true);
+    setFinishError(false);
+    try {
+      await finishWorkoutSession();
+      if (useBayGymStore.getState().activeWorkoutSession?.status === 'completed') {
+        setShowSummary(true);
+      } else {
+        setFinishError(true);
+      }
+    } catch {
+      setFinishError(true);
+    } finally {
+      finishingRef.current = false;
+      setFinishing(false);
+    }
+  };
+
   const swapAlternatives = useMemo(() => {
     if (!swapTarget) return [];
     return getCatalogByGroup(swapTarget.prescribed.grupo_primario).filter(
@@ -189,7 +231,10 @@ export const WorkoutTab: React.FC = () => {
     }
   };
 
-  const handleOpenSwap = async (prescribed: ResolvedExercise, existingExec?: ExerciseExecutionLog) => {
+  const handleOpenSwap = async (
+    prescribed: ResolvedExercise,
+    existingExec?: ExerciseExecutionLog
+  ) => {
     let targetExec = existingExec;
     if (!targetExec) {
       const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
@@ -267,11 +312,71 @@ export const WorkoutTab: React.FC = () => {
           <p>Hoje vamos conferir quantas repetições ainda cabem em cada série.</p>
         )}
         {activeWorkoutSession?.status === 'completed' &&
-          activeWorkoutSession.sessao_id === effectiveSession?.sessao_id && (
+          activeWorkoutSession.sessao_id === effectiveSession?.sessao_id &&
+          !showSummary && (
             <p>Treino concluído em {activeWorkoutSession.tempo_total_treino_min} minutos.</p>
           )}
       </section>
-      {effectiveSession && (
+      {showSummary && activeWorkoutSession?.status === 'completed' && (
+        <motion.section
+          ref={summaryRef}
+          initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: reducedMotion ? 0 : 0.35 }}
+          role="status"
+          aria-live="polite"
+          className="win-panel rounded-3xl border border-[#dce6f5] bg-white p-5 shadow-sm"
+        >
+          <WorkoutMedal />
+          <h2 className="text-2xl font-bold text-slate-900">Treino concluído!</h2>
+          <p className="text-sm font-bold text-teal-700 mt-1">
+            Sessão salva · +
+            {resolvedDay?.overrideActive && resolvedDay.overrideApplied?.tipo === 'deload'
+              ? 40
+              : 25}{' '}
+            pontos de experiência
+          </p>
+          <div className="my-4 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-[#f5f7ff] p-3">
+              <strong className="block text-xl text-[#315df5]">
+                {activeWorkoutSession.tempo_total_treino_min ?? '—'}
+              </strong>
+              <span className="text-sm text-slate-600">
+                {activeWorkoutSession.tempo_total_treino_min === 1 ? 'minuto' : 'minutos'}
+              </span>
+            </div>
+            <div className="rounded-2xl bg-[#f1fbfa] p-3">
+              <strong className="block text-xl text-[#078f89]">{sessionSetCount}</strong>
+              <span className="text-sm text-slate-600">séries registradas</span>
+            </div>
+          </div>
+          {sessionExecutions.some((e) => e.concluido_direto) && (
+            <p className="text-sm mb-4">
+              Você usou a conclusão direta. As séries sem registro aparecem separadas nas métricas.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="bay-btn bay-btn-primary"
+              onClick={() => {
+                setActiveTab('metricas');
+                document.documentElement.scrollTop = 0;
+              }}
+            >
+              Ver métricas
+            </button>
+            <button
+              type="button"
+              className="bay-btn bay-btn-soft"
+              onClick={() => setShowSummary(false)}
+            >
+              Fechar
+            </button>
+          </div>
+        </motion.section>
+      )}
+      {effectiveSession && !showSummary && (
         <>
           {/* Exercise Cards */}
           <div className="space-y-3">
@@ -455,7 +560,9 @@ export const WorkoutTab: React.FC = () => {
 
                       <button
                         type="button"
-                        disabled={isDisabled || loggedForThis.some((s) => s.status_serie !== 'pulada')}
+                        disabled={
+                          isDisabled || loggedForThis.some((s) => s.status_serie !== 'pulada')
+                        }
                         onClick={() => handleOpenSwap(prescribed, exec)}
                         className="bay-btn bay-btn-soft text-xs"
                       >
@@ -487,17 +594,24 @@ export const WorkoutTab: React.FC = () => {
             })}
           </div>
 
+          {finishError && (
+            <p role="alert" className="text-sm text-rose-700">
+              Não foi possível confirmar a conclusão. Confira o armazenamento e tente novamente.
+            </p>
+          )}
+
           {/* Finish Workout Button */}
           {activeWorkoutSession &&
             activeWorkoutSession.status === 'in_progress' &&
             activeWorkoutSession.sessao_id === effectiveSession.sessao_id && (
               <button
                 type="button"
-                onClick={() => finishWorkoutSession()}
+                onClick={handleFinish}
+                disabled={finishing}
                 className="bay-btn bay-btn-ink w-full min-h-[54px] text-base"
               >
                 <CheckCircle2 className="w-5 h-5 text-[#10B981]" />
-                Finalizar Treino de Hoje
+                {finishing ? 'Finalizando…' : 'Finalizar Treino de Hoje'}
               </button>
             )}
         </>
@@ -517,7 +631,9 @@ export const WorkoutTab: React.FC = () => {
                 <h1 id="swap-dialog-title" className="font-display font-bold text-base">
                   Trocar só hoje ({swapTarget.prescribed.grupo_primario})
                 </h1>
-                <p className="text-xs text-[#525866]">Substituição pontual sem alterar o plano base.</p>
+                <p className="text-xs text-[#525866]">
+                  Substituição pontual sem alterar o plano base.
+                </p>
               </div>
               <button
                 type="button"

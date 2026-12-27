@@ -1,17 +1,21 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ChartNoAxesColumn,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Droplets,
   Dumbbell,
   Moon,
   Zap,
 } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { buildMetricsDashboard } from '@/core/engine/metricsDashboard';
 import type { MetricsPeriod } from '@/core/engine/metricsDashboard';
 import { useBayGymStore } from '@/state/useBayGymStore';
+import './MetricsTab.css';
 
 const numberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const shortDate = new Intl.DateTimeFormat('pt-BR', {
@@ -46,26 +50,34 @@ interface MetricCardProps {
   format: (value: number) => string;
   points: { date: string; value: number | null }[];
   caption?: string;
-  isUnverified?: boolean;
+  color: string;
 }
 
-function MetricCard({
-  title,
-  icon: Icon,
-  value,
-  format,
-  points,
-  caption,
-  isUnverified,
-}: MetricCardProps) {
+function MetricCard({ title, icon: Icon, value, format, points, caption, color }: MetricCardProps) {
   const headingId = useId();
   const isLongPeriod = points.length > 7;
   const maximum = Math.max(0, ...points.map((point) => point.value ?? 0));
+  const [selectedDate, setSelectedDate] = useState<string>();
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const dateIndex = points.findIndex((point) => point.date === selectedDate);
+  const activeIndex = dateIndex >= 0 ? dateIndex : points.length - 1;
+  const selected = points[activeIndex];
+  const labelValue = (amount: number | null) => (amount === null ? 'Sem registro' : format(amount));
+  const chartStyle = {
+    '--metric-color': color,
+    order: maximum > 0 ? 0 : 1,
+    '--metric-columns': points.length,
+  } as CSSProperties;
 
   return (
-    <section className="bay-card min-w-0 bg-white p-4" aria-labelledby={headingId}>
+    <section
+      data-chart={maximum > 0}
+      className="metrics-card min-w-0 p-4"
+      style={chartStyle}
+      aria-labelledby={headingId}
+    >
       <div className="flex items-center gap-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#FDECEF] text-[#A61E2B]">
+        <span className="metrics-icon flex size-9 shrink-0 items-center justify-center rounded-xl">
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
         <h3 id={headingId} className="font-display text-base font-bold leading-tight">
@@ -79,37 +91,81 @@ function MetricCard({
 
       {maximum > 0 && (
         <>
-          <div aria-hidden="true" className="mt-3">
-            {maximum > 0 && (
-              <p className="mb-1 text-right text-[11px] text-[#525866]">
-                Pico diário {format(maximum)}
+          <div className="mt-3">
+            <div className="metrics-chart-toolbar">
+              <p className="metrics-day-summary" aria-live="polite">
+                {shortDate.format(new Date(selected.date))} · {labelValue(selected.value)}
               </p>
-            )}
-            <div
-              className={`grid h-[4.5rem] grid-rows-1 items-end rounded-xl bg-[#F5F6FA] p-1.5 ${isLongPeriod ? 'gap-0.5' : 'gap-1.5'}`}
-              style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
-            >
-              {points.map((point) => {
-                const amount = point.value;
-                if (amount === null) {
-                  return (
-                    <span
-                      key={point.date}
-                      className="h-2 rounded-sm border border-dashed border-[#747985]"
-                    />
-                  );
-                }
-                const height = maximum > 0 ? (amount / maximum) * 100 : 0;
-                return (
-                  <span
-                    key={point.date}
-                    className={`rounded-t-sm ${isUnverified ? 'bg-[#111318]' : 'bg-[#E63946]'}`}
-                    style={{ height: `max(2px, ${height}%)` }}
-                  />
-                );
-              })}
+              <div className="flex shrink-0">
+                <button
+                  type="button"
+                  className="metrics-date-step"
+                  aria-label="Dia anterior"
+                  disabled={activeIndex === 0}
+                  onClick={() => setSelectedDate(points[activeIndex - 1].date)}
+                >
+                  <ChevronLeft aria-hidden="true" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="metrics-date-step"
+                  aria-label="Dia seguinte"
+                  disabled={activeIndex === points.length - 1}
+                  onClick={() => setSelectedDate(points[activeIndex + 1].date)}
+                >
+                  <ChevronRight aria-hidden="true" size={16} />
+                </button>
+              </div>
             </div>
             <div
+              className="metrics-chart"
+              role="group"
+              aria-label={`Gráfico diário de ${title.toLocaleLowerCase('pt-BR')}`}
+            >
+              {points.map((point, index) => (
+                <button
+                  ref={(button) => {
+                    buttons.current[index] = button;
+                  }}
+                  key={point.date}
+                  type="button"
+                  aria-label={`${fullDate.format(new Date(point.date))} · ${labelValue(point.value)}`}
+                  aria-pressed={index === activeIndex}
+                  tabIndex={index === activeIndex ? 0 : -1}
+                  onClick={() => setSelectedDate(point.date)}
+                  onKeyDown={(event) => {
+                    const destinations: Record<string, number | undefined> = {
+                      ArrowLeft: Math.max(0, index - 1),
+                      ArrowRight: Math.min(points.length - 1, index + 1),
+                      Home: 0,
+                      End: points.length - 1,
+                    };
+                    const destination = destinations[event.key];
+                    if (destination === undefined) return;
+                    event.preventDefault();
+                    setSelectedDate(points[destination].date);
+                    buttons.current[destination]?.focus();
+                  }}
+                  className="metrics-day"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={
+                      point.value === null ? 'metrics-bar metrics-bar-missing' : 'metrics-bar'
+                    }
+                    style={
+                      point.value === null
+                        ? undefined
+                        : {
+                            height: `max(2px, ${(point.value / maximum) * 100}%)`,
+                          }
+                    }
+                  />
+                </button>
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
               className={`mt-1.5 grid gap-0.5 text-center text-[10px] text-[#525866] ${isLongPeriod ? 'grid-cols-4' : 'grid-cols-7'}`}
             >
               {points
@@ -126,7 +182,10 @@ function MetricCard({
             </summary>
             <dl className="divide-y divide-[#E3E5EB]">
               {points.map((point) => (
-                <div key={point.date} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
+                <div
+                  key={point.date}
+                  className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2"
+                >
                   <dt>{fullDate.format(new Date(point.date))}</dt>
                   <dd className="font-semibold text-[#111318]">
                     {point.value === null ? 'Sem registro' : format(point.value)}
@@ -180,11 +239,11 @@ export function MetricsTab() {
   const endDate = shortDate.format(new Date(todayIso));
 
   return (
-    <div className="mx-auto w-full max-w-[740px] space-y-4 pb-6 text-[#111318]">
-      <header className="bay-card bg-white p-4">
+    <div className="metrics-dashboard mx-auto w-full max-w-[740px] space-y-3.5 p-2 pb-5 text-[#111318]">
+      <header className="metrics-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E63946] text-[#111318]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#315df5] text-white">
               <ChartNoAxesColumn className="size-5" aria-hidden="true" />
             </span>
             <div>
@@ -205,7 +264,7 @@ export function MetricsTab() {
                 type="button"
                 aria-pressed={period === days}
                 onClick={() => setPeriod(days)}
-                className={`min-h-11 rounded-lg px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111318] ${period === days ? 'bg-[#111318] text-white' : 'text-[#111318]'}`}
+                className="metrics-period min-h-11 rounded-lg px-3 text-xs font-bold"
               >
                 {days} dias
               </button>
@@ -224,10 +283,11 @@ export function MetricsTab() {
         </p>
       )}
 
-      <div className="grid items-start gap-3 min-[570px]:grid-cols-2">
+      <div className="grid gap-3 min-[570px]:grid-cols-2">
         <MetricCard
           title="Treinos concluídos"
           icon={Dumbbell}
+          color="#315df5"
           value={metrics.workouts}
           format={formatCount}
           points={series('workouts')}
@@ -235,6 +295,7 @@ export function MetricsTab() {
         <MetricCard
           title="Tempo real de cardio"
           icon={Activity}
+          color="#087a64"
           value={metrics.cardio.recordedDays > 0 ? metrics.cardio.total : null}
           format={formatDuration}
           points={series('cardioSeconds')}
@@ -242,6 +303,7 @@ export function MetricsTab() {
         <MetricCard
           title="Séries verificadas"
           icon={ClipboardCheck}
+          color="#6746d5"
           value={metrics.verifiedSets}
           format={formatCount}
           points={series('verifiedSets')}
@@ -249,15 +311,16 @@ export function MetricsTab() {
         <MetricCard
           title="Séries não verificadas"
           icon={Zap}
+          color="#ad4c0a"
           value={metrics.unverifiedSets}
           format={formatCount}
           points={series('unverifiedSets')}
           caption="Exercícios concluídos diretamente"
-          isUnverified
         />
         <MetricCard
           title="Média de sono"
           icon={Moon}
+          color="#7c3bab"
           value={metrics.sleep.average}
           format={formatSleep}
           points={series('sleepHours')}
@@ -266,6 +329,7 @@ export function MetricsTab() {
         <MetricCard
           title="Média de hidratação"
           icon={Droplets}
+          color="#0876a8"
           value={metrics.hydration.average}
           format={formatWater}
           points={series('waterMl')}

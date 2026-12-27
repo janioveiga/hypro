@@ -1,3 +1,5 @@
+import { createReviewPacket } from '@/core/engine/reviewPacket';
+import { accountStorageName } from '@/core/storage/localAccounts';
 import { findForbiddenSecretKey } from '@/core/storage/backupService';
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
@@ -65,9 +67,9 @@ import type {
 } from '@/core/types/logs';
 import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 
-export type BayGymTabId = 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo';
+export type BayGymTabId = 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
 
-const AVATAR_STORAGE_KEY = 'baygym_avatar_id';
+const AVATAR_STORAGE_KEY = accountStorageName('baygym_avatar_id');
 const REST_NOTIFICATION_ID = 42001;
 
 let repoInstance: HyproRepository | null = null;
@@ -442,6 +444,7 @@ export interface BayGymState {
   testApiKey: (apiKey: string) => Promise<{ ok: boolean; error?: string }>;
   saveApiKey: (apiKey: string) => Promise<void>;
   clearApiKey: () => Promise<void>;
+  saveCustomPlan: (profile:UserProfile, draft:PlanoAtivo)=>Promise<void>;
   completeOnboardingWithDemo: (profileInput: OnboardingProfileInput) => Promise<void>;
   completeOnboardingWithGemini: (
     profileInput: OnboardingProfileInput,
@@ -744,6 +747,43 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   clearApiKey: async () => {
     await secureKeyStore.clearGeminiApiKey();
     set({ hasGeminiKey: false });
+  },
+
+  saveCustomPlan: async (profile, draft) => {
+    const state = get();
+    const current = state.activePlan;
+    if (state.activeWorkoutSession?.status === 'in_progress' || state.activeTimer)
+      throw new Error('Finalize o treino ou o cronômetro antes de alterar o plano.');
+    if (current && current.versao !== draft.versao) throw new Error('O plano mudou. Reabra o editor.');
+    const plan = structuredClone(draft);
+    const today = getTodayIsoLocal();
+    const now = new Date().toISOString();
+    plan.versao = (current?.versao ?? 0) + 1;
+    plan.intervalo_revisao_dias = profile.intervalo_revisao_dias;
+    if (!current || current.intervalo_revisao_dias !== plan.intervalo_revisao_dias)
+      plan.data_proxima_revisao = addDaysIso(today, plan.intervalo_revisao_dias);
+    const trigger = current ? 'replanejamento_perfil' : 'planejamento_inicial';
+    const summary = current ? 'Perfil, metas e divisão conferidos pelo usuário.' : 'Plano montado pelo usuário.';
+    plan.historico_ajustes = [...(current?.historico_ajustes ?? []), {
+      versao:plan.versao, data:today, tipo_evento:trigger, resumo_alteracoes:[summary],
+      justificativa_evidencia:'Personalização manual, sem recomendação automática do agente.'
+    }];
+    const checked = validatePlanoAtivo(plan,{ disabledExerciseIds:new Set(state.disabledExercises.map(item=>item.exercicio_id)) });
+    if (!checked.valid) throw new Error(checked.errors.slice(0,2).join(' '));
+    const repo = getRepo();
+    await repo.saveUserProfile({...profile,updated_at:now});
+    try {
+      await repo.savePlanVersion({
+        id:genId('manual'),version:plan.versao,schema_version:plan.schema_version,
+        created_at:now,next_review_date:plan.data_proxima_revisao,trigger_event:trigger,
+        plan_json:JSON.stringify(plan),report_markdown:summary,summary_diff_markdown:summary,is_active:true,
+      });
+    } catch(error) {
+      if(state.userProfile) await repo.saveUserProfile(state.userProfile);
+      throw error;
+    }
+    set({pendingPlanProposal:null,activeTab:'treino',reviewOpen:false,selectedSessionId:null});
+    await get().init();
   },
 
   completeOnboardingWithDemo: async (profileInput) => {
@@ -1327,7 +1367,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   finishWorkoutSession: async () => {
     const state = get();
     const session = state.activeWorkoutSession;
-    if (!session) return;
+    if (!session || session.status !== 'in_progress') return;
 
     const finishedAt = new Date().toISOString();
     const elapsedMin = Math.max(
@@ -1416,6 +1456,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     };
     const repo = getRepo();
     await repo.saveCardioLog(record);
+    window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'cardio', value: Math.round((record.duracao_real_seg + record.tempo_prolongado_seg) / 60) } }));
     await get().clearActiveTimer();
     const state = get();
     const nextAll = [...state.allCardioLogs, record];
@@ -1438,6 +1479,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       logged_at: new Date().toISOString(),
     };
     await getRepo().saveMealLog(meal);
+    window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'meal', value: meal.nome_refeicao } }));
     const state = get();
     const nextAll = [...state.allMealLogs, meal];
     const nextMeals =
@@ -1556,6 +1598,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       modo_registro: modo,
     };
     await getRepo().saveHydrationLog(log);
+    window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'water', value: state.todayHydrationLogs.reduce((sum, item) => sum + item.agua_ml, aguaMl), goal: state.resolvedDay?.hydrationMetaMl } }));
     const nextLogs = [...state.todayHydrationLogs, log];
     const nextAll = [...state.allHydrationLogs, log];
     set({ todayHydrationLogs: nextLogs, allHydrationLogs: nextAll });
@@ -1596,6 +1639,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     };
     const repo = getRepo();
     await repo.saveSleepLog(log);
+    if (!state.todaySleepLog) window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'sleep', value: horas, goal: state.resolvedDay?.sleepMeta.min } }));
     const recentSleepLogs = await repo.getSleepLogs();
     const derived = computeDerived({
       plan: state.activePlan,
@@ -1834,8 +1878,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       logsSummary: {
         periodo: { inicio: startIso, fim: endIso },
         exercicios_desativados: state.disabledExercises,
-        total_sessoes: workoutSessions.length,
-        total_series: setLogs.length,
+        registros: createReviewPacket(await repo.exportSnapshot(),endIso).resumo_logs,
       },
       transport,
       model: state.userProfile?.modelo_agente_protocolo ?? DEFAULT_PROTOCOL_MODEL,

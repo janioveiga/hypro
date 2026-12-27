@@ -87,7 +87,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * 2, 3));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -96,7 +96,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 30);
-    camera.position.set(0, 0.1, 5.65);
+    camera.position.set(0, 0.55, 4.35);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -105,7 +105,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
     controls.enablePan = false;
     controls.minPolarAngle = Math.PI * 0.28;
     controls.maxPolarAngle = Math.PI * 0.65;
-    controls.target.set(0, -0.03, 0);
+    controls.target.set(0, 0.48, 0);
 
     // Friendly glossy studio lighting
     const hemi = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.85);
@@ -121,10 +121,10 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
 
     // Materials
     const marshmallowMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      roughness: 0.22,
-      metalness: 0.04,
-      clearcoat: 0.65,
+      color: 0xfffaf2,
+      roughness: 0.38,
+      metalness: 0.0,
+      clearcoat: 0.3,
       clearcoatRoughness: 0.18,
     });
 
@@ -174,24 +174,25 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
     }
 
     // Chest Care Chip / Core Reactor
-    const chipRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 12, 24), inkMat);
+    const chipRing = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.012, 12, 24), tierInfo.tier >= 2 ? inkMat : marshmallowMat);
     chipRing.position.set(0.32, 0.28, 0.77);
     chipRing.rotation.y = 0.35;
     root.add(chipRing);
 
-    const chipCore = new THREE.Mesh(new THREE.CircleGeometry(0.12, 20), glowMat);
+    const chipCore = new THREE.Mesh(new THREE.CircleGeometry(0.09, 20), tierInfo.tier >= 2 ? glowMat : marshmallowMat);
     chipCore.position.set(0.32, 0.28, 0.78);
     chipCore.rotation.y = 0.35;
     root.add(chipCore);
 
     // Head
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.02, 0.03);
+    headGroup.position.set(0, 1.12, 0.19);
+    headGroup.rotation.z = -0.06;
     root.add(headGroup);
 
     const headGeo = new THREE.SphereGeometry(0.46, 28, 22);
     const head = new THREE.Mesh(headGeo, tierInfo.tier >= 3 ? armorRedMat : marshmallowMat);
-    head.scale.set(1.22, 0.88, 0.98);
+    head.scale.set(1.32, 0.88, 0.98);
     headGroup.add(head);
 
     // Visor strip for Armor 2.0+
@@ -203,14 +204,14 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
 
     // Iconic ●───● Eyes
     const eyesGroup = new THREE.Group();
-    eyesGroup.position.set(0, 0.02, 0.45);
+    eyesGroup.position.set(0, -0.025, 0.45);
     headGroup.add(eyesGroup);
 
     const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), inkMat);
     leftEye.position.x = -0.17;
     const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), inkMat);
     rightEye.position.x = 0.17;
-    const eyeBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), inkMat);
+    const eyeBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.34, 8), inkMat);
     eyeBridge.rotation.z = Math.PI / 2;
     eyesGroup.add(leftEye, rightEye, eyeBridge);
 
@@ -233,6 +234,18 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
     rightArm.position.set(0.12, -0.34, 0);
     rightArm.rotation.z = 0.18;
     rightArmGroup.add(rightArm);
+
+    // An open hand makes the greeting readable even in the idle pose.
+    leftArmGroup.rotation.z = -2.35;
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 16), bodyMat);
+    palm.position.set(-0.12, -0.76, 0.03);
+    palm.scale.set(1, 0.85, 0.55);
+    leftArmGroup.add(palm);
+    for (let i = 0; i < 4; i++) {
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.12, 6, 10), bodyMat);
+      finger.position.set(-0.27 + i * 0.095, -0.94 - (i === 1 || i === 2 ? 0.035 : 0), 0.03);
+      leftArmGroup.add(finger);
+    }
 
     // Tier 2+: Shoulder Pauldrons
     if (tierInfo.tier >= 2) {
@@ -306,17 +319,18 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
     let isVisible = true;
     let disposed = false;
     const clock = new THREE.Clock();
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     const animate = () => {
       if (disposed || !isVisible) return;
       animId = window.requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
+      const elapsed = reduced ? 0 : clock.getElapsedTime();
 
       // Gentle marshmallow breathing & float
       const breathe = Math.sin(elapsed * 2.1);
       root.position.y = breathe * 0.05;
       torso.scale.set(1.02 + breathe * 0.025, 1.12 - breathe * 0.015, 0.9 + breathe * 0.025);
-      headGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.05;
+      headGroup.rotation.z = -0.06 + Math.sin(elapsed * 1.1) * 0.03;
 
       // Natural blinking every ~3.6 seconds
       const blinkCycle = elapsed % 3.6;
@@ -327,13 +341,13 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
       if (bumpRef.current > 0.01) {
         bumpRef.current = Math.max(0, bumpRef.current - 0.022);
         const wave = Math.sin(bumpRef.current * Math.PI);
-        rightArmGroup.rotation.x = -wave * 1.45;
-        rightArmGroup.rotation.z = wave * 0.35;
+        leftArmGroup.rotation.x = -wave * 0.55;
+        leftArmGroup.rotation.z = -2.35 - wave * 0.25;
         headGroup.rotation.x = -wave * 0.14;
       } else {
-        rightArmGroup.rotation.x = THREE.MathUtils.lerp(rightArmGroup.rotation.x, 0, 0.15);
-        rightArmGroup.rotation.z = THREE.MathUtils.lerp(rightArmGroup.rotation.z, 0, 0.15);
-        leftArmGroup.rotation.z = Math.sin(elapsed * 1.8) * 0.06;
+        leftArmGroup.rotation.x = THREE.MathUtils.lerp(leftArmGroup.rotation.x, 0, 0.15);
+        leftArmGroup.rotation.z = THREE.MathUtils.lerp(leftArmGroup.rotation.z, -2.35 + Math.sin(elapsed * 1.8) * 0.08, 0.15);
+        rightArmGroup.rotation.z = Math.sin(elapsed * 1.8) * 0.06;
         headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, 0, 0.15);
       }
 

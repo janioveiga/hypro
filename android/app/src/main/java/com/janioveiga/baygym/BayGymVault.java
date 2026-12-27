@@ -25,16 +25,24 @@ public final class BayGymVault extends Plugin {
     private static final String MODE = "AES/GCM/NoPadding";
     private static final int IV_BYTES = 12;
 
-    private AtomicFile file() {
-        return new AtomicFile(new File(getContext().getNoBackupFilesDir(), "gemini.bin"));
+    private String account(PluginCall call) {
+        String account = call.getString("account", "default");
+        if (!account.matches("default|[a-f0-9]{32}")) throw new IllegalArgumentException();
+        return account;
     }
 
-    private SecretKey key(boolean create) throws Exception {
+    private AtomicFile file(String account) {
+        String name = account.equals("default") ? "gemini.bin" : "gemini_" + account + ".bin";
+        return new AtomicFile(new File(getContext().getNoBackupFilesDir(), name));
+    }
+
+    private SecretKey key(String account, boolean create) throws Exception {
+        String alias = account.equals("default") ? ALIAS : ALIAS + "." + account;
         KeyStore store = KeyStore.getInstance(PROVIDER);
         store.load(null);
-        if (!create || store.containsAlias(ALIAS)) return (SecretKey) store.getKey(ALIAS, null);
+        if (!create || store.containsAlias(alias)) return (SecretKey) store.getKey(alias, null);
         KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER);
-        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+        generator.init(new KeyGenParameterSpec.Builder(alias,
                 KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -45,9 +53,10 @@ public final class BayGymVault extends Plugin {
     @PluginMethod
     public synchronized void read(PluginCall call) {
         try {
-            byte[] data = file().readFully();
+            String account = account(call);
+            byte[] data = file(account).readFully();
             Cipher cipher = Cipher.getInstance(MODE);
-            cipher.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, data, 0, IV_BYTES));
+            cipher.init(Cipher.DECRYPT_MODE, key(account, false), new GCMParameterSpec(128, data, 0, IV_BYTES));
             byte[] plain = cipher.doFinal(data, IV_BYTES, data.length - IV_BYTES);
             JSObject result = new JSObject();
             result.put("value", new String(plain, StandardCharsets.UTF_8));
@@ -61,11 +70,13 @@ public final class BayGymVault extends Plugin {
 
     @PluginMethod
     public synchronized void write(PluginCall call) {
-        AtomicFile target = file();
+        AtomicFile target = null;
         FileOutputStream out = null;
         try {
+            String account = account(call);
+            target = file(account);
             Cipher cipher = Cipher.getInstance(MODE);
-            cipher.init(Cipher.ENCRYPT_MODE, key(true));
+            cipher.init(Cipher.ENCRYPT_MODE, key(account, true));
             byte[] ciphertext = cipher.doFinal(call.getString("value").getBytes(StandardCharsets.UTF_8));
             if (cipher.getIV().length != IV_BYTES) throw new IllegalStateException();
             out = target.startWrite();
@@ -81,8 +92,13 @@ public final class BayGymVault extends Plugin {
 
     @PluginMethod
     public synchronized void clear(PluginCall call) {
-        file().delete();
-        if (file().getBaseFile().exists()) call.reject("Não foi possível remover a chave.");
-        else call.resolve();
+        try {
+            AtomicFile target = file(account(call));
+            target.delete();
+            if (target.getBaseFile().exists()) call.reject("Não foi possível remover a chave.");
+            else call.resolve();
+        } catch (Exception error) {
+            call.reject("Não foi possível remover a chave.");
+        }
     }
 }

@@ -1,6 +1,10 @@
+import { ActivityFeedback } from '@/components/ActivityFeedback';
+import { DayCards } from '@/components/DayCards';
+import { AccountPicker, isSignedOut } from '@/components/accounts/AccountSwitcher';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Activity,
+  UserRound,
   BellRing,
   ChartNoAxesColumn,
   ChevronDown,
@@ -29,6 +33,7 @@ const SettingsDrawer = lazy(() =>
   import('@/components/settings/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }))
 );
 const tabs: Record<BayGymTabId, { label: string; icon: LucideIcon; view: React.ComponentType }> = {
+  perfil: { label: 'Perfil', icon: UserRound, view: OnboardingFlow },
   treino: { label: 'Treino', icon: Dumbbell, view: WorkoutTab },
   cardio: {
     label: 'Cardio',
@@ -84,7 +89,8 @@ const tips = [
   'Registre as repetições logo depois de cada série.',
 ];
 
-export const App: React.FC = () => {
+export const App: React.FC = () => (isSignedOut() ? <AccountPicker /> : <ActiveAccount />);
+const ActiveAccount: React.FC = () => {
   const state = useBayGymStore();
   const {
     initialized,
@@ -202,6 +208,7 @@ export const App: React.FC = () => {
         </button>
         {link('metricas')}
         {link('protocolo')}
+        {link('perfil')}
         {menu && (
           <div className="flyout" id="daily-menu">
             {routine.map(link)}
@@ -209,7 +216,8 @@ export const App: React.FC = () => {
         )}
       </nav>
       {menu && <div className="shade" onClick={() => setMenu(false)} />}
-      <main className="space-y-4">
+      <ActivityFeedback />
+      <main key={activeTab} className="space-y-4 screen-in">
         {state.error && (
           <div role="alert" className="bay-card p-4 text-sm">
             {state.error} <button onClick={state.clearError}>Fechar</button>
@@ -248,6 +256,9 @@ export const App: React.FC = () => {
               </p>
             )}
           </section>
+        )}
+        {activeTab === 'treino' && !activeExerciseExecutionId && !state.activeWorkoutSession && (
+          <DayCards />
         )}
         <Suspense fallback={<p role="status">Carregando…</p>}>
           <View />

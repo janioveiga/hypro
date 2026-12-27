@@ -77,10 +77,10 @@ export const HydrationTab: React.FC = () => {
         <div className="flex items-start justify-between gap-2">
           <h2 className="font-display font-bold text-lg">Água de hoje</h2>
           <div className="text-right">
-            <p className="font-mono-num font-bold text-lg text-[#111318]">{consumedMl} mililitros</p>
-            <p className="text-[11px] font-bold text-[#525866]">
-              Meta de {metaMl} mililitros
+            <p className="font-mono-num font-bold text-lg text-[#111318]">
+              {consumedMl} mililitros
             </p>
+            <p className="text-[11px] font-bold text-[#525866]">Meta de {metaMl} mililitros</p>
           </div>
         </div>
 
@@ -92,15 +92,36 @@ export const HydrationTab: React.FC = () => {
             transition={{ type: 'spring', stiffness: 120, damping: 18 }}
             className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]"
           >
-            <div className="w-full h-2.5 bg-white/30" />
+            {consumedMl > 0 && (
+              <>
+                <svg
+                  aria-hidden="true"
+                  className="wave"
+                  viewBox="0 0 400 20"
+                  preserveAspectRatio="none"
+                >
+                  <path fill="#38bdf8" d="M0,10 Q50,-4 100,10 T200,10 T300,10 T400,10 V20 H0 Z" />
+                </svg>
+                <div className="bubbles" key={consumedMl} aria-hidden="true">
+                  {Array.from({ length: 16 }, (_, i) => (
+                    <i
+                      key={i}
+                      style={{
+                        left: i * 6 + 2 + '%',
+                        animationDelay: (i % 5) * 0.12 + 's',
+                        width: 7 + (i % 4) * 4,
+                      }}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </motion.div>
 
           <div className="relative z-10 text-center bg-white/85 backdrop-blur-xs border-2 border-[#111318] rounded-2xl px-4 py-2 shadow-[0_3px_0_#111318]">
             <p className="font-display font-bold text-lg text-[#111318] font-mono-num">{pct}%</p>
             <p className="text-xs font-bold text-[#0C4A6E]">
-              {remainingMl === 0
-                ? 'Meta atingida'
-                : `Faltam ${remainingMl} mililitros`}
+              {remainingMl === 0 ? 'Meta atingida' : `Faltam ${remainingMl} mililitros`}
             </p>
           </div>
         </div>
@@ -192,9 +213,12 @@ export const HydrationTab: React.FC = () => {
       </section>
 
       {/* 7-Day Hydration Bar Chart */}
-      <section className="bay-card p-4 space-y-3" aria-label="Gráfico de hidratação dos últimos 7 dias">
+      <section
+        className="bay-card p-4 space-y-3"
+        aria-label="Gráfico de hidratação dos últimos 7 dias"
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Últimos 7 dias</h3>
+          <h3 className="font-display font-bold text-base">Litros nos últimos 7 dias</h3>
           <span className="text-[11px] font-bold text-[#525866]">
             Tracejado indica dia sem registro
           </span>
@@ -207,7 +231,7 @@ export const HydrationTab: React.FC = () => {
             return (
               <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
                 <span className="text-[10px] font-mono-num font-bold text-[#525866]">
-                  {unfilled ? '—' : `${(day.totalMl! / 1000).toFixed(1)}L`}
+                  {unfilled ? '—' : `${(day.totalMl! / 1000).toLocaleString('pt-BR')}`}
                 </span>
                 <div
                   className={`w-full flex-1 rounded-lg flex items-end overflow-hidden ${
@@ -215,7 +239,11 @@ export const HydrationTab: React.FC = () => {
                       ? 'border-2 border-dashed border-slate-400 bg-slate-100'
                       : 'border-2 border-[#111318] bg-[#F0F9FF]'
                   }`}
-                  title={unfilled ? `${day.label}: Não preenchido` : `${day.label}: ${day.totalMl} mililitros`}
+                  title={
+                    unfilled
+                      ? `${day.label}: Não preenchido`
+                      : `${day.label}: ${day.totalMl} mililitros`
+                  }
                 >
                   {!unfilled && (
                     <motion.div
@@ -249,9 +277,7 @@ export const HydrationTab: React.FC = () => {
         </div>
 
         {todayHydrationLogs.length === 0 ? (
-          <p className="text-xs text-[#525866] py-1">
-            Nenhum registro de água hoje.
-          </p>
+          <p className="text-xs text-[#525866] py-1">Nenhum registro de água hoje.</p>
         ) : (
           <div className="space-y-2">
             {[...todayHydrationLogs].reverse().map((entry) => {

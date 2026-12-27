@@ -1,814 +1,544 @@
-import { previewBackupImport } from '@/core/storage/backupService';
-import React, { useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, lazy, Suspense } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  FileUp,
-  KeyRound,
-
-  Zap,
+  UserRound,
+  CalendarDays,
+  Target,
+  SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
-import { Baymax3DCompanion } from '@/components/avatar/Baymax3DCompanion';
-import {
-  DAYS_OF_WEEK,
-  type BiologicalSex,
-  type DayOfWeek,
-  type DurationPerDayMap,
-  type ExperienceLevel,
-} from '@/core/types/protocol';
-import {
-  getTodayIsoLocal,
-  useBayGymStore,
-  type OnboardingProfileInput,
-} from '@/state/useBayGymStore';
+import { DAYS_OF_WEEK, type DayOfWeek, type MetaObjetivo } from '@/core/types/protocol';
+import type { UserProfile } from '@/core/types/logs';
+import { DEFAULT_FAST_MODEL, DEFAULT_PROTOCOL_MODEL } from '@/core/ai';
+import { useBayGymStore, getTodayIsoLocal } from '@/state/useBayGymStore';
+import { AccountSwitcher, getActiveAccountName } from '@/components/accounts/AccountSwitcher';
+import { Welcome } from './Welcome';
 
-const DAY_LABELS: Record<DayOfWeek, string> = {
-  segunda: 'Segunda-feira',
-  terca: 'Terça-feira',
-  quarta: 'Quarta-feira',
-  quinta: 'Quinta-feira',
-  sexta: 'Sexta-feira',
-  sabado: 'Sábado',
-  domingo: 'Domingo',
-};
-
-const EXPERIENCE_OPTIONS: Array<{ value: ExperienceLevel; label: string; desc: string }> = [
-  { value: 'iniciante', label: 'Iniciante', desc: 'Menos de 1 ano contínuo' },
-  { value: 'destreinado_retorno', label: 'Retornando', desc: 'Já treinou, voltando agora' },
-  { value: 'intermediario', label: 'Intermediário', desc: '1 a 3+ anos consistente' },
-  { value: 'avancado', label: 'Avançado', desc: 'Alta maturidade técnica' },
-];
-
-export const OnboardingFlow: React.FC = () => {
-  const {
-    testApiKey,
-    completeOnboardingWithDemo,
-    completeOnboardingWithGemini,
-    importPlanJsonOrBackup,
-  } = useBayGymStore();
-
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [mode, setMode] = useState<'gemini' | 'demo'>('demo');
-
-  // Step 1: API key & import
-  const [apiKey, setApiKey] = useState('');
-  const [showKey, setShowKey] = useState(false);
-  const [testingKey, setTestingKey] = useState(false);
-  const [keyStatus, setKeyStatus] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [importFeedback, setImportFeedback] = useState<string | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Step 2: Full Anamnesis
-  const [nome, setNome] = useState('');
-  const [idade, setIdade] = useState('28');
-  const [sexo, setSexo] = useState<BiologicalSex>('masculino');
-  const [alturaCm, setAlturaCm] = useState('176');
-  const [pesoKg, setPesoKg] = useState('');
-  const [bfPct, setBfPct] = useState('');
-  const [objetivo, setObjetivo] = useState('Hipertrofia muscular sustentável');
-  const [metaDescricao, setMetaDescricao] = useState('Ganhar 4 kg de massa magra com técnica limpa');
-  const [metaValor, setMetaValor] = useState('4');
-  const [metaUnidade, setMetaUnidade] = useState('kg');
-  const [metaPrazoSemanas, setMetaPrazoSemanas] = useState('24');
-  const [experiencia, setExperiencia] = useState<ExperienceLevel>('intermediario');
-  const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([
-    'segunda',
-    'terca',
-    'quarta',
-    'quinta',
-    'sexta',
-  ]);
-  const [durationPerDay, setDurationPerDay] = useState<Record<DayOfWeek, number>>({
-    segunda: 60,
-    terca: 60,
-    quarta: 60,
-    quinta: 60,
-    sexta: 60,
-    sabado: 45,
-    domingo: 45,
-  });
-  const [janelaHorario, setJanelaHorario] = useState('07:00 - 08:30');
-  const [equipamentos, setEquipamentos] = useState('Academia completa (barras, halteres, máquinas e cabos)');
-  const [restricoes, setRestricoes] = useState('');
-  const [usaCreatina, setUsaCreatina] = useState(true);
-  const [dataInicioCreatina, setDataInicioCreatina] = useState(getTodayIsoLocal());
-  const [intervaloRevisao, setIntervaloRevisao] = useState('20');
-
-  // Step 3: Generation progress
-  const [genError, setGenError] = useState<string | null>(null);
-  const [genStage, setGenStage] = useState('Calibrando sensores biomecânicos...');
-
-  const handleTestKey = async () => {
-    setTestingKey(true);
-    setKeyStatus(null);
-    const res = await testApiKey(apiKey);
-    setTestingKey(false);
-    setKeyStatus({
-      ok: res.ok,
-      msg: res.ok ? 'Chave Gemini validada com sucesso!' : res.error ?? 'Falha ao validar a chave.',
+const PlanEditor = lazy(() =>
+  import('../planner/PlanEditor').then((m) => ({ default: m.PlanEditor }))
+);
+const labels = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+function fresh(): UserProfile {
+  const now = new Date().toISOString();
+  return {
+    id: 'default',
+    nome: getActiveAccountName(),
+    idade: 0,
+    sexo: 'outro',
+    altura_cm: null,
+    peso_inicial_kg: null,
+    gordura_corporal_estimada_pct: null,
+    objetivo_principal: 'Hipertrofia muscular',
+    meta_objetivo: null,
+    nivel_experiencia: 'iniciante',
+    disponibilidade_dias_semana_lista: ['segunda', 'quarta', 'sexta'],
+    duracao_sessao_min: { min: 60, max: 60 },
+    duracao_por_dia_min: { segunda: 60, quarta: 60, sexta: 60 },
+    janela_horario_preferencial: null,
+    equipamentos: 'Academia completa',
+    restricoes_movimento: [],
+    preferencias_rotina: '',
+    intervalo_revisao_dias: 20,
+    data_inicio_creatina: null,
+    usa_creatina: false,
+    modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
+    modelo_assistente_rapido: DEFAULT_FAST_MODEL,
+    created_at: now,
+    updated_at: now,
+    modo: 'manual',
+  };
+}
+export function OnboardingFlow() {
+  const store = useBayGymStore();
+  const current = store.activePlan;
+  const [p, set] = useState<UserProfile>(() => store.userProfile ?? fresh());
+  const [limits, setLimits] = useState(p.restricoes_movimento.join(', '));
+  const [step, go] = useState(current ? 1 : 0);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState('');
+  const patch = (part: Partial<UserProfile>) => set((old) => ({ ...old, ...part }));
+  const meta = (m: MetaObjetivo) => patch({ meta_objetivo: { ...p.meta_objetivo, ...m } });
+  const days = p.disponibilidade_dias_semana_lista;
+  const changeDay = (day: DayOfWeek, n: number | null) => {
+    const next = DAYS_OF_WEEK.filter((d) => (d === day ? n !== null : days.includes(d)));
+    const map = { ...p.duracao_por_dia_min, [day]: n };
+    const times = next.map((d) => map[d] ?? p.duracao_sessao_min.max);
+    patch({
+      disponibilidade_dias_semana_lista: next,
+      duracao_por_dia_min: map,
+      duracao_sessao_min: times.length
+        ? { min: Math.min(...times), max: Math.max(...times) }
+        : { min: 60, max: 60 },
     });
   };
-
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImportError(null);
-    setImportFeedback(null);
+  function jump(n: number) {
+    go(n);
+    fail('');
+    document.documentElement.scrollTop = 0;
+  }
+  const profile = {
+    ...p,
+    nome: p.nome.trim() || 'Atleta BayGym',
+    restricoes_movimento: limits
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+    updated_at: new Date().toISOString(),
+  };
+  const assist = p.modo === 'assistente';
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    fail('');
     try {
-      const text = await file.text();
-      const data = JSON.parse(text);
-      if (data?.backup_version) {
-        const summary = previewBackupImport(text);
-        if (!window.confirm(`A cópia contém ${summary.workoutsCount} treinos e ${summary.daysCount} dias de registros. Substituir os dados deste aparelho?`)) return;
-      }
-      const res = await importPlanJsonOrBackup(text);
-      setImportFeedback(res.summary);
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Arquivo JSON inválido.');
+      await action();
+      document.documentElement.scrollTop = 0;
+    } catch (e) {
+      fail(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
-      e.target.value = '';
+      setBusy(false);
     }
-  };
-
-  const toggleDay = (day: DayOfWeek) => {
-    setSelectedDays((prev) => {
-      if (prev.includes(day)) {
-        if (prev.length === 1) return prev; // keep at least 1 day
-        return prev.filter((d) => d !== day);
-      }
-      return DAYS_OF_WEEK.filter((d) => prev.includes(d) || d === day);
-    });
-  };
-
-  const buildProfileInput = (): OnboardingProfileInput => {
-    const durMap: DurationPerDayMap = {};
-    const activeDurations: number[] = [];
-    for (const day of DAYS_OF_WEEK) {
-      if (selectedDays.includes(day)) {
-        const val = Math.max(20, Math.min(180, Number(durationPerDay[day]) || 60));
-        durMap[day] = val;
-        activeDurations.push(val);
-      } else {
-        durMap[day] = null;
-      }
-    }
-
-    const minDur = activeDurations.length > 0 ? Math.min(...activeDurations) : 45;
-    const maxDur = activeDurations.length > 0 ? Math.max(...activeDurations) : 60;
-
-    return {
-      nome: nome.trim() || 'Atleta BayGym',
-      idade: Math.max(14, Math.min(99, Number(idade) || 28)),
-      sexo,
-      altura_cm: alturaCm.trim() ? Number(alturaCm) : null,
-      peso_inicial_kg: pesoKg.trim() ? Number(pesoKg) : null,
-      gordura_corporal_estimada_pct: bfPct.trim() ? Number(bfPct) : null,
-      objetivo_principal: objetivo.trim() || 'Hipertrofia muscular',
-      meta_objetivo: metaDescricao.trim()
-        ? {
-            descricao: metaDescricao.trim(),
-            valor_alvo: metaValor.trim() ? Number(metaValor) : null,
-            unidade: metaUnidade.trim() || null,
-            prazo_semanas: metaPrazoSemanas.trim() ? Number(metaPrazoSemanas) : null,
-            data_alvo: null,
+  }
+  if (!step)
+    return (
+      <>
+        <Welcome
+          choose={(modo) => {
+            patch({ modo });
+            jump(1);
+          }}
+          demo={() =>
+            run(() =>
+              store.completeOnboardingWithDemo({
+                ...fresh(),
+                idade: 28,
+                nome: getActiveAccountName() || 'Atleta BayGym',
+                sexo: 'masculino',
+                disponibilidade_dias_semana_lista: DAYS_OF_WEEK.slice(0, 5),
+              })
+            )
           }
-        : null,
-      nivel_experiencia: experiencia,
-      disponibilidade_dias_semana_lista: selectedDays,
-      duracao_sessao_min: { min: minDur, max: maxDur },
-      duracao_por_dia_min: durMap,
-      janela_horario_preferencial: janelaHorario.trim() || null,
-      equipamentos: equipamentos.trim() || 'Academia completa',
-      restricoes_movimento: restricoes
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      preferencias_rotina: '',
-      intervalo_revisao_dias: Math.max(7, Math.min(60, Number(intervaloRevisao) || 20)),
-      usa_creatina: usaCreatina,
-      data_inicio_creatina: usaCreatina ? dataInicioCreatina || getTodayIsoLocal() : null,
-    };
-  };
-
-  const handleAnamnesisSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStep(3);
-    setGenError(null);
-    const profileInput = buildProfileInput();
-
-    try {
-      if (mode === 'gemini' && apiKey.trim()) {
-        setGenStage('Conferindo o plano criado pelo Gemini…');
-        await completeOnboardingWithGemini(profileInput, apiKey.trim());
-      } else {
-        setGenStage('Preparando o treino de exemplo…');
-        await completeOnboardingWithDemo(profileInput);
-      }
-    } catch (err) {
-      setGenError(err instanceof Error ? err.message : 'Erro ao gerar protocolo.');
-    }
-  };
-
-  const handleQuickDemoStart = async () => {
-    setMode('demo');
-    setStep(3);
-    setGenError(null);
-    setGenStage('Preparando seu primeiro treino…');
-    try {
-      await completeOnboardingWithDemo(buildProfileInput());
-    } catch (err) {
-      setGenError(err instanceof Error ? err.message : 'Falha ao iniciar protocolo modelo.');
-    }
-  };
-
+        />
+        {error && <p role="alert">{error}</p>}
+      </>
+    );
+  if (step === 4)
+    return (
+      <main className="flow screen-in">
+        <button className="back" onClick={() => jump(3)}>
+          <ArrowLeft size={18} /> Voltar à anamnese
+        </button>
+        <Suspense fallback="Preparando o editor…">
+          <PlanEditor
+            profile={profile}
+            plan={current}
+            onSave={async (plan) => {
+              if (assist && key.trim()) await store.saveApiKey(key.trim());
+              await store.saveCustomPlan(profile, plan);
+              document.documentElement.scrollTop = 0;
+            }}
+          />
+        </Suspense>
+      </main>
+    );
+  const sections = ['Perfil', 'Objetivos', 'Rotina'];
   return (
-    <div className="min-h-dvh max-w-[540px] mx-auto px-4 py-5 flex flex-col justify-center">
-      {/* Progress Header */}
-      <nav aria-label="Progresso do cadastro" className="mb-5">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#E63946] text-white font-display font-bold border-2 border-[#111318] shadow-[0_2px_0_#111318]">
-              B
-            </span>
-            <span className="font-display font-bold text-lg tracking-tight">BayGym</span>
-          </div>
-          <span className="bay-pill bg-white text-[#111318]">Passo {step} de 3</span>
-        </div>
-
-        <ol className="grid grid-cols-3 gap-2">
-          {[1, 2, 3].map((n) => (
-            <li
-              key={n}
-              aria-current={step === n ? 'step' : undefined}
-              className={`h-2.5 rounded-full border-2 border-[#111318] transition-colors ${
-                step >= n ? 'bg-[#E63946]' : 'bg-white'
-              }`}
-            />
-          ))}
-        </ol>
-      </nav>
-
-      <AnimatePresence mode="wait">
-        {step === 1 && (
-          <motion.section
-            key="step-1"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-            className="space-y-4 flex-1"
+    <div className="flow">
+      <header className="flex items-center justify-between">
+        <button
+          type="button"
+          className="back"
+          onClick={() => (step === 1 && current ? store.setActiveTab('treino') : jump(step - 1))}
+        >
+          <ArrowLeft size={18} /> Voltar
+        </button>
+        <strong>
+          {current ? 'Meu perfil' : 'Anamnese'} · {step} de 3
+        </strong>
+      </header>
+      <div className="steps">
+        {sections.map((s, i) => (
+          <button
+            key={s}
+            disabled={!current && i + 1 > step}
+            aria-current={step === i + 1 ? 'step' : undefined}
+            onClick={() => jump(i + 1)}
           >
-            <div className="hangar welcome">
-              <div className="city"><Baymax3DCompanion level={1} mood="neutro" themeMode="turbo" /></div>
-              <div className="p-5 text-center">
-                <h1 className="text-2xl font-bold">Olá, eu sou o Baymax!</h1>
-                <p className="mt-1 text-sm text-slate-600">Vou acompanhar seus treinos e sua recuperação. Seus registros ficam neste aparelho.</p>
-              </div>
+            {[UserRound, Target, CalendarDays].map(
+              (Icon, j) => j === i && <Icon key={j} size={17} />
+            )}
+            {s}
+          </button>
+        ))}
+      </div>
+      <form
+        key={step}
+        className="screen-in space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (step < 3) return jump(step + 1);
+          if (profile.idade < 14 || profile.idade > 99 || !profile.objetivo_principal.trim()) {
+            jump(profile.idade < 14 || profile.idade > 99 ? 1 : 2);
+            fail('Preencha sua idade e seu objetivo.');
+            return;
+          }
+          if (!days.length) {
+            fail('Selecione ao menos um dia.');
+            return;
+          }
+          if (assist && !current) {
+            if (!key.trim()) {
+              fail('Informe a chave do Gemini ou escolha o modo sem assistente.');
+              return;
+            }
+            return void run(() => store.completeOnboardingWithGemini(profile, key.trim()));
+          }
+          jump(4);
+        }}
+      >
+        {step === 1 && (
+          <>
+            <h1>{current ? 'Seus dados' : 'Vamos conhecer você'}</h1>
+            <section className="fields bay-card">
+              <label>
+                Nome
+                <input
+                  value={p.nome}
+                  placeholder="Como quer ser chamado?"
+                  onChange={(e) => patch({ nome: e.target.value })}
+                />
+              </label>
+              <label>
+                Idade em anos
+                <input
+                  required
+                  type="number"
+                  min={14}
+                  max={99}
+                  value={p.idade || ''}
+                  onChange={(e) => patch({ idade: +e.target.value })}
+                />
+              </label>
+              <label>
+                Sexo
+                <select
+                  value={p.sexo}
+                  onChange={(e) => patch({ sexo: e.target.value as UserProfile['sexo'] })}
+                >
+                  <option value="outro">Outro ou prefiro não informar</option>
+                  <option value="feminino">Feminino</option>
+                  <option value="masculino">Masculino</option>
+                </select>
+              </label>
+              <label>
+                Altura em centímetros
+                <input
+                  placeholder="Opcional"
+                  type="number"
+                  step="any"
+                  min={80}
+                  max={250}
+                  value={p.altura_cm ?? ''}
+                  onChange={(e) => patch({ altura_cm: e.target.value ? +e.target.value : null })}
+                />
+              </label>
+              <label>
+                Peso em quilogramas
+                <input
+                  placeholder="Opcional"
+                  type="number"
+                  step="any"
+                  min={1}
+                  max={600}
+                  value={p.peso_inicial_kg ?? ''}
+                  onChange={(e) =>
+                    patch({ peso_inicial_kg: e.target.value ? +e.target.value : null })
+                  }
+                />
+              </label>
+              <label>
+                Gordura corporal em porcentagem
+                <input
+                  placeholder="Opcional"
+                  type="number"
+                  min={1}
+                  max={90}
+                  step="any"
+                  value={p.gordura_corporal_estimada_pct ?? ''}
+                  onChange={(e) =>
+                    patch({
+                      gordura_corporal_estimada_pct: e.target.value ? +e.target.value : null,
+                    })
+                  }
+                />
+              </label>
+            </section>
+            <div className="mode-toggle">
+              {(['manual', 'assistente'] as const).map((m) => (
+                <button
+                  type="button"
+                  key={m}
+                  aria-pressed={(p.modo ?? 'manual') === m}
+                  onClick={() => patch({ modo: m })}
+                >
+                  {m === 'manual' ? (
+                    <>
+                      <SlidersHorizontal size={17} />
+                      Sem assistente
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={17} />
+                      Com assistente
+                    </>
+                  )}
+                </button>
+              ))}
             </div>
-            <div className="space-y-3">
-              <button className="bay-btn bay-btn-primary w-full" onClick={handleQuickDemoStart}>
-                <Zap size={19} fill="currentColor"/> Explorar o treino de exemplo
-              </button>
-              <button className="bay-btn bay-btn-soft w-full" onClick={()=>{setMode('demo');setStep(2)}}>
-                Criar meu perfil sem internet <ArrowRight size={18}/>
-              </button>
-            </div>
-            <details className="bay-card p-4 space-y-3">
-              <summary className="font-bold text-sm cursor-pointer"><KeyRound className="inline mx-2" size={18}/>Criar um plano com o Gemini</summary>
-              <p className="text-sm">O Gemini recebe seu perfil para criar o plano. Sua chave fica fora das cópias de segurança.</p>
-              <div className="space-y-1.5">
-                <label htmlFor="onboarding-gemini-key" className="block text-xs font-bold">
-                  Chave de acesso ao Gemini
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="onboarding-gemini-key"
-                    name="gemini_api_key"
-                    type={showKey ? 'text' : 'password'}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={apiKey}
-                    onChange={(e) => {
-                      setApiKey(e.target.value);
-                      setKeyStatus(null);
-                    }}
-                    placeholder="AIzaSy..."
-                    className="bay-input flex-1"
-                  />
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <h1>O que você quer alcançar?</h1>
+            <section className="fields bay-card">
+              <label>
+                Objetivo principal
+                <input
+                  required
+                  value={p.objetivo_principal}
+                  onChange={(e) => patch({ objetivo_principal: e.target.value })}
+                />
+              </label>
+              <label>
+                Experiência
+                <select
+                  value={p.nivel_experiencia}
+                  onChange={(e) =>
+                    patch({ nivel_experiencia: e.target.value as UserProfile['nivel_experiencia'] })
+                  }
+                >
+                  {Object.entries({
+                    iniciante: 'Iniciante',
+                    destreinado_retorno: 'Retomando os treinos',
+                    intermediario: 'Intermediário',
+                    avancado: 'Avançado',
+                  }).map(([v, t]) => (
+                    <option key={v} value={v}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Minha meta
+                <input
+                  placeholder="Exemplo: treinar com regularidade"
+                  value={p.meta_objetivo?.descricao ?? ''}
+                  onChange={(e) => meta({ descricao: e.target.value })}
+                />
+              </label>
+              <label>
+                Prazo em semanas
+                <input
+                  type="number"
+                  min={1}
+                  value={p.meta_objetivo?.prazo_semanas ?? ''}
+                  onChange={(e) => meta({ prazo_semanas: e.target.value ? +e.target.value : null })}
+                />
+              </label>
+              <label>
+                Valor desejado
+                <input
+                  type="number"
+                  step="any"
+                  value={p.meta_objetivo?.valor_alvo ?? ''}
+                  onChange={(e) => meta({ valor_alvo: e.target.value ? +e.target.value : null })}
+                />
+              </label>
+              <label>
+                Unidade
+                <input
+                  placeholder="Exemplo: treinos por semana"
+                  value={p.meta_objetivo?.unidade ?? ''}
+                  onChange={(e) => meta({ unidade: e.target.value })}
+                />
+              </label>
+              <label>
+                Data desejada
+                <input
+                  type="date"
+                  value={p.meta_objetivo?.data_alvo ?? ''}
+                  onChange={(e) => meta({ data_alvo: e.target.value || null })}
+                />
+              </label>
+              <label>
+                Intervalo entre revisões em dias
+                <input
+                  type="number"
+                  min={7}
+                  required
+                  value={p.intervalo_revisao_dias || ''}
+                  onChange={(e) => patch({ intervalo_revisao_dias: +e.target.value })}
+                />
+              </label>
+            </section>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <h1>Quando você pode treinar?</h1>
+            <section className="bay-card p-5 space-y-4">
+              <p>Escolha os dias e indique quantos minutos tem em cada um.</p>
+              <div className="week">
+                {DAYS_OF_WEEK.map((day, i) => (
                   <button
                     type="button"
-                    className="bay-btn bay-btn-soft px-3"
-                    aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
-                    aria-pressed={showKey}
-                    onClick={() => setShowKey((s) => !s)}
+                    key={day}
+                    aria-pressed={days.includes(day)}
+                    onClick={() => changeDay(day, days.includes(day) ? null : 60)}
                   >
-                    {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {labels[i]}
                   </button>
-                </div>
+                ))}
               </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={!apiKey.trim() || testingKey}
-                  onClick={handleTestKey}
-                  className="bay-btn bay-btn-soft flex-1 text-sm"
-                >
-                  {testingKey ? 'Testando...' : 'Testar Chave'}
-                </button>
-                <button
-                  type="button"
-                  disabled={!apiKey.trim()}
-                  onClick={() => {
-                    setMode('gemini');
-                    setStep(2);
-                  }}
-                  className="bay-btn bay-btn-primary flex-1 text-sm"
-                >
-                  Continuar
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              {keyStatus && (
-                <p
-                  role="status"
-                  className={`text-xs font-semibold px-3 py-2 rounded-xl border-2 border-[#111318] ${
-                    keyStatus.ok ? 'bg-[#D1FAE5] text-[#064E3B]' : 'bg-[#FFE4E6] text-[#9F1239]'
-                  }`}
-                >
-                  {keyStatus.msg}
-                </p>
-              )}
-            </details>
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <p>Já tem um plano ou uma cópia de segurança?</p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleImportFile}
-                className="visually-hidden"
-                aria-label="Selecionar arquivo JSON para importar"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="bay-btn bay-btn-soft text-xs shrink-0"
-              >
-                <FileUp className="w-4 h-4" />
-                Importar
-              </button>
-            </div>
-
-            {importFeedback && (
-              <p role="status" className="text-xs font-bold text-[#064E3B] bg-[#D1FAE5] p-3 rounded-xl border-2 border-[#111318]">
-                {importFeedback}
-              </p>
-            )}
-            {importError && (
-              <p role="alert" className="text-xs font-bold text-[#9F1239] bg-[#FFE4E6] p-3 rounded-xl border-2 border-[#111318]">
-                {importError}
-              </p>
-            )}
-          </motion.section>
-        )}
-
-        {step === 2 && (
-          <motion.section
-            key="step-2"
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className="flex-1"
-          >
-            <form onSubmit={handleAnamnesisSubmit} className="space-y-4 pb-6" aria-labelledby="anamnesis-heading">
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="bay-btn bay-btn-soft text-xs px-3"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  Voltar
-                </button>
-                <span className="bay-pill bg-[#FFE4E6] text-[#111318]">
-                  {mode === 'gemini' ? 'Com o Gemini' : 'Sem internet'}
-                </span>
-              </div>
-
-              <div className="bay-card p-4 space-y-3.5">
-                <h1 id="anamnesis-heading" className="text-xl font-display font-bold">
-                  Anamnese BayGym
-                </h1>
-
-                <div className="space-y-1">
-                  <label htmlFor="an-nome" className="block text-xs font-bold">
-                    Nome <span aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    id="an-nome"
-                    name="nome"
-                    required
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
-                    placeholder="Ex.: Hiro"
-                    className="bay-input"
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="space-y-1">
-                    <label htmlFor="an-idade" className="block text-xs font-bold">
-                      Idade *
-                    </label>
+              <div className="time-grid">
+                {days.map((day) => (
+                  <label key={day}>
+                    {labels[DAYS_OF_WEEK.indexOf(day)]}
                     <input
-                      id="an-idade"
-                      name="idade"
-                      type="number"
-                      min={14}
-                      max={99}
                       required
-                      value={idade}
-                      onChange={(e) => setIdade(e.target.value)}
-                      className="bay-input"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="an-sexo" className="block text-xs font-bold">
-                      Sexo
-                    </label>
-                    <select
-                      id="an-sexo"
-                      name="sexo"
-                      value={sexo}
-                      onChange={(e) => setSexo(e.target.value as BiologicalSex)}
-                      className="bay-input"
-                    >
-                      <option value="masculino">Masculino</option>
-                      <option value="feminino">Feminino</option>
-                      <option value="outro">Outro</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="an-altura" className="block text-xs font-bold">
-                      Altura em centímetros
-                    </label>
-                    <input
-                      id="an-altura"
-                      name="altura_cm"
                       type="number"
-                      min={120}
-                      max={230}
-                      value={alturaCm}
-                      onChange={(e) => setAlturaCm(e.target.value)}
-                      className="bay-input"
+                      min={15}
+                      max={360}
+                      value={(p.duracao_por_dia_min?.[day] ?? p.duracao_sessao_min.max) || ''}
+                      onChange={(e) => changeDay(day, +e.target.value)}
                     />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="space-y-1">
-                    <label htmlFor="an-peso" className="block text-xs font-bold">
-                      Peso em quilos <span className="font-normal text-[#525866]">(opcional)</span>
-                    </label>
-                    <input
-                      id="an-peso"
-                      name="peso_kg"
-                      type="number"
-                      step="0.1"
-                      value={pesoKg}
-                      onChange={(e) => setPesoKg(e.target.value)}
-                      placeholder="Ex.: 78.0"
-                      className="bay-input"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="an-bf" className="block text-xs font-bold">
-                      % Gordura <span className="font-normal text-[#525866]">(opcional)</span>
-                    </label>
-                    <input
-                      id="an-bf"
-                      name="bf_pct"
-                      type="number"
-                      step="0.5"
-                      value={bfPct}
-                      onChange={(e) => setBfPct(e.target.value)}
-                      placeholder="Ex.: 16"
-                      className="bay-input"
-                    />
-                  </div>
-                </div>
+                  </label>
+                ))}
               </div>
-
-              {/* Objetivo & Meta */}
-              <div className="bay-card p-4 space-y-3">
-                <h2 className="font-display font-bold text-base">Objetivo e Prazo</h2>
-                <div className="space-y-1">
-                  <label htmlFor="an-obj" className="block text-xs font-bold">
-                    Objetivo Principal *
-                  </label>
-                  <input
-                    id="an-obj"
-                    name="objetivo"
-                    required
-                    value={objetivo}
-                    onChange={(e) => setObjetivo(e.target.value)}
-                    className="bay-input"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="an-meta-desc" className="block text-xs font-bold">
-                    Meta Específica
-                  </label>
-                  <input
-                    id="an-meta-desc"
-                    name="meta_descricao"
-                    value={metaDescricao}
-                    onChange={(e) => setMetaDescricao(e.target.value)}
-                    className="bay-input"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1">
-                    <label htmlFor="an-meta-val" className="block text-xs font-bold">
-                      Valor Alvo
-                    </label>
-                    <input
-                      id="an-meta-val"
-                      name="meta_valor"
-                      type="number"
-                      step="0.5"
-                      value={metaValor}
-                      onChange={(e) => setMetaValor(e.target.value)}
-                      className="bay-input"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="an-meta-un" className="block text-xs font-bold">
-                      Unidade
-                    </label>
-                    <input
-                      id="an-meta-un"
-                      name="meta_unidade"
-                      value={metaUnidade}
-                      onChange={(e) => setMetaUnidade(e.target.value)}
-                      className="bay-input"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="an-meta-sem" className="block text-xs font-bold">
-                      Prazo (sem)
-                    </label>
-                    <input
-                      id="an-meta-sem"
-                      name="meta_prazo"
-                      type="number"
-                      min={4}
-                      value={metaPrazoSemanas}
-                      onChange={(e) => setMetaPrazoSemanas(e.target.value)}
-                      className="bay-input"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Experiência */}
-              <fieldset className="bay-card p-4 space-y-2.5">
-                <legend className="font-display font-bold text-base px-1">
-                  Nível de Experiência
-                </legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {EXPERIENCE_OPTIONS.map((opt) => {
-                    const checked = experiencia === opt.value;
-                    return (
-                      <label
-                        key={opt.value}
-                        className={`cursor-pointer p-3 rounded-xl border-2 border-[#111318] transition-colors ${
-                          checked ? 'bg-[#FFE4E6] shadow-[0_2px_0_#111318]' : 'bg-white'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="nivel_experiencia"
-                          value={opt.value}
-                          checked={checked}
-                          onChange={() => setExperiencia(opt.value)}
-                          className="visually-hidden"
-                        />
-                        <span className="block text-xs font-bold">{opt.label}</span>
-                        <span className="block text-[11px] text-[#525866] mt-0.5">{opt.desc}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              {/* Grade Semanal Seg–Dom + Duração por Dia */}
-              <fieldset className="bay-card p-4 space-y-3">
-                <legend className="font-display font-bold text-base px-1">
-                  Grade Semanal e Duração por Dia
-                </legend>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {DAYS_OF_WEEK.map((day) => {
-                    const active = selectedDays.includes(day);
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => toggleDay(day)}
-                        className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold transition-all ${
-                          active
-                            ? 'bg-[#E63946] text-white shadow-[0_2px_0_#111318]'
-                            : 'bg-white text-[#525866]'
-                        }`}
-                      >
-                        {DAY_LABELS[day]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="space-y-2 pt-1">
-                  {selectedDays.map((day) => (
-                    <div key={day} className="flex items-center justify-between gap-3">
-                      <label htmlFor={`dur-${day}`} className="text-xs font-bold w-16">
-                        {DAY_LABELS[day]}:
-                      </label>
-                      <input
-                        id={`dur-${day}`}
-                        type="range"
-                        min={25}
-                        max={120}
-                        step={5}
-                        value={durationPerDay[day]}
-                        onChange={(e) =>
-                          setDurationPerDay((prev) => ({
-                            ...prev,
-                            [day]: Number(e.target.value),
-                          }))
-                        }
-                        className="flex-1 accent-[#E63946]"
-                      />
-                      <span className="font-mono-num text-xs font-bold w-14 text-right">
-                        {durationPerDay[day]} min
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="an-janela" className="block text-xs font-bold">
-                    Janela de Horário Preferencial
-                  </label>
-                  <input
-                    id="an-janela"
-                    name="janela_horario"
-                    value={janelaHorario}
-                    onChange={(e) => setJanelaHorario(e.target.value)}
-                    placeholder="Ex.: 07:00 - 08:30"
-                    className="bay-input"
-                  />
-                </div>
-              </fieldset>
-
-              {/* Equipamentos, Limitações, Creatina & Revisão */}
-              <div className="bay-card p-4 space-y-3">
-                <h2 className="font-display font-bold text-base">
-                  Estrutura, Saúde e Malha Fechada
-                </h2>
-
-                <div className="space-y-1">
-                  <label htmlFor="an-equip" className="block text-xs font-bold">
-                    Equipamentos Disponíveis
-                  </label>
-                  <input
-                    id="an-equip"
-                    name="equipamentos"
-                    value={equipamentos}
-                    onChange={(e) => setEquipamentos(e.target.value)}
-                    className="bay-input"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="an-restr" className="block text-xs font-bold">
-                    Limitações / Restrições (separadas por vírgula)
-                  </label>
-                  <input
-                    id="an-restr"
-                    name="restricoes"
-                    value={restricoes}
-                    onChange={(e) => setRestricoes(e.target.value)}
-                    placeholder="Ex.: desconforto ombro direito em desenvolvimento atrás"
-                    className="bay-input"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-1">
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="an-creatina"
-                      type="checkbox"
-                      checked={usaCreatina}
-                      onChange={(e) => setUsaCreatina(e.target.checked)}
-                      className="w-5 h-5 accent-[#E63946]"
-                    />
-                    <label htmlFor="an-creatina" className="text-xs font-bold">
-                      Uso Creatina Monohidratada
-                    </label>
-                  </div>
-                  {usaCreatina && (
-                    <input
-                      aria-label="Data de início da creatina"
-                      type="date"
-                      value={dataInicioCreatina}
-                      onChange={(e) => setDataInicioCreatina(e.target.value)}
-                      className="bay-input w-auto text-xs"
-                    />
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="an-revisao" className="block text-xs font-bold">
-                    Intervalo de Revisão Científica (dias · padrão 20d)
-                  </label>
-                  <input
-                    id="an-revisao"
-                    name="intervalo_revisao"
-                    type="number"
-                    min={7}
-                    max={60}
-                    value={intervaloRevisao}
-                    onChange={(e) => setIntervaloRevisao(e.target.value)}
-                    className="bay-input"
-                  />
-                </div>
-              </div>
-
-              <button type="submit" className="bay-btn bay-btn-primary w-full text-base min-h-[52px]">
-                <CheckCircle2 className="w-5 h-5" />
-                {mode === 'gemini'
-                  ? 'Gerar Protocolo v1 com Gemini'
-                  : 'Instalar Protocolo v1 Offline'}
-              </button>
-            </form>
-          </motion.section>
-        )}
-
-        {step === 3 && (
-          <motion.section
-            key="step-3"
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bay-card p-6 text-center space-y-4 my-auto"
-          >
-            <Baymax3DCompanion level={2} mood={genError ? 'atencao' : 'calibracao'} />
-
-            <h1 className="text-xl font-display font-bold">
-              {genError ? 'Ops! Precisamos ajustar algo' : 'Preparando seu Protocolo v1'}
-            </h1>
-            <p className="text-sm text-[#525866]" role="status">
-              {genError ?? genStage}
-            </p>
-
-            {!genError ? (
-              <div className="h-3 w-full rounded-full border-2 border-[#111318] bg-[#EEF1F8] overflow-hidden">
-                <motion.div
-                  className="h-full bg-[#E63946]"
-                  initial={{ width: '15%' }}
-                  animate={{ width: ['20%', '88%', '65%', '95%'] }}
-                  transition={{ duration: 2.2, repeat: Infinity }}
+            </section>
+            <section className="fields bay-card">
+              <label>
+                Horário preferido
+                <input
+                  placeholder="Opcional"
+                  value={p.janela_horario_preferencial ?? ''}
+                  onChange={(e) => patch({ janela_horario_preferencial: e.target.value || null })}
                 />
-              </div>
-            ) : (
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="bay-btn bay-btn-soft flex-1 text-sm"
-                >
-                  Editar Dados
-                </button>
-                <button
-                  type="button"
-                  onClick={handleQuickDemoStart}
-                  className="bay-btn bay-btn-primary flex-1 text-sm"
-                >
-                  Usar Modelo Offline
-                </button>
-              </div>
+              </label>
+              <label>
+                Equipamentos disponíveis
+                <input
+                  value={p.equipamentos}
+                  onChange={(e) => patch({ equipamentos: e.target.value })}
+                />
+              </label>
+              <label>
+                Dores ou restrições de movimento
+                <textarea
+                  placeholder="Separe por vírgulas"
+                  value={limits}
+                  onChange={(e) => setLimits(e.target.value)}
+                />
+              </label>
+              <label>
+                Preferências, alimentação e sono
+                <textarea
+                  value={p.preferencias_rotina}
+                  onChange={(e) => patch({ preferencias_rotina: e.target.value })}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={p.usa_creatina}
+                  onChange={(e) =>
+                    patch({
+                      usa_creatina: e.target.checked,
+                      data_inicio_creatina: e.target.checked ? getTodayIsoLocal() : null,
+                    })
+                  }
+                />{' '}
+                Uso creatina
+              </label>
+              {p.usa_creatina && (
+                <label>
+                  Início do uso
+                  <input
+                    type="date"
+                    value={p.data_inicio_creatina ?? ''}
+                    onChange={(e) => patch({ data_inicio_creatina: e.target.value || null })}
+                  />
+                </label>
+              )}
+            </section>
+            {assist && (
+              <section className="bay-card p-5 space-y-3">
+                <p>
+                  Para criar um plano com o Gemini, você envia sua anamnese e usa sua cota. Depois
+                  poderá editar o plano em Perfil.
+                </p>
+                {(!current || !store.hasGeminiKey) && (
+                  <label>
+                    Chave de acesso ao Gemini
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={key}
+                      onChange={(e) => setKey(e.target.value)}
+                    />
+                  </label>
+                )}
+                {current && (
+                  <button
+                    type="button"
+                    className="bay-btn bay-btn-soft w-full"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        if (key.trim()) await store.saveApiKey(key.trim());
+                        await store.generateProfileReplanProposal(profile);
+                      })
+                    }
+                  >
+                    Pedir nova proposta ao assistente
+                  </button>
+                )}
+              </section>
             )}
-          </motion.section>
+          </>
         )}
-      </AnimatePresence>
+        {error && <p role="alert">{error}</p>}
+        <button className="bay-btn bay-btn-primary w-full" disabled={busy}>
+          {busy
+            ? 'Preparando seu plano…'
+            : step < 3
+              ? 'Continuar'
+              : current
+                ? 'Editar metas e treinos'
+                : assist
+                  ? 'Gerar meu plano'
+                  : 'Montar meu treino'}
+          <ArrowRight size={18} />
+        </button>
+        {current && step === 1 && (
+          <button
+            type="button"
+            className="bay-btn bay-btn-soft w-full"
+            onClick={() => {
+              if (p.idade < 14 || p.idade > 99) {
+                fail('Confira sua idade antes de continuar.');
+                return;
+              }
+              jump(4);
+            }}
+          >
+            Editar metas e treinos
+          </button>
+        )}
+      </form>
+      {current && <AccountSwitcher />}
     </div>
   );
-};
+}

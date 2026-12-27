@@ -16,10 +16,18 @@ function groupBy<T>(items: readonly T[], keyFor: (item: T) => string) {
 
 const day = (date: string) => date.slice(0, 10);
 
+function withoutSecrets<T>(value: T): T {
+  return JSON.parse(
+    JSON.stringify(value, (key, item: unknown) =>
+      /(api[_-]?key|gemini[_-]?key|secret)/i.test(key) ? undefined : item
+    )
+  ) as T;
+}
+
 export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: string) {
   const active = snapshot.plan_versions.find((version) => version.is_active);
   if (!active) throw new Error('Nenhum plano ativo encontrado.');
-  const plano = JSON.parse(active.plan_json) as PlanoAtivo;
+  const plano = withoutSecrets(JSON.parse(active.plan_json) as PlanoAtivo);
   const fim = day(todayIso);
   const interval = plano.intervalo_revisao_dias || 20;
   const firstDay = new Date(`${fim}T00:00:00Z`);
@@ -32,8 +40,38 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
   const sets = groupBy(snapshot.set_logs, (record) => record.exercise_execution_id);
   const profile = snapshot.user_profile;
 
+  let inicioHistorico: string | null = null;
+  let fimHistorico: string | null = null;
+  for (const records of [
+    snapshot.workout_sessions,
+    snapshot.cardio_logs,
+    snapshot.meal_logs,
+    snapshot.hydration_logs,
+    snapshot.sleep_logs,
+    snapshot.daily_checkins,
+  ]) {
+    for (const record of records) {
+      const date = day(record.date);
+      if (inicioHistorico === null || date < inicioHistorico) inicioHistorico = date;
+      if (fimHistorico === null || date > fimHistorico) fimHistorico = date;
+    }
+  }
+
+  const dadosCompletos = withoutSecrets({
+    ...snapshot,
+    plan_versions: snapshot.plan_versions.map(({ plan_json, ...version }) => ({
+      ...version,
+      plan_json: JSON.stringify(withoutSecrets(JSON.parse(plan_json))),
+    })),
+    pending_ai_queue: snapshot.pending_ai_queue
+      .filter((item) => item.type !== 'meal_photo')
+      .map(({ image_base64: _image, ...item }) => item),
+  });
+
   return {
     periodo: { inicio, fim },
+    historico: { inicio: inicioHistorico, fim: fimHistorico },
+    dados_completos: dadosCompletos,
     plano_ativo: plano,
     perfil: profile && {
       idade: profile.idade,

@@ -4,6 +4,7 @@ import { createReviewPacket } from '@/core/engine/reviewPacket';
 import type { HyproBackupEnvelope } from '@/core/storage/backupService';
 import { saveJsonFile } from '@/core/storage/saveJsonFile';
 import { useBayGymStore } from '@/state/useBayGymStore';
+import { ReviewActions } from './ReviewActions';
 
 export function ProtocolTab() {
   const {
@@ -49,11 +50,13 @@ export function ProtocolTab() {
           A versão {activePlan.versao} está ativa. Você decide quando atualizar.
         </p>
       </div>
+      <ReviewActions />
       <div className="bay-card p-4 space-y-3">
-        <h2 className="font-display text-lg font-bold">1. Envie o resumo ao agente</h2>
+        <h2 className="font-display text-lg font-bold">1. Envie os dados ao agente</h2>
         <p className="text-sm">
-          O arquivo reúne seu plano, o catálogo e os dados de saúde e treino dos últimos{' '}
-          {activePlan.intervalo_revisao_dias || 20} dias. As fotos ficam de fora.
+          O arquivo inclui seus registros desde o primeiro dia e os planos anteriores. O resumo e os
+          cálculos da revisão cobrem os últimos {activePlan.intervalo_revisao_dias || 20} dias. As
+          fotos pendentes e a chave de acesso ficam no aparelho.
         </p>
         <button
           disabled={busy}
@@ -65,9 +68,11 @@ export function ProtocolTab() {
         <details className="text-sm">
           <summary className="cursor-pointer font-bold">O que pedir ao agente?</summary>
           <p className="mt-2 select-text">
-            Use a skill revisao_20_dias para analisar o arquivo. Respeite os exercícios bloqueados e
-            mantenha a meta de calorias se faltarem pesagens. Entregue o plano completo na versão{' '}
-            {activePlan.versao + 1} como arquivo plano_ativo.json, seguindo o esquema 1.1.0.
+            Use a skill revisao_20_dias. Use os agregados e o resumo para avaliar a janela de
+            revisão e consulte o histórico completo quando precisar. Respeite os exercícios
+            bloqueados e mantenha a meta de calorias se faltarem pesagens. Entregue o plano completo
+            na versão {activePlan.versao + 1} como arquivo plano_ativo.json, seguindo o esquema
+            1.1.0.
           </p>
         </details>
       </div>
@@ -102,6 +107,7 @@ export function ProtocolTab() {
           </button>
         )}
       </div>
+
       {error && (
         <p role="alert" className="bay-card p-3 text-sm text-red-800 break-words">
           {error}

@@ -1,3 +1,4 @@
+import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import React, { useEffect, useRef, useState } from 'react';
 import { saveJsonFile } from '@/core/storage/saveJsonFile';
 import {
@@ -334,7 +335,7 @@ export const SettingsDrawer: React.FC = () => {
             </div>
           )}
 
-          {/* 1. Gemini BYOK Key */}
+          <AccountSwitcher/>
           <section className="space-y-2.5" aria-label="Chave do Gemini">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-bold text-sm flex items-center gap-1.5">

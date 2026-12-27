@@ -1,3 +1,4 @@
+import { accountStorageName, activeAccountId } from './localAccounts';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
@@ -7,10 +8,13 @@ import { Preferences } from '@capacitor/preferences';
  */
 export const WEB_GEMINI_KEY_STORAGE_KEY = 'hypro_secure_gemini_key';
 
+const storageKey = accountStorageName(WEB_GEMINI_KEY_STORAGE_KEY);
+const vaultOptions = { account: activeAccountId ?? 'signed_out' };
+
 const vault = registerPlugin<{
-  read(): Promise<{ value?: string }>;
-  write(options: { value: string }): Promise<void>;
-  clear(): Promise<void>;
+  read(options: typeof vaultOptions): Promise<{ value?: string }>;
+  write(options: typeof vaultOptions & { value: string }): Promise<void>;
+  clear(options: typeof vaultOptions): Promise<void>;
 }>('BayGymVault');
 
 let inMemoryFallbackKey: string | null = null;
@@ -33,21 +37,21 @@ export interface SecureKeyStore {
 export const secureKeyStore: SecureKeyStore = {
   async getGeminiApiKey(): Promise<string | null> {
     if (Capacitor.getPlatform() === 'android') {
-      const current = await vault.read();
+      const current = await vault.read(vaultOptions);
       if (current.value) return current.value;
-      const legacy = await Preferences.get({ key: WEB_GEMINI_KEY_STORAGE_KEY });
+      const legacy = await Preferences.get({ key: storageKey });
       if (!legacy.value?.trim()) return null;
       await this.setGeminiApiKey(legacy.value);
       return legacy.value.trim();
     }
 
     if (Capacitor.isNativePlatform()) {
-      const { value } = await Preferences.get({ key: WEB_GEMINI_KEY_STORAGE_KEY });
+      const { value } = await Preferences.get({ key: storageKey });
       return value && value.trim().length > 0 ? value.trim() : null;
     }
 
     if (hasLocalStorage()) {
-      const value = window.localStorage.getItem(WEB_GEMINI_KEY_STORAGE_KEY);
+      const value = window.localStorage.getItem(storageKey);
       return value && value.trim().length > 0 ? value.trim() : null;
     }
 
@@ -63,16 +67,16 @@ export const secureKeyStore: SecureKeyStore = {
 
     if (Capacitor.isNativePlatform()) {
       if (Capacitor.getPlatform() === 'android') {
-        await vault.write({ value: trimmed });
-        await Preferences.remove({ key: WEB_GEMINI_KEY_STORAGE_KEY });
+        await vault.write({ ...vaultOptions, value: trimmed });
+        await Preferences.remove({ key: storageKey });
         return;
       }
-      await Preferences.set({ key: WEB_GEMINI_KEY_STORAGE_KEY, value: trimmed });
+      await Preferences.set({ key: storageKey, value: trimmed });
       return;
     }
 
     if (hasLocalStorage()) {
-      window.localStorage.setItem(WEB_GEMINI_KEY_STORAGE_KEY, trimmed);
+      window.localStorage.setItem(storageKey, trimmed);
       return;
     }
 
@@ -81,13 +85,13 @@ export const secureKeyStore: SecureKeyStore = {
 
   async clearGeminiApiKey(): Promise<void> {
     if (Capacitor.isNativePlatform()) {
-      await Preferences.remove({ key: WEB_GEMINI_KEY_STORAGE_KEY });
-      if (Capacitor.getPlatform() === 'android') await vault.clear();
+      await Preferences.remove({ key: storageKey });
+      if (Capacitor.getPlatform() === 'android') await vault.clear(vaultOptions);
       return;
     }
 
     if (hasLocalStorage()) {
-      window.localStorage.removeItem(WEB_GEMINI_KEY_STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
     }
     inMemoryFallbackKey = null;
   },

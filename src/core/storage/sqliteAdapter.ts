@@ -1,3 +1,4 @@
+import { accountStorageName } from './localAccounts';
 import { Capacitor } from '@capacitor/core';
 import {
   CapacitorSQLite,
@@ -32,7 +33,7 @@ import {
 } from './types';
 import { computeLastWorkingLoads, WebHyproRepository } from './webStorageAdapter';
 
-const DB_NAME = 'hypro_db';
+const DB_NAME = accountStorageName('hypro_db');
 const DB_VERSION = 1;
 
 const SCHEMA_SQL = `
@@ -794,5 +795,5 @@ export function createHyproRepository(): HyproRepository {
   if (Capacitor.isNativePlatform()) {
     return new SqliteHyproRepository();
   }
-  return new WebHyproRepository();
+  return new WebHyproRepository({ dbName: accountStorageName('hypro_local_db') });
 }

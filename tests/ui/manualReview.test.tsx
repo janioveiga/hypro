@@ -27,6 +27,7 @@ it('keeps tips local and applies a reviewed plan only after confirmation, preser
   const network = vi.spyOn(globalThis, 'fetch');
   useBayGymStore.setState({ hasGeminiKey: true });
   render(<App />);
+  fireEvent.click(screen.getByRole('button', {name:/GymBay.*Nível/}));
   fireEvent.click(screen.getByRole('button', { name: 'Pedir uma dica ao Baymax' }));
   expect(await repo.getAvatarInsights(10)).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Protocolo' }));

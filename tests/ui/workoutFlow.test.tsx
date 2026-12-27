@@ -70,8 +70,8 @@ async function launchDemoAndEnsureSession(): Promise<void> {
   });
   fireEvent.click(demoBtn);
 
-  // Lands on BayGym WorkoutTab with Baymax header
-  await screen.findByText('Baymax');
+  // Lands on GymBay WorkoutTab with weekly progress
+  await screen.findByText('Foco da semana');
 
   // If today is a rest day (Sat/Sun), click the first training session pill (e.g. Push A)
   const startButtons = screen.queryAllByRole('button', { name: /^Iniciar$/i });
@@ -83,7 +83,7 @@ async function launchDemoAndEnsureSession(): Promise<void> {
   }
 }
 
-describe('BayGym UI Integration Flows', () => {
+describe('GymBay UI Integration Flows', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -98,11 +98,11 @@ describe('BayGym UI Integration Flows', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('launches demo from onboarding and lands on WorkoutTab with Baymax header & exercises', async () => {
+  it('launches demo from onboarding and lands on WorkoutTab with weekly progress & exercises', async () => {
     render(<App />);
     await launchDemoAndEnsureSession();
 
-    expect(screen.getByText('BayGym')).toBeInTheDocument();
+    expect(screen.getByText('GymBay')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Iniciar$/i }).length).toBeGreaterThan(0);
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
@@ -223,6 +223,7 @@ describe('BayGym UI Integration Flows', () => {
     expect(enabledStartBtns.length).toBeGreaterThan(0);
 
     // Switch to Check-in / SelfAssessmentTab and re-enable the disabled exercise
+    fireEvent.click(screen.getByRole('button', { name: 'Rotina' }));
     fireEvent.click(screen.getByRole('button', { name: /^Autoavaliação$/i }));
     await screen.findByRole('heading', { name: /Exercícios Desativados/i });
 
@@ -246,12 +247,14 @@ describe('BayGym UI Integration Flows', () => {
     expect(screen.getByRole('button', { name: /Adicionar cardio/i })).toBeInTheDocument();
 
     // 2. Macros Tab
+    fireEvent.click(screen.getByRole('button', { name: 'Rotina' }));
     fireEvent.click(screen.getByRole('button', { name: /^Alimentação$/i }));
     await screen.findByText(/Alimentação de hoje/i);
     expect(screen.getByRole('button', { name: /^Foto$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Descrição$/i })).toBeInTheDocument();
 
     // 3. Hydration Tab + Quick-add
+    fireEvent.click(screen.getByRole('button', { name: 'Rotina' }));
     fireEvent.click(screen.getByRole('button', { name: /^Água$/i }));
     await screen.findByText(/Água de hoje/i);
     fireEvent.click(screen.getByRole('button', { name: /\+300 mililitros/i }));
@@ -264,6 +267,7 @@ describe('BayGym UI Integration Flows', () => {
     expect(screen.getByText('300 mililitros')).toBeInTheDocument();
 
     // 4. Sleep Tab + Save
+    fireEvent.click(screen.getByRole('button', { name: 'Rotina' }));
     fireEvent.click(screen.getByRole('button', { name: /^Sono$/i }));
     await screen.findByText(/Sono de hoje/i);
     fireEvent.click(screen.getByRole('button', { name: /Salvar sono/i }));
@@ -272,6 +276,7 @@ describe('BayGym UI Integration Flows', () => {
     });
 
     // 5. Self-Assessment Tab + Missing Data Indicators
+    fireEvent.click(screen.getByRole('button', { name: 'Rotina' }));
     fireEvent.click(screen.getByRole('button', { name: /^Autoavaliação$/i }));
     await screen.findByText(/Autoavaliação de hoje/i);
     expect(screen.getByText(/Histórico diário/i)).toBeInTheDocument();
@@ -286,8 +291,8 @@ describe('BayGym UI Integration Flows', () => {
     await screen.findByText(/Revisão do seu plano/i);
     fireEvent.click(screen.getByRole('button', { name: /Fechar revisão científica/i }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Configurações do BayGym/i }));
-    await screen.findByText(/Configurações BayGym/i);
+    fireEvent.click(screen.getByRole('button', { name: /Configurações do GymBay/i }));
+    await screen.findByText(/Configurações GymBay/i);
     expect(screen.getByText(/Cópia de segurança/i)).toBeInTheDocument();
 
     expect(consoleErrorSpy).not.toHaveBeenCalled();

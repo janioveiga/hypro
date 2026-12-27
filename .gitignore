@@ -9,4 +9,5 @@ android/local.properties
 .env
 .env.local
 coverage/
+*.tsbuildinfo
 .DS_Store

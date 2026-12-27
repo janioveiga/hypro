@@ -89,7 +89,7 @@ export const HydrationTab: React.FC = () => {
           <motion.div
             initial={{ height: '0%' }}
             animate={{ height: `${pct}%` }}
-            transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+            transition={{ duration: 0.36 }}
             className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]"
           >
             {consumedMl > 0 && (
@@ -192,7 +192,7 @@ export const HydrationTab: React.FC = () => {
             <div className="flex items-center justify-between text-xs font-bold">
               <label htmlFor="estimate-water-slider">Total estimado do dia</label>
               <span className="font-mono-num text-sm text-[#0284C7]">
-                {(estimateMl / 1000).toFixed(2)} litros ({estimateMl} mililitros)
+                {(estimateMl / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} litros ({estimateMl} mililitros)
               </span>
             </div>
             <input
@@ -249,7 +249,7 @@ export const HydrationTab: React.FC = () => {
                     <motion.div
                       initial={{ height: 0 }}
                       animate={{ height: `${Math.max(8, day.pct)}%` }}
-                      transition={{ type: 'spring', stiffness: 200, damping: 24 }}
+                      transition={{ duration: 0.36 }}
                       className={`w-full ${hitGoal ? 'bg-[#10B981]' : 'bg-[#0EA5E9]'}`}
                     />
                   )}

@@ -306,10 +306,10 @@ export const SelfAssessmentTab: React.FC = () => {
                     style={selected ? { backgroundColor: item.bg } : undefined}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="text-lg">{item.emoji}</span>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand)] text-sm font-bold text-white">{item.score}</span>
                       <div>
                         <p className="text-xs font-bold text-[#111318]">
-                          {item.score} — {item.title}
+                          {item.title}
                         </p>
                         <p className="text-[11px] text-[#525866]">{item.desc}</p>
                       </div>

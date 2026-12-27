@@ -1,3 +1,4 @@
+import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -379,7 +380,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     const previous = loggedByIndex.get(currentSlot.setIndex);
     const executionSec = rest ? rest.set_execution?.elapsed_sec : previous?.tempo_execucao_serie_seg;
     let restSec = previous?.descanso_real_seg ?? null;
-    if (rest) restSec = countsCurrentRest ? computeElapsedTimerSec(rest, savedAt).elapsedSec : null;
+    if (rest) restSec = null; // The rest timer is still running; its partial duration is not a completed rest.
 
     const record: SetLog = {
       id: previous?.id ?? genSetId(),
@@ -549,7 +550,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       )}
 
       {/* Set Slots Selector Strip + Extra Set button */}
-      <div className="space-y-2">
+      <div className="w-full min-w-0 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-[#525866]">Séries deste exercício</span>
           <button
@@ -567,7 +568,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           </button>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1">
           {slots.map((slot) => {
             const done = loggedByIndex.get(slot.setIndex);
             const active = slot.setIndex === currentSlot.setIndex;
@@ -592,7 +593,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               >
                 <span className="block text-[11px] font-bold leading-tight">
                   {slot.label}
-                  {isExtra && ' ⚠️'}
+                  {isExtra && ' · Extra'}
                 </span>
                 <span className="block text-[10px] font-mono-num opacity-90">
                   {done
@@ -688,9 +689,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               Série em andamento
             </div>
 
-            <div className="font-mono-num text-5xl font-bold tracking-tight text-[#111318]">
-              {formatMmSs(isSetTimerActive && timerMetrics ? timerMetrics.elapsedSec : 0)}
-            </div>
+            <ActivityTimerRing label={displayName} time={formatMmSs(isSetTimerActive && timerMetrics ? timerMetrics.elapsedSec : 0)} progress={isSetTimerActive && timerMetrics && runnerTimer ? timerMetrics.elapsedSec / runnerTimer.target_sec : 0} caption={runnerTimer ? `Previsão: ${new Date(Date.parse(runnerTimer.started_at) + runnerTimer.target_sec * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Cronômetro iniciado'} />
 
             <button
               type="button"

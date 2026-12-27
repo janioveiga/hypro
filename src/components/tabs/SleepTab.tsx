@@ -100,7 +100,7 @@ export const SleepTab: React.FC = () => {
 
               <div className="text-center">
                 <p className="font-mono-num font-bold text-3xl text-[#111318]">
-                  {hours.toFixed(1)}h
+                  {hours.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h
                 </p>
                 <p className="text-[11px] font-bold text-[#525866]">
                   {hours >= sleepMeta.ideal
@@ -155,7 +155,7 @@ export const SleepTab: React.FC = () => {
                     }`}
                     style={active ? { backgroundColor: item.bg } : undefined}
                   >
-                    <span className="text-lg leading-none">{item.emoji}</span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand)] text-sm font-bold text-white">{item.score}</span>
                     <span className="font-mono-num text-[11px] font-bold">{item.score}</span>
                     <span className="text-[9px] font-bold leading-tight text-center">
                       {item.label}
@@ -230,7 +230,7 @@ export const SleepTab: React.FC = () => {
             return (
               <div key={date} className="flex flex-col items-center gap-1 h-full justify-end">
                 <span className="text-[10px] font-mono-num font-bold text-[#111318]">
-                  {log ? `${log.horas_sono.toFixed(1)}h` : '—'}
+                  {log ? `${log.horas_sono.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h` : '—'}
                 </span>
                 <div
                   className={`w-full flex-1 rounded-lg flex items-end overflow-hidden ${

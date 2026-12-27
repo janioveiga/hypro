@@ -1,3 +1,4 @@
+import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -352,28 +353,7 @@ export const CardioTab: React.FC = () => {
             </span>
           </div>
 
-          {/* Big Digital Readout */}
-          <div className="rounded-2xl bg-white border-2 border-[#111318] p-4 text-center space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#525866]">
-              {activeTimer.paused_at
-                ? 'Pausado'
-                : targetReached
-                  ? 'Meta atingida! 🎉'
-                  : 'Tempo de atividade'}
-            </p>
-            <p className="font-mono-num font-bold text-4xl tracking-tight text-[#111318]">
-              {formatMmSs(timerMetrics.elapsedSec)}
-            </p>
-            {targetReached ? (
-              <p className="text-xs font-bold text-[#065F46]">
-                Tempo extra +{formatMmSs(timerMetrics.exceededSec)}
-              </p>
-            ) : (
-              <p className="text-xs font-semibold text-[#525866]">
-                Restante para a meta: {formatMmSs(timerMetrics.remainingSec)}
-              </p>
-            )}
-          </div>
+          <ActivityTimerRing label={activeMeta?.modalidade ?? selectedModality} time={formatMmSs(timerMetrics.elapsedSec)} progress={timerMetrics.elapsedSec / activeTimer.target_sec} caption={activeTimer.paused_at ? 'Pausado' : targetReached ? 'Meta atingida' : `Restam ${formatMmSs(timerMetrics.remainingSec)} · previsão ${new Date(Date.now() + timerMetrics.remainingSec * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`} />
 
           {/* Completion prompt with explicit Prolongar (+) */}
           {targetReached && !activeMeta?.prolonging && (
@@ -397,7 +377,7 @@ export const CardioTab: React.FC = () => {
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#525866]">
               Quando foi em relação ao treino?
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2.5">
               {RELATION_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
@@ -405,7 +385,7 @@ export const CardioTab: React.FC = () => {
                   onClick={() => setRelation(opt.value)}
                   className={`min-h-[38px] px-3 py-1 rounded-xl border-2 border-[#111318] text-xs font-bold ${
                     relation === opt.value
-                      ? 'bg-[#111318] text-white'
+                      ? 'bg-[var(--brand)] text-white'
                       : 'bg-white text-[#111318]'
                   }`}
                 >
@@ -497,7 +477,7 @@ export const CardioTab: React.FC = () => {
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#525866]">
               Atividade
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2.5">
               {prescribedModalities.map((mod) => (
                 <button
                   key={mod}
@@ -634,7 +614,7 @@ export const CardioTab: React.FC = () => {
       {/* Today's Completed Cardio Logs */}
       <section className="bay-card p-4 space-y-2.5" aria-label="Cardios registrados hoje">
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Cardio de hoje</h3>
+          <motion.h3 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.36 }} className="font-display font-bold text-base">Cardio de hoje</motion.h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
             {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
           </span>

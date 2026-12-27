@@ -68,7 +68,7 @@ export const AnatomicalMuscleMap: React.FC<AnatomicalMuscleMapProps> = ({
       {/* Dual Front / Back Clinical Silhouettes */}
       <div className={`grid grid-cols-2 gap-3 items-center ${compact ? 'py-1' : 'py-2'}`}>
         {/* ANTERIOR (FRENTE) */}
-        <div className="flex flex-col items-center bg-white border border-slate-200 rounded-lg p-2">
+        <div className="flex flex-col items-center bg-white border border-slate-200 rounded-2xl p-2">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
             Vista Anterior
           </span>
@@ -155,7 +155,7 @@ export const AnatomicalMuscleMap: React.FC<AnatomicalMuscleMapProps> = ({
         </div>
 
         {/* POSTERIOR (COSTAS) */}
-        <div className="flex flex-col items-center bg-white border border-slate-200 rounded-lg p-2">
+        <div className="flex flex-col items-center bg-white border border-slate-200 rounded-2xl p-2">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
             Vista Posterior
           </span>
@@ -233,13 +233,13 @@ export const AnatomicalMuscleMap: React.FC<AnatomicalMuscleMapProps> = ({
 
       {/* Muscle Group Tags */}
       <div className="flex flex-wrap gap-1.5 mt-2">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 border border-red-200 text-[11px] font-semibold text-red-700">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[11px] font-semibold text-red-700">
           Primário: {MUSCLE_LABELS[grupoPrimario]}
         </span>
         {gruposSinergistas.map((g) => (
           <span
             key={g}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800"
           >
             Sinergista: {MUSCLE_LABELS[g]}
           </span>

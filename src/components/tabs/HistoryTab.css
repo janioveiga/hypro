@@ -1,0 +1,32 @@
+.history-tab { display: grid; gap: 1rem; padding-bottom: 1.5rem; }
+.history-tab h1 { display: flex; align-items: center; gap: .5rem; font-size: 1.5rem; font-weight: 800; }
+.history-tab h1 svg { color: var(--brand); }
+.history-tab h2 { font-weight: 750; }
+.history-tab h3, .history-tab h4 { font-weight: 750; overflow-wrap: anywhere; }
+.history-tab p { font-size: .875rem; }
+.history-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.history-summary dt, .history-summary small { color: #475474; font-size: .75rem; }
+.history-summary dd { font-weight: 750; overflow-wrap: anywhere; }
+.history-day { display: grid; gap: .6rem; }
+.history-card { min-width: 0; padding: .85rem; border: 1px solid #e6ecf7; border-radius: 20px; background: white; box-shadow: 0 4px 16px #1632600c; }
+.history-card summary { padding-block: .5rem; margin-top: .25rem; cursor: pointer; font-size: .875rem; font-weight: 650; }
+.history-heading, .history-set, .history-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.history-heading h3 { display: flex; align-items: center; gap: .5rem; }
+.history-heading h3 svg { flex-shrink: 0; }
+.history-exercise { padding: .6rem 0; border-top: 1px solid #e6ecf7; }
+.history-set { margin-top: .4rem; padding: .6rem; border-radius: 12px; background: #f5f8fe; font-size: .8125rem; }
+.history-edit { flex-shrink: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--brand); }
+.history-edit:hover { background: #eef3ff; }
+.history-tab button:focus-visible, .history-tab summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.history-editor { border-color: var(--brand); }
+.history-fields { display: grid; gap: .75rem; margin-block: .75rem; }
+.history-fields label { display: grid; gap: .25rem; font-size: .8125rem; font-weight: 650; }
+.history-fields input:not([type='checkbox']), .history-fields select { min-width: 0; border: 1px solid #bbc7de; border-radius: 9px; padding: .55rem; font: inherit; }
+.history-fields .history-checkbox { display: flex; align-items: center; }
+.history-actions { justify-content: flex-start; }
+.history-actions button { min-height: 44px; padding: .5rem .85rem; border-radius: 12px; font-weight: 700; }
+.history-primary { background: var(--brand); color: #fff; }
+@media (min-width: 600px) {
+  .history-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .history-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

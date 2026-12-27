@@ -7,6 +7,7 @@ import {
   Target,
   SlidersHorizontal,
   Sparkles,
+  Check,
 } from 'lucide-react';
 import { DAYS_OF_WEEK, type DayOfWeek, type MetaObjetivo } from '@/core/types/protocol';
 import type { UserProfile } from '@/core/types/logs';
@@ -19,6 +20,68 @@ const PlanEditor = lazy(() =>
   import('../planner/PlanEditor').then((m) => ({ default: m.PlanEditor }))
 );
 const labels = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+const GOALS = ['Hipertrofia muscular', 'Ganhar força', 'Melhorar o condicionamento', 'Reduzir gordura corporal', 'Treinar com regularidade'];
+const DEADLINES = [4, 8, 12, 16, 24, 52];
+const TIMES = ['Manhã', 'Tarde', 'Noite', 'Horário flexível'];
+const GEAR = ['Academia completa', 'Halteres', 'Barra e anilhas', 'Máquinas', 'Elásticos', 'Peso corporal'];
+const LIMITS = ['Ombro', 'Joelho', 'Lombar', 'Quadril', 'Punho', 'Tornozelo'];
+const PREFERENCES = ['Treinos curtos', 'Treinar em casa', 'Treinar na academia'];
+const FOOD = ['Vegetariana', 'Vegana', 'Intolerância à lactose', 'Horários irregulares'];
+const SLEEP = ['Sono regular', 'Sono interrompido', 'Durmo pouco', 'Trabalho por turnos'];
+
+function dateAfterWeeks(today: string, weeks: number) {
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + weeks * 7);
+  return date.toISOString().slice(0, 10);
+}
+
+function ChoiceBoxes({ label, choices, value, onChange }: {
+  label: string; choices: string[]; value: string; onChange: (value: string) => void;
+}) {
+  const entries = value.split(',').map((item) => item.trim()).filter(Boolean);
+  const other = entries.filter((item) => !choices.includes(item)).join(', ');
+  const [showOther, setShowOther] = useState(Boolean(other));
+  const known = choices.filter((item) => entries.includes(item));
+  return (
+    <fieldset className="space-y-2">
+      <legend className="font-semibold">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {choices.map((item) => (
+          <label key={item} className="inline-flex flex-row items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
+            <input type="checkbox" checked={known.includes(item)} onChange={(event) => {
+              const next = event.target.checked ? [...known, item] : known.filter((entry) => entry !== item);
+              onChange([...next, other].filter(Boolean).join(', '));
+            }} />
+            {item}
+          </label>
+        ))}
+        <label className="inline-flex flex-row items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
+          <input type="checkbox" checked={showOther} onChange={(event) => {
+            setShowOther(event.target.checked);
+            if (!event.target.checked) onChange(known.join(', '));
+          }} /> Outro
+        </label>
+      </div>
+      {showOther && (
+        <label className="block">Outro · {label}
+          <input defaultValue={other} onChange={(event) => {
+            onChange([...known, event.target.value].filter(Boolean).join(', '));
+          }} />
+        </label>
+      )}
+    </fieldset>
+  );
+}
+
+function splitPreferences(value: string) {
+  const rows = value.split('\n');
+  return {
+    preferences: rows.filter((row) => !row.startsWith('Alimentação: ') && !row.startsWith('Sono: ')).join(', '),
+    food: rows.find((row) => row.startsWith('Alimentação: '))?.slice('Alimentação: '.length) ?? '',
+    sleep: rows.find((row) => row.startsWith('Sono: '))?.slice('Sono: '.length) ?? '',
+  };
+}
+
 function fresh(): UserProfile {
   const now = new Date().toISOString();
   return {
@@ -53,6 +116,13 @@ export function OnboardingFlow() {
   const store = useBayGymStore();
   const current = store.activePlan;
   const [p, set] = useState<UserProfile>(() => store.userProfile ?? fresh());
+  const preferences = splitPreferences(p.preferencias_rotina);
+  const updatePreferences = (part: Partial<typeof preferences>) => {
+    const next = { ...preferences, ...part };
+    patch({ preferencias_rotina: [
+      next.preferences, next.food && `Alimentação: ${next.food}`, next.sleep && `Sono: ${next.sleep}`,
+    ].filter(Boolean).join('\n') });
+  };
   const [limits, setLimits] = useState(p.restricoes_movimento.join(', '));
   const [step, go] = useState(current ? 1 : 0);
   const [key, setKey] = useState('');
@@ -80,7 +150,7 @@ export function OnboardingFlow() {
   }
   const profile = {
     ...p,
-    nome: p.nome.trim() || 'Atleta BayGym',
+    nome: p.nome.trim() || 'Atleta GymBay',
     restricoes_movimento: limits
       .split(',')
       .map((x) => x.trim())
@@ -113,7 +183,7 @@ export function OnboardingFlow() {
               store.completeOnboardingWithDemo({
                 ...fresh(),
                 idade: 28,
-                nome: getActiveAccountName() || 'Atleta BayGym',
+                nome: getActiveAccountName() || 'Atleta GymBay',
                 sexo: 'masculino',
                 disponibilidade_dias_semana_lista: DAYS_OF_WEEK.slice(0, 5),
               })
@@ -304,12 +374,21 @@ export function OnboardingFlow() {
             <section className="fields bay-card">
               <label>
                 Objetivo principal
-                <input
+                <select
                   required
-                  value={p.objetivo_principal}
-                  onChange={(e) => patch({ objetivo_principal: e.target.value })}
-                />
+                  value={GOALS.includes(p.objetivo_principal) ? p.objetivo_principal : 'Outro'}
+                  onChange={(e) => patch({ objetivo_principal: e.target.value === 'Outro' ? '' : e.target.value })}
+                >
+                  {GOALS.map((goal) => <option key={goal}>{goal}</option>)}
+                  <option>Outro</option>
+                </select>
+                <small>Escolha o foco principal. Você pode registrar uma meta mais específica abaixo.</small>
               </label>
+              {!GOALS.includes(p.objetivo_principal) && (
+                <label>Qual é seu objetivo?
+                  <input required value={p.objetivo_principal} onChange={(e) => patch({ objetivo_principal: e.target.value })} />
+                </label>
+              )}
               <label>
                 Experiência
                 <select
@@ -339,13 +418,17 @@ export function OnboardingFlow() {
                 />
               </label>
               <label>
-                Prazo em semanas
-                <input
-                  type="number"
-                  min={1}
-                  value={p.meta_objetivo?.prazo_semanas ?? ''}
-                  onChange={(e) => meta({ prazo_semanas: e.target.value ? +e.target.value : null })}
-                />
+                Prazo da meta (opcional)
+                <select value={p.meta_objetivo?.prazo_semanas ?? ''} onChange={(e) => {
+                  const weeks = Number(e.target.value) || null;
+                  meta({ prazo_semanas: weeks, data_alvo: weeks ? dateAfterWeeks(getTodayIsoLocal(), weeks) : null });
+                }}>
+                  <option value="">Sem prazo</option>
+                  {DEADLINES.map((weeks) => <option key={weeks} value={weeks}>{weeks} semanas</option>)}
+                  {p.meta_objetivo?.prazo_semanas && !DEADLINES.includes(p.meta_objetivo.prazo_semanas) && (
+                    <option value={p.meta_objetivo.prazo_semanas}>{p.meta_objetivo.prazo_semanas} semanas</option>
+                  )}
+                </select>
               </label>
               <label>
                 Valor desejado
@@ -364,14 +447,10 @@ export function OnboardingFlow() {
                   onChange={(e) => meta({ unidade: e.target.value })}
                 />
               </label>
-              <label>
-                Data desejada
-                <input
-                  type="date"
-                  value={p.meta_objetivo?.data_alvo ?? ''}
-                  onChange={(e) => meta({ data_alvo: e.target.value || null })}
-                />
-              </label>
+              {p.meta_objetivo?.data_alvo && (
+                <p>Data prevista: {new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' })
+                  .format(new Date(`${p.meta_objetivo.data_alvo}T12:00:00Z`))}</p>
+              )}
               <label>
                 Intervalo entre revisões em dias
                 <input
@@ -419,49 +498,26 @@ export function OnboardingFlow() {
               </div>
             </section>
             <section className="fields bay-card">
-              <label>
-                Horário preferido
-                <input
-                  placeholder="Opcional"
-                  value={p.janela_horario_preferencial ?? ''}
-                  onChange={(e) => patch({ janela_horario_preferencial: e.target.value || null })}
-                />
-              </label>
-              <label>
-                Equipamentos disponíveis
-                <input
-                  value={p.equipamentos}
-                  onChange={(e) => patch({ equipamentos: e.target.value })}
-                />
-              </label>
-              <label>
-                Dores ou restrições de movimento
-                <textarea
-                  placeholder="Separe por vírgulas"
-                  value={limits}
-                  onChange={(e) => setLimits(e.target.value)}
-                />
-              </label>
-              <label>
-                Preferências, alimentação e sono
-                <textarea
-                  value={p.preferencias_rotina}
-                  onChange={(e) => patch({ preferencias_rotina: e.target.value })}
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={p.usa_creatina}
-                  onChange={(e) =>
-                    patch({
-                      usa_creatina: e.target.checked,
-                      data_inicio_creatina: e.target.checked ? getTodayIsoLocal() : null,
-                    })
-                  }
-                />{' '}
+              <ChoiceBoxes label="Horários preferidos" choices={TIMES}
+                value={p.janela_horario_preferencial ?? ''} onChange={(value) => patch({ janela_horario_preferencial: value || null })} />
+              <ChoiceBoxes label="Equipamentos disponíveis" choices={GEAR} value={p.equipamentos}
+                onChange={(value) => patch({ equipamentos: value })} />
+              <ChoiceBoxes label="Dores ou restrições de movimento" choices={LIMITS} value={limits} onChange={setLimits} />
+              <ChoiceBoxes label="Preferências de treino" choices={PREFERENCES} value={preferences.preferences}
+                onChange={(value) => updatePreferences({ preferences: value })} />
+              <ChoiceBoxes label="Alimentação" choices={FOOD} value={preferences.food}
+                onChange={(value) => updatePreferences({ food: value })} />
+              <ChoiceBoxes label="Sono" choices={SLEEP} value={preferences.sleep}
+                onChange={(value) => updatePreferences({ sleep: value })} />
+              <button type="button" role="switch" aria-checked={p.usa_creatina}
+                className="bay-btn bay-btn-soft flex items-center gap-2"
+                onClick={() => patch({
+                  usa_creatina: !p.usa_creatina,
+                  data_inicio_creatina: p.usa_creatina ? null : getTodayIsoLocal(),
+                })}>
+                <Check aria-hidden="true" className={`motion-safe:transition-transform ${p.usa_creatina ? 'scale-100 text-[var(--brand)]' : 'scale-0'}`} />
                 Uso creatina
-              </label>
+              </button>
               {p.usa_creatina && (
                 <label>
                   Início do uso
@@ -510,7 +566,7 @@ export function OnboardingFlow() {
           </>
         )}
         {error && <p role="alert">{error}</p>}
-        <button className="bay-btn bay-btn-primary w-full" disabled={busy}>
+        <button className="bay-btn bay-btn-primary w-full motion-safe:transition-transform active:scale-[0.98]" disabled={busy}>
           {busy
             ? 'Preparando seu plano…'
             : step < 3

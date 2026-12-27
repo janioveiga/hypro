@@ -1,0 +1,77 @@
+# Relatório 5 — Estimativas do GymBay
+
+## Metas individuais no editor de plano
+
+O botão **Aplicar estimativa** em [PlanEditor](../src/components/planner/PlanEditor.tsx) copia os resultados para os campos editáveis. Selecionar um nível de atividade ou abrir um plano existente não altera as metas. O [motor manual](../src/core/engine/manualPlan.ts) usa idade em anos, altura em centímetros e peso inicial em quilogramas, informados na anamnese. O peso de check-in não entra neste cálculo. O nível de atividade é uma seleção do editor, sem persistência própria.
+
+| Resultado | Fórmula executada | Unidade e arredondamento |
+|---|---|---|
+| Gasto em repouso | Mifflin–St Jeor: `10 × peso + 6,25 × altura − 5 × idade + coeficiente`. Coeficiente masculino `+5`, feminino `−161`. | quilocalorias por dia. O inteiro mostrado usa `Math.round`. O cálculo seguinte usa o valor de repouso sem arredondar. |
+| Gasto de manutenção | `repouso × fator`. Pouco ativo `1,2`, levemente ativo `1,375`, moderadamente ativo `1,55`, muito ativo `1,725`. | quilocalorias por dia, arredondadas com `Math.round`. |
+| Proteína | `1,6 × peso`. | gramas por dia, inteiro mais próximo. |
+| Gordura | `0,25 × manutenção ÷ 9`. | gramas por dia, inteiro mais próximo. |
+| Carboidrato | `(manutenção − 4 × proteína − 9 × gordura) ÷ 4`, já com proteína e gordura arredondadas. | gramas por dia, inteiro mais próximo. O arredondamento pode gerar diferença entre as calorias da meta e as calorias reconstruídas a partir dos macros. |
+| Fibra | `14 × manutenção ÷ 1.000`. | gramas por dia, inteiro mais próximo. |
+| Água | `100 × arredondar(30 × peso ÷ 100)`. | mililitros por dia, ao múltiplo de 100 mais próximo. |
+
+Exemplo verificável nos [testes](../tests/engine/manualPlan.test.ts). Perfil feminino, 25 anos, 165 centímetros, 60 quilogramas, moderadamente ativo: repouso bruto de 1.345,25 e manutenção de 2.085 quilocalorias, proteína de 96 gramas, gordura de 58 gramas, carboidrato de 295 gramas, fibra de 29 gramas e água de 1.800 mililitros.
+
+A função retorna `null` para idade menor que 18 anos, idade não finita, peso ou altura ausentes, não finitos ou não positivos, ou sexo `outro`. Também retorna `null` se o resultado cair abaixo dos limites usados pelo plano: energia 1.000 quilocalorias, proteína 40 gramas, gordura 20 gramas, carboidrato zero, água 1.000 mililitros ou fibra 10 gramas. O editor mantém os valores que já estavam preenchidos e permite edição manual. O motor não usa coeficiente presumido nem aplica a fórmula a menores. A estimativa de manutenção também não acrescenta superávit ou déficit por objetivo.
+
+Os campos de alimentação são gravados em `metas_diarias_e_por_serie.nutricao_diaria`, a água em `hidratacao_meta_ml` e o sono editável em `sono_horas_meta`. Ao salvar, o [store](../src/state/useBayGymStore.ts) grava o perfil em `user_profile` e o plano validado como nova versão em `plan_versions.plan_json`. As abas Alimentação, Água e Sono e os cartões do dia leem essas metas por meio do plano resolvido. O gasto de repouso e os resultados intermediários não são registros próprios. As metas mínima e ideal de sono são entradas do usuário, com base inicial de 7 e 8 horas.
+
+### Água e apresentação decimal
+
+- **2.000 mililitros no novo plano manual** é valor de exemplo para edição. Para 60 quilogramas, aplicar a estimativa muda o campo para **1.800 mililitros**. Para 65 quilogramas, por exemplo, 1.950 mililitros são arredondados para 2.000. **2.500 mililitros** é o fallback visual da aba Água quando não há meta resolvida.
+- Cada registro guarda `agua_ml` em mililitros em `hydration_logs`. A aba Água soma os registros do dia, calcula `max(0, meta − consumo)` e mostra `min(100, arredondar(100 × consumo ÷ max(1, meta)))`. Copos e estimativa do dia **somam** novos registros. A estimativa do dia não substitui os copos registrados anteriormente.
+- Dividir 1.200 mililitros por 1.000 dá 1,2 litro. Em pt-BR, o seletor de estimativa de [Água](../src/components/tabs/HydrationTab.tsx) usa duas casas fixas e exibe **1,20 litros**. [Cartões do dia](../src/components/DayCards.tsx) e [Métricas](../src/components/tabs/MetricsTab.tsx) usam até duas casas e podem exibir **1,2 litros**. `1.20` é a representação com ponto decimal de um formato sem localização brasileira.
+- **5,75 horas = 5 horas e 45 minutos.** O gráfico/cartão que formata até duas casas preserva 5,75. A [aba Sono](../src/components/tabs/SleepTab.tsx) usa uma casa fixa, que exibe 5,8, e seus controles ajustam a duração em passos de meia hora entre 3 e 12 horas. A edição do Histórico aceita decimal. `sleep_logs.horas_sono` é um número em horas, sem conversão para hora de relógio durante o armazenamento.
+
+## Treino e cardio
+
+**Aquecimento.** O [resolvedor](../src/core/engine/planResolver.ts) calcula `arredondar(2 × última_carga_kg × percentual ÷ 100) ÷ 2` e entrega o resultado em quilogramas, em passos de 0,5. Com 20 quilogramas e 60%, são 12 quilogramas. O percentual fica na prescrição `series_aquecimento_sugeridas[].pct_carga_trabalho`. Sem carga anterior, o resolvedor retorna `null`. O [executor](../src/components/tabs/ActiveExerciseRunner.tsx) também tem referência de formulário que recorre à última carga resolvida ou 20 quilogramas. A carga executada é aquela confirmada e gravada em `set_logs.carga_kg`. O valor sugerido do resolvedor não é gravado como execução.
+
+**Faixa de descanso.** O editor grava os extremos inclusivos `descanso_min_seg` e `descanso_max_seg` em segundos na prescrição do exercício, preservada no JSON do plano. O [schema v1.1.0](../src/schemas/plano_ativo.schema.json) permite propriedades adicionais no objeto do exercício e exige o escalar antigo `descanso_alvo_seg`, inteiro de no mínimo 30. O schema aceita os extremos como extensões, sem validá-los diretamente. O motor manual exige inteiros, mínimo de 30 segundos e `min ≤ max`. Ao salvar uma faixa, o escalar recebe `arredondar((min + max) ÷ 2)`. Planos antigos usam o escalar como fallback para cada extremo; o executor e a pontuação usam o alvo escalar. Por padrão, uma série nova tem faixa de 90 a 150 segundos, alvo de 120.
+
+**Proximidade de uma série.** O [motor de métricas](../src/core/engine/metricsEngine.ts) soma até 25 pontos para cada critério disponível. Repetições rendem 25 na faixa inclusiva, 15 até duas repetições fora e 5 além disso. Repetições em reserva (RIR) rendem 25 na faixa inclusiva, 15 até um ponto de um extremo e 0 além disso. Amplitude rende 25 se completa, 12 se parcial e 0 se comprometida. Descanso rende 25 de 80% a 120% do alvo, 15 de 65% a 135% (fora da primeira faixa) e 5 além disso, com limites inclusivos. Campos nulos não entram no denominador e descanso é avaliado apenas se o alvo é positivo. O resultado é `arredondar(100 × pontos ÷ pontos possíveis)` ou zero se não há critérios disponíveis. Amplitude comprometida limita a pontuação a 55. Os status são “na mosca” a partir de 85, “quase lá” de 60 a 84 e “fora da faixa” abaixo de 60. A pontuação é calculada para exibição no executor. O histórico guarda os valores da série, sem cópia da pontuação.
+
+**Força estimada.** `e1RM = carga_kg × (1 + (repetições + RIR) ÷ 30)`. O Histórico usa séries de trabalho elegíveis com carga, repetição e RIR presentes, excluindo série pulada e conclusão direta. O cálculo retorna quilogramas sem arredondamento intermediário. A revisão calcula médias por sessão arredondadas a duas casas, preservando sua regra de exclusão no primeiro salto de carga. O Histórico também soma tonelagem `Σ(carga × repetições)` nas séries verificadas, sem aquecimento nem séries puladas. Os valores são derivados dos registros.
+
+**Cronômetro e tempo restante.** Durante Treino ou Cardio, `segundos decorridos = piso(max(0, instante efetivo − início − pausas acumuladas) ÷ 1.000)`, com instantes e pausas em milissegundos. Enquanto pausado, o instante efetivo é o timestamp da pausa. Restante `max(0, alvo − decorridos)`; extra `max(0, decorridos − alvo)`. O alvo de cardio vem da duração em minutos multiplicada por 60. `active_timer` persiste timestamps, segundos de alvo e milissegundos pausados. Ao terminar cardio, `cardio_logs` recebe duração base `max(1, min(decorridos, alvo))` e excesso `max(0, decorridos − alvo)`, em segundos. A aba [Cardio](../src/components/tabs/CardioTab.tsx) mostra cronômetro e progresso dos últimos sete dias, incluindo o atual. Esse progresso soma base e extra de cada registro, arredonda a soma em minutos e calcula a porcentagem limitada a 100% contra `max(1, frequência semanal × minutos por sessão)`.
+
+## Histórico, tempo e gasto
+
+A duração de uma sessão encerrada é registrada em `workout_sessions.tempo_total_treino_min` como `max(1, arredondar((fim − início) ÷ 60.000))`, em minutos. O [Histórico](../src/components/tabs/HistoryTab.tsx) e seu [motor](../src/core/engine/history.ts) exibem a duração registrada em segundos quando há tempo positivo. Se não houver tempo de sessão e houver telemetria, usam a soma dos segundos de execução e descanso das séries não puladas. Para conclusão direta sem duração positiva, ou quando todas as execuções foram concluídas diretamente, estimam cada exercício como:
+
+```text
+repetições médias = (repetições mínimas + repetições máximas) / 2
+tempo do exercício = repetições médias × 3 segundos × séries
+                   + max(0, séries − 1) × descanso prescrito em segundos
+tempo usado = soma dos exercícios concluídos direto + tempo registrado das séries
+```
+
+Descanso registrado soma somente valores presentes, com indicação parcial se houver conclusão direta ou se faltar descanso em alguma série realizada. O tempo também é parcial para sessão incompleta, amostra de séries sem duração de sessão, ou estimativa direta combinada com execuções guiadas. O resumo soma tempos conhecidos e divide pelo número de tempos conhecidos na média de treino. Cardio soma base e extra não negativos e divide pelo número de registros na média. Sem valores, o resumidor retorna `null` e exibe “Sem registro”. A apresentação arredonda segundos abaixo de um minuto ao inteiro e usa até uma casa decimal para minutos.
+
+**Gasto por atividade** usa `MET × peso_kg × segundos ÷ 3.600`, em quilocalorias. Treino de força usa constante 3,5. Cardio usa 4 para zona 2, 5 para moderado e 8 para alto. O peso é o check-in mais recente até a data da atividade ou, na ausência deste, o peso inicial do perfil. Sem peso positivo ou com tempo de treino desconhecido, não há estimativa. Somam-se somente estimativas conhecidas no gasto total; o total indica cobertura parcial quando há atividade sem estimativa ou tempo de treino parcial. Quilocalorias são arredondadas ao inteiro apenas ao exibir, inclusive no total. Duração estimada e gasto não são gravados em campos de telemetria. MET é uma constante aproximada da categoria, sem medição fisiológica individual.
+
+## Totais de alimentação, médias e revisão
+
+- **Refeição manual.** A [aba Alimentação](../src/components/tabs/MacrosTab.tsx) calcula `arredondar(4 × carboidrato + 4 × proteína + 9 × gordura)` em quilocalorias, com os macros em gramas. Fibra tem meta separada e não é somada nessa fórmula. Havendo calorias informadas, elas substituem a estimativa após arredondamento e piso zero. Valores e origem são gravados em `meal_logs`. A aba soma refeições por dia e exibe totais inteiros de energia e macros, além do percentual inteiro contra as metas, limitado a 100%.
+- **Refeição por foto ou texto.** O [serviço Gemini](../src/core/ai/macroVisionService.ts) solicita os valores e normaliza números não negativos, com macros a uma casa e energia inteira. Usa o valor positivo devolvido pelo modelo, com fallback para `4 × carboidrato + 4 × proteína + 9 × gordura` arredondado. Grava-se o valor aceito, itens, origem e confiança em `meal_logs`. O modelo interpreta porções e ingredientes; não existe fórmula determinística local para essa interpretação.
+- **Métricas em 7 ou 28 dias.** O [painel de métricas](../src/core/engine/metricsDashboard.ts) usa janela móvel até hoje, inclusive. Conta sessões concluídas, séries verificadas e séries prescritas concluídas diretamente. Para cardio, água e sono, soma por dia e calcula média como total dividido por dias com registro. Dias ausentes são `null`. Totais e médias são derivados de `workout_sessions`, `exercise_executions`, `set_logs`, `cardio_logs`, `hydration_logs` e `sleep_logs`, sem gravação própria.
+- **Revisão periódica.** O [motor de revisão](../src/core/engine/metricsEngine.ts) agrupa alimentação e hidratação por dia, calcula as médias apenas dos dias com registros e arredonda energia e mililitros para inteiros. Macros, horas, qualidade de sono, minutos de cardio e percentuais são arredondados a duas casas. Aderência de registro divide dias preenchidos pela janela inteira. Aderência à meta usa dias em que a meta foi cumprida divididos pelos dias registrados, ou `null` quando não há dados. Sono compara contra o mínimo em horas, hidratação contra mililitros da meta, e creatina divide respostas positivas por respostas não nulas. Esses agregados aparecem na revisão e no pacote de revisão, derivados dos registros locais.
+- **Tendência opcional de peso.** A revisão busca pesagens nos 40 dias até o último dia da janela, requer pelo menos 12 pesagens, um intervalo observado de pelo menos 21 dias e frequência média de pelo menos três por semana, calculada com denominador `max(4, intervalo_em_dias ÷ 7)`. Compara peso em quilogramas com dias desde a primeira pesagem por regressão linear OLS: `inclinação = Σ((dia − média_dos_dias) × (peso − média_dos_pesos)) ÷ Σ((dia − média_dos_dias)²)`. Multiplica por sete e arredonda a três casas para quilogramas por semana. Sem dados suficientes, mantém status `insuficiente_congelar_calorias` e tendência `null`. O status vale para revisões; o botão de estimativa manual continua sendo uma ação explícita do usuário.
+
+## Foco semanal
+
+O [motor de Foco semanal](../src/core/engine/focus.ts) abre a semana na segunda-feira e inclui hoje. Para cada dia decorrido, usa a versão do plano aplicável naquela data, identificada pela data local de criação da versão. Se duas versões começaram no mesmo dia, usa a de maior número. As datas futuras aparecem na semana como dias sem metas e não entram no cálculo.
+
+| Item previsto | Condição para cumprir |
+|---|---|
+| Treino, se existe sessão prescrita | Há pelo menos uma sessão concluída no dia. |
+| Cardio, se prescrito para o dia e com duração positiva | A soma dos segundos base e extras no dia alcança `minutos prescritos × 60`. |
+| Água, com meta positiva | A soma dos mililitros registrados no dia alcança a meta. |
+| Sono, com mínimo positivo | Há registro do dia com horas iguais ou superiores ao mínimo. |
+| Creatina, se prescrita e na data de início ou após ela | Há check-in do dia com uso confirmado. Sem data de início, a prescrição já é considerada. |
+
+Cada item tem o mesmo peso no dia: `fração diária = cumpridos ÷ previstos`. Registro ausente em item previsto conta como pendente. O dia recebe a marca de atingimento se `cumpridos × 5 ≥ previstos × 4` (pelo menos 80%). O anel mostra `arredondar(100 × média simples das frações diárias)`, somente entre os dias com pelo menos uma meta. O limiar de 80% marca **cada dia**; o anel exibe a média bruta da semana. A tela exibe **—** se nenhum dia tem meta. O [cartão em Treino](../src/components/WeeklyFocus.tsx) recalcula dos planos e logs locais, sem gravar um campo próprio. Esse cálculo usa a semana do calendário, enquanto a aba Cardio usa uma janela móvel de sete dias.

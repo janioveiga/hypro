@@ -138,7 +138,7 @@ export function buildLocalDeterministicInsight(summary: AvatarContextSummary): A
       created_at: createdAt,
       source: 'local',
       mood: 'atencao',
-      message: `${prefix}sua média recente de sono está em ${summary.averageSleepHours7d.toFixed(1)} h. Dormir um pouco mais hoje vai proteger sua recuperação e força.`,
+      message: `${prefix}sua média recente de sono está em ${summary.averageSleepHours7d.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})} h. Dormir um pouco mais hoje vai proteger sua recuperação e força.`,
     };
   }
 

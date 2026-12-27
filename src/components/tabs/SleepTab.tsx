@@ -1,3 +1,4 @@
+import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
@@ -5,15 +6,15 @@ import { useBayGymStore } from '@/state/useBayGymStore';
 
 const SLEEP_QUALITY_META: Array<{
   score: 1 | 2 | 3 | 4 | 5;
-  emoji: string;
+
   label: string;
   bg: string;
 }> = [
-  { score: 1, emoji: '🪫', label: 'Péssimo', bg: '#FEE2E2' },
-  { score: 2, emoji: '😴', label: 'Ruim', bg: '#FFEDD5' },
-  { score: 3, emoji: '😐', label: 'Regular', bg: '#FEF3C7' },
-  { score: 4, emoji: '😊', label: 'Bom', bg: '#DBEAFE' },
-  { score: 5, emoji: '🔋', label: 'Recarga 100%', bg: '#D1FAE5' },
+  { score: 1, label: 'Péssimo', bg: '#FEE2E2' },
+  { score: 2, label: 'Ruim', bg: '#FFEDD5' },
+  { score: 3, label: 'Regular', bg: '#FEF3C7' },
+  { score: 4, label: 'Bom', bg: '#DBEAFE' },
+  { score: 5, label: 'Recarga 100%', bg: '#D1FAE5' },
 ];
 
 function shiftIsoDays(baseIso: string, delta: number): string {
@@ -156,7 +157,7 @@ export const SleepTab: React.FC = () => {
                     style={active ? { backgroundColor: item.bg } : undefined}
                   >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand)] text-sm font-bold text-white">{item.score}</span>
-                    <span className="font-mono-num text-[11px] font-bold">{item.score}</span>
+
                     <span className="text-[9px] font-bold leading-tight text-center">
                       {item.label}
                     </span>
@@ -167,7 +168,7 @@ export const SleepTab: React.FC = () => {
           </div>
 
           {/* Discreet Recovery Warning */}
-          {showWarning && (
+          <Expand>{showWarning && (
             <div
               role="note"
               className="p-3 rounded-xl bg-[#FEF3C7] border border-[#F59E0B] text-xs font-medium text-[#78350F] flex items-start gap-2"
@@ -177,7 +178,7 @@ export const SleepTab: React.FC = () => {
                 {hours < sleepMeta.min ? 'Você dormiu menos que a meta.' : 'Você indicou que dormiu mal.'}
               </span>
             </div>
-          )}
+          )}</Expand>
 
           <details className="space-y-1">
             <summary className="cursor-pointer text-xs font-bold">Adicionar observação</summary>

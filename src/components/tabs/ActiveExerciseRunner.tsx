@@ -1,3 +1,4 @@
+import {Expand} from '@/components/Expand';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -485,7 +486,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             {execution.prescribed_rir_min} a {execution.prescribed_rir_max} repetições em reserva
           </span>
           <span className="bay-pill bg-white">
-            Descanso de {execution.prescribed_rest_seg} segundos
+            Descanso de {prescribed.descanso_min_seg != null && prescribed.descanso_max_seg != null ? `${prescribed.descanso_min_seg} a ${prescribed.descanso_max_seg}` : execution.prescribed_rest_seg} segundos
           </span>
           {incluirCalibracaoRir &&
             Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
@@ -512,7 +513,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       </div>
 
       {/* Collapsible Objective 3D Viewer / Anatomical Map */}
-      {show3D && (
+      <Expand>{show3D && (
         <Exercise3DViewer
           exercicioId={executedExId}
           nome={displayName}
@@ -523,7 +524,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           cues={catalogEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
           compact
         />
-      )}
+      )}</Expand>
 
       {/* Persistent Rest Banner (continues counting across screen locks & while filling form!) */}
       {phase !== 'executing' && isRestTimerActive && timerMetrics && (
@@ -872,7 +873,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-[#525866]"
               >
                 <span>
-                  🩺 Sentiu algum desconforto? (Opcional{dorScore !== null ? ` · Dor ${dorScore}/10` : ''})
+                  Sentiu algum desconforto? (Opcional{dorScore !== null ? ` · Dor ${dorScore}/10` : ''})
                 </span>
                 {showPainPanel ? (
                   <ChevronUp className="w-4 h-4" />
@@ -881,7 +882,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 )}
               </button>
 
-              {showPainPanel && (
+              <Expand>{showPainPanel && (
                 <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-slate-200">
                   <p className="text-xs text-[#525866]">
                     <strong className="text-[#111318]">Baymax:</strong> “De 0 a 10, como está a sua
@@ -933,7 +934,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                     </div>
                   </div>
                 </div>
-              )}
+              )}</Expand>
             </div>
 
             {/* Live Protocol Proximity Meter */}

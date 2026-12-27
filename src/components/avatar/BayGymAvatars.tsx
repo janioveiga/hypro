@@ -24,7 +24,6 @@ export interface BayGymBadgeMeta {
   id: string;
   title: string;
   description: string;
-  emoji: string;
   accent: string;
 }
 
@@ -91,43 +90,37 @@ export const BAYGYM_BADGES: readonly BayGymBadgeMeta[] = [
   {
     id: 'balalala',
     title: 'Ba-la-la-la',
-    description: 'Primeiro treino completo concluído no BayGym',
-    emoji: '👊',
+    description: 'Primeiro treino completo concluído no GymBay',
     accent: '#E63946',
   },
   {
     id: 'chip_verde',
     title: 'Chip Verde',
     description: '5+ séries válidas "Na Mosca" com ROM completa e RIR calibrado',
-    emoji: '💚',
     accent: '#10B981',
   },
   {
     id: 'precisao_lab',
     title: 'Precisão de Laboratório',
     description: 'Série de calibração de RIR concluída com segurança',
-    emoji: '🧪',
     accent: '#3B82F6',
   },
   {
     id: 'bateria_100',
     title: 'Bateria 100%',
     description: 'Sono e hidratação na meta no mesmo dia',
-    emoji: '🔋',
     accent: '#0EA5E9',
   },
   {
     id: 'escudo_recarga',
     title: 'Escudo de Recarga',
     description: 'Sessão de deload respeitada sem exagerar na carga',
-    emoji: '🛡️',
     accent: '#0284C7',
   },
   {
     id: 'calibracao_sensores',
     title: 'Calibração de Sensores',
     description: 'Sequência ativa de 7 dias de consistência',
-    emoji: '📡',
     accent: '#FF6B00',
   },
 ] as const;

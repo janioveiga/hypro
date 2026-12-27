@@ -1,3 +1,5 @@
+import {Expand} from '@/components/Expand';
+import {Choice} from '@/components/Choice';
 import { useState, lazy, Suspense } from 'react';
 import {
   ArrowLeft,
@@ -62,13 +64,13 @@ function ChoiceBoxes({ label, choices, value, onChange }: {
           }} /> Outro
         </label>
       </div>
-      {showOther && (
+      <Expand>{showOther && (
         <label className="block">Outro · {label}
           <input defaultValue={other} onChange={(event) => {
             onChange([...known, event.target.value].filter(Boolean).join(', '));
           }} />
         </label>
-      )}
+      )}</Expand>
     </fieldset>
   );
 }
@@ -292,14 +294,14 @@ export function OnboardingFlow() {
               </label>
               <label>
                 Sexo
-                <select
+                <Choice
                   value={p.sexo}
                   onChange={(e) => patch({ sexo: e.target.value as UserProfile['sexo'] })}
                 >
                   <option value="outro">Outro ou prefiro não informar</option>
                   <option value="feminino">Feminino</option>
                   <option value="masculino">Masculino</option>
-                </select>
+                </Choice>
               </label>
               <label>
                 Altura em centímetros
@@ -374,14 +376,14 @@ export function OnboardingFlow() {
             <section className="fields bay-card">
               <label>
                 Objetivo principal
-                <select
+                <Choice
                   required
                   value={GOALS.includes(p.objetivo_principal) ? p.objetivo_principal : 'Outro'}
                   onChange={(e) => patch({ objetivo_principal: e.target.value === 'Outro' ? '' : e.target.value })}
                 >
                   {GOALS.map((goal) => <option key={goal}>{goal}</option>)}
                   <option>Outro</option>
-                </select>
+                </Choice>
                 <small>Escolha o foco principal. Você pode registrar uma meta mais específica abaixo.</small>
               </label>
               {!GOALS.includes(p.objetivo_principal) && (
@@ -391,7 +393,7 @@ export function OnboardingFlow() {
               )}
               <label>
                 Experiência
-                <select
+                <Choice
                   value={p.nivel_experiencia}
                   onChange={(e) =>
                     patch({ nivel_experiencia: e.target.value as UserProfile['nivel_experiencia'] })
@@ -407,19 +409,18 @@ export function OnboardingFlow() {
                       {t}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </label>
               <label>
                 Minha meta
-                <input
-                  placeholder="Exemplo: treinar com regularidade"
-                  value={p.meta_objetivo?.descricao ?? ''}
-                  onChange={(e) => meta({ descricao: e.target.value })}
-                />
+                <Choice value={p.meta_objetivo?.descricao??''} onChange={e=>meta({descricao:e.target.value})}>
+                <option value="">Escolha uma meta</option>
+                {Array.from(new Set(['Treinar com regularidade','Aumentar a massa muscular','Reduzir a gordura corporal','Aumentar a força','Manter o peso','Melhorar a resistência',p.meta_objetivo?.descricao].filter((v):v is string=>!!v))).map(v=><option key={v} value={v}>{v}</option>)}
+                </Choice>
               </label>
               <label>
                 Prazo da meta (opcional)
-                <select value={p.meta_objetivo?.prazo_semanas ?? ''} onChange={(e) => {
+                <Choice value={p.meta_objetivo?.prazo_semanas ?? ''} onChange={(e) => {
                   const weeks = Number(e.target.value) || null;
                   meta({ prazo_semanas: weeks, data_alvo: weeks ? dateAfterWeeks(getTodayIsoLocal(), weeks) : null });
                 }}>
@@ -428,7 +429,7 @@ export function OnboardingFlow() {
                   {p.meta_objetivo?.prazo_semanas && !DEADLINES.includes(p.meta_objetivo.prazo_semanas) && (
                     <option value={p.meta_objetivo.prazo_semanas}>{p.meta_objetivo.prazo_semanas} semanas</option>
                   )}
-                </select>
+                </Choice>
               </label>
               <label>
                 Valor desejado
@@ -518,7 +519,7 @@ export function OnboardingFlow() {
                 <Check aria-hidden="true" className={`motion-safe:transition-transform ${p.usa_creatina ? 'scale-100 text-[var(--brand)]' : 'scale-0'}`} />
                 Uso creatina
               </button>
-              {p.usa_creatina && (
+              <Expand>{p.usa_creatina && (
                 <label>
                   Início do uso
                   <input
@@ -527,7 +528,7 @@ export function OnboardingFlow() {
                     onChange={(e) => patch({ data_inicio_creatina: e.target.value || null })}
                   />
                 </label>
-              )}
+              )}</Expand>
             </section>
             {assist && (
               <section className="bay-card p-5 space-y-3">

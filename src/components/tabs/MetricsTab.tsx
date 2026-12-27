@@ -239,7 +239,7 @@ export function MetricsTab() {
   const endDate = shortDate.format(new Date(todayIso));
 
   return (
-    <div className="metrics-dashboard mx-auto w-full max-w-[740px] space-y-3.5 p-2 pb-5 text-[#111318]">
+    <div className="metrics-dashboard mx-auto w-full space-y-3.5 p-2 pb-5 text-[#111318]">
       <header className="metrics-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
           <div className="flex items-center gap-2.5">

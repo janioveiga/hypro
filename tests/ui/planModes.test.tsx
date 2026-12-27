@@ -44,7 +44,8 @@ it('keeps a user-defined schedule through a local edit without calling Gemini', 
   click('Continuar');
   click('Montar meu treino');
   fireEvent.click((await screen.findAllByText('Adicionar treino'))[0]);
-  fill('Adicionar exercício', 'flexao_solo');
+  fireEvent.click(screen.getByRole('combobox',{name:/Adicionar exercício/}));
+  fireEvent.click(screen.getByRole('option',{name:/Flexão de Braços/}));
   fill('Séries', '4');
   click('Salvar plano');
   await waitFor(() => expect(s().activePlan?.versao).toBe(1));
@@ -53,6 +54,7 @@ it('keeps a user-defined schedule through a local edit without calling Gemini', 
       .series_validas_base
   ).toBe(4);
   click('Perfil');
+  await screen.findByLabelText('Idade em anos');
   fill('Idade em anos', '33');
   click('Editar metas e treinos');
   click('Salvar plano');

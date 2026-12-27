@@ -1,3 +1,4 @@
+import {Expand} from '@/components/Expand';
 import { Choice as Picker } from '@/components/Choice';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -215,7 +216,7 @@ export default function HistoryTab() {
           </div>)}
         </dl>
       )}
-      {editing && (
+      <Expand>{editing && (
         <form ref={editor} tabIndex={-1} key={editing.record.id} className="history-card history-editor" onSubmit={save} aria-label="Editar registro">
           <h2>Editar registro</h2>
           <div className="history-fields">{fieldsFor(editing)}</div>
@@ -225,7 +226,7 @@ export default function HistoryTab() {
             <button type="button" disabled={saving} onClick={() => setEditing(null)}>Cancelar</button>
           </div>
         </form>
-      )}
+      )}</Expand>
       {dates.map((date) => (
         <section key={date} className="history-day">
           <h2>{date === todayIso ? 'Hoje · ' : ''}{dateFormat.format(new Date(date))}</h2>

@@ -1,6 +1,7 @@
+import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
   Clock,
@@ -382,7 +383,7 @@ export const CardioTab: React.FC = () => {
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setRelation(opt.value)}
+                  aria-pressed={relation === opt.value} onClick={() => setRelation(opt.value)}
                   className={`min-h-[38px] px-3 py-1 rounded-xl border-2 border-[#111318] text-xs font-bold ${
                     relation === opt.value
                       ? 'bg-[var(--brand)] text-white'
@@ -482,7 +483,7 @@ export const CardioTab: React.FC = () => {
                 <button
                   key={mod}
                   type="button"
-                  onClick={() => setSelectedModality(mod)}
+                  aria-pressed={selectedModality === mod} onClick={() => setSelectedModality(mod)}
                   className={`min-h-[40px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-xs font-bold ${
                     selectedModality === mod
                       ? 'bg-[#FF6B00] text-white'
@@ -524,13 +525,13 @@ export const CardioTab: React.FC = () => {
           </button>
         </div>
 
-        {showAltForm && (
-          <form onSubmit={handleStartAlternative} className="space-y-3 pt-2 border-t-2 border-[#111318]">
+        <AnimatePresence>{showAltForm && (
+          <motion.form initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} onSubmit={handleStartAlternative} className="space-y-3 pt-2 border-t-2 border-[#111318]">
             <div className="space-y-1">
               <label htmlFor="alt-cardio-modality" className="text-xs font-bold block">
                 Modalidade
               </label>
-              <select
+              <Choice
                 id="alt-cardio-modality"
                 value={altModality}
                 onChange={(e) => setAltModality(e.target.value)}
@@ -541,7 +542,7 @@ export const CardioTab: React.FC = () => {
                     {m}
                   </option>
                 ))}
-              </select>
+              </Choice>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -564,7 +565,7 @@ export const CardioTab: React.FC = () => {
                 <label htmlFor="alt-cardio-intensity" className="text-xs font-bold block">
                   Intensidade
                 </label>
-                <select
+                <Choice
                   id="alt-cardio-intensity"
                   value={altIntensity}
                   onChange={(e) => setAltIntensity(e.target.value as CardioIntensity)}
@@ -575,7 +576,7 @@ export const CardioTab: React.FC = () => {
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </div>
             </div>
 
@@ -586,7 +587,7 @@ export const CardioTab: React.FC = () => {
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setAltImpact(opt.value)}
+                    aria-pressed={altImpact === opt.value} onClick={() => setAltImpact(opt.value)}
                     className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold ${
                       altImpact === opt.value
                         ? 'bg-[#111318] text-white'
@@ -607,8 +608,8 @@ export const CardioTab: React.FC = () => {
               <Play className="w-4 h-4 fill-current" />
               Iniciar cardio extra
             </button>
-          </form>
-        )}
+          </motion.form>
+        )}</AnimatePresence>
       </section>
 
       {/* Today's Completed Cardio Logs */}

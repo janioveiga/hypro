@@ -18,7 +18,7 @@ export function Welcome({
     <main className="start-v2 screen-in">
       <header>
         <span className="face-logo" aria-hidden="true" />
-        BayGym
+        GymBay
       </header>
       <div className="city intro-city">
         <Baymax3DCompanion level={1} mood="neutro" themeMode="turbo" />

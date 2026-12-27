@@ -1,3 +1,4 @@
+import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -413,7 +414,7 @@ export const SelfAssessmentTab: React.FC = () => {
               )}
             </button>
 
-            {showOptionalBody && (
+            <Expand>{showOptionalBody && (
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <p className="col-span-2 text-xs text-[#525866]">
                   Com poucos registros de peso, a revisão mantém a meta de calorias.
@@ -451,7 +452,7 @@ export const SelfAssessmentTab: React.FC = () => {
                   />
                 </div>
               </div>
-            )}
+            )}</Expand>
           </div>
 
           <button type="submit" className="bay-btn bay-btn-primary w-full text-sm">
@@ -500,7 +501,7 @@ export const SelfAssessmentTab: React.FC = () => {
           </div>
         </div>
 
-        {showTimeline && (
+        <Expand>{showTimeline && (
           <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
             {timelineRows.map((row) => (
               <div
@@ -598,7 +599,7 @@ export const SelfAssessmentTab: React.FC = () => {
               </div>
             ))}
           </div>
-        )}
+        )}</Expand>
       </section>
 
       {/* Operação Big Hero — Armor Tier & Badges */}

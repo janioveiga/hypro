@@ -1,3 +1,4 @@
+import {Expand} from '@/components/Expand';
 import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -359,18 +360,18 @@ export const MacrosTab: React.FC = () => {
       )}
 
       {/* Feedback / Error Banners */}
-      {feedback && (
+      <Expand>{feedback && (
         <div className="bay-card-sm bg-[#D1FAE5] text-[#064E3B] p-3 text-xs font-bold flex items-center justify-between gap-2">
           <span>{feedback}</span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="px-2 py-0.5 rounded bg-white border border-[#111318] text-[#111318]"
+            className="min-h-11 min-w-11 font-bold text-inherit"
           >
             OK
           </button>
         </div>
-      )}
+      )}</Expand>
       {errorMsg && (
         <div role="alert" className="bay-card-sm bg-[#FFE4E6] text-[#9F1239] p-3 text-xs font-bold">
           {errorMsg}

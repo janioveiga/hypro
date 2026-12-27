@@ -65,7 +65,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
 
   const handleTap = () => {
     bumpRef.current = 1.0;
-    setBumpCaption('Ba-la-la-la! 👊');
+    setBumpCaption('Ba-la-la-la!');
     onFistBump?.();
     window.setTimeout(() => {
       setBumpCaption(null);

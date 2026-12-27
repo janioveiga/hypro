@@ -1,3 +1,4 @@
+import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -70,6 +71,12 @@ export const WorkoutTab: React.FC = () => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const swapDialogRef = useRef<HTMLDialogElement | null>(null);
 
+  const closeSwap=()=>{
+    const dialog=swapDialogRef.current;
+    if(!dialog?.animate||reducedMotion)return setSwapTarget(null)
+    const anim=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(14px)'}],{duration:360,easing:'ease-in-out'})
+    anim.onfinish=()=>setSwapTarget(null)
+  }
   useEffect(() => {
     if (!activeWorkoutSession || activeWorkoutSession.status !== 'in_progress') return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -297,7 +304,7 @@ export const WorkoutTab: React.FC = () => {
         <h1>{effectiveSession?.nome.split('—').at(-1)?.trim() || 'Dia de descanso'}</h1>
         {effectiveSession ? (
           <p>
-            {orderedCards.length} exercícios · {effectiveSession.duracao_alvo_min} minutos previstos
+            {orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
             {elapsedWorkoutMin !== null && <> · {elapsedWorkoutMin} minutos de treino</>}
           </p>
         ) : (
@@ -534,7 +541,7 @@ export const WorkoutTab: React.FC = () => {
                     </div>
 
                     {/* Strictly Objective Clinical 3D Viewer / Anatomical Fallback */}
-                    {show3d && (
+                    <Expand>{show3d && (
                       <Exercise3DViewer
                         exercicioId={executedId}
                         nome={displayName}
@@ -545,7 +552,7 @@ export const WorkoutTab: React.FC = () => {
                         cues={catEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
                         compact
                       />
-                    )}
+                    )}</Expand>
 
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -621,7 +628,7 @@ export const WorkoutTab: React.FC = () => {
       <dialog
         ref={swapDialogRef}
         aria-labelledby="swap-dialog-title"
-        onClose={() => setSwapTarget(null)}
+        onCancel={e=>{e.preventDefault();closeSwap()}} onClose={() => setSwapTarget(null)}
         className="p-0"
       >
         {swapTarget && (
@@ -637,7 +644,7 @@ export const WorkoutTab: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setSwapTarget(null)}
+                onClick={closeSwap}
                 aria-label="Fechar seleção de exercício"
                 className="w-10 h-10 rounded-xl border-2 border-[#111318] bg-white flex items-center justify-center"
               >
@@ -658,7 +665,7 @@ export const WorkoutTab: React.FC = () => {
                         item.exercicio_id,
                         'Troca pontual pelo usuário na sessão'
                       );
-                      setSwapTarget(null);
+                      closeSwap();
                     }}
                     className="w-full text-left p-3 rounded-xl border-2 border-[#111318] bg-white hover:bg-[#F5F6FA] transition-colors flex items-center justify-between gap-2"
                   >

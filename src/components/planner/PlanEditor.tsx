@@ -1,3 +1,4 @@
+import {Choice} from '@/components/Choice';
 import { useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { EXERCISE_CATALOG } from '@/core/catalog/exerciseCatalog';
@@ -245,7 +246,7 @@ export function PlanEditor({
                     ))}
                     <label className="block space-y-1 text-sm font-semibold">
                       <span>Adicionar exercício</span>
-                      <select
+                      <Choice
                         className="bay-input w-full"
                         value=""
                         onChange={(event) => {
@@ -270,7 +271,7 @@ export function PlanEditor({
                             {exercise.nome}
                           </option>
                         ))}
-                      </select>
+                      </Choice>
                     </label>
                     <button
                       type="button"
@@ -342,7 +343,7 @@ export function PlanEditor({
           </details>
           <label className="block space-y-1 text-sm font-semibold">
             <span>Nível de atividade habitual</span>
-            <select
+            <Choice
               className="bay-input w-full"
               value={activityIndex}
               onChange={(event) => {
@@ -355,7 +356,7 @@ export function PlanEditor({
                   {level.label}
                 </option>
               ))}
-            </select>
+            </Choice>
           </label>
           {estimation && (
             <dl className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-4 text-sm sm:grid-cols-2">

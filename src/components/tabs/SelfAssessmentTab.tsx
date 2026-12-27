@@ -20,42 +20,36 @@ import { useBayGymStore } from '@/state/useBayGymStore';
 
 const FATIGUE_ANCHORS: Array<{
   score: 1 | 2 | 3 | 4 | 5;
-  emoji: string;
   title: string;
   desc: string;
   bg: string;
 }> = [
   {
     score: 1,
-    emoji: '🚀',
     title: 'Energia máxima',
     desc: 'Recuperei toda a energia',
     bg: '#D1FAE5',
   },
   {
     score: 2,
-    emoji: '😊',
     title: 'Disposto / normal',
     desc: 'Rotina tranquila, boa disposição',
     bg: '#DBEAFE',
   },
   {
     score: 3,
-    emoji: '😐',
     title: 'Cansaço moderado',
     desc: 'Controlável durante a sessão',
     bg: '#FEF3C7',
   },
   {
     score: 4,
-    emoji: '😮‍💨',
     title: 'Fadiga alta',
     desc: 'Corpo pesado / recuperação lenta',
     bg: '#FFEDD5',
   },
   {
     score: 5,
-    emoji: '🪫',
     title: 'Exaustão severa',
     desc: 'Sinal forte de sobrecarga',
     bg: '#FEE2E2',
@@ -164,7 +158,7 @@ export const SelfAssessmentTab: React.FC = () => {
       fadiga_1_5: fatigue,
       nota_excecao_tipo: exceptionType,
       nota_excecao_texto: exceptionText.trim() || null,
-      creatina_tomada: creatineTaken,
+      creatina_tomada: userProfile?.usa_creatina ? creatineTaken : null,
       peso_jejum_kg: parsedWeight !== null && Number.isFinite(parsedWeight) ? parsedWeight : null,
       cintura_cm: parsedWaist !== null && Number.isFinite(parsedWaist) ? parsedWaist : null,
     });
@@ -322,7 +316,7 @@ export const SelfAssessmentTab: React.FC = () => {
           </div>
 
           {/* Creatine Daily Check Pill Toggle */}
-          <div className="p-3.5 rounded-2xl bg-[#F5F6FA] border-2 border-[#111318] space-y-2">
+          {userProfile?.usa_creatina && <div className="p-3.5 rounded-2xl bg-[#F5F6FA] border-2 border-[#111318] space-y-2">
             <button
               type="button"
               role="switch"
@@ -354,6 +348,8 @@ export const SelfAssessmentTab: React.FC = () => {
               </details>
             )}
           </div>
+
+          }
 
           {/* Structured Exception Tag + Note */}
           <div className="space-y-2">
@@ -645,7 +641,7 @@ export const SelfAssessmentTab: React.FC = () => {
                   unlocked ? 'bg-white' : 'bg-slate-100 opacity-60'
                 }`}
               >
-                <span className="text-xl leading-none mt-0.5">{badge.emoji}</span>
+                <Award aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand)]" />
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-tight flex items-center gap-1">
                     {badge.title}

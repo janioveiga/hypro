@@ -312,11 +312,25 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     );
   }, [reps, rir, rom, countsCurrentRest, timerMetrics, currentSlot.restSeg, proximityTarget]);
 
+  const persistFinishedRest = async () => {
+    const timer = useBayGymStore.getState().activeTimer;
+    if (!timer || timer.kind !== 'workout_rest' || !timer.ref_id.startsWith(timerPrefix)) return;
+    const index = Number(timer.ref_id.slice(timerPrefix.length));
+    const existing = useBayGymStore.getState().setLogs.find((item) => item.exercise_execution_id === execution.id && item.set_index === index);
+    if (existing) {
+      const slot = slots.find((item) => item.setIndex === index);
+      await logSet({ ...existing, descanso_real_seg: computeElapsedTimerSec(timer, new Date().toISOString()).elapsedSec }, {
+        rirMin: proximityTarget.rirMin, rirMax: proximityTarget.rirMax, restSeg: slot?.restSeg ?? currentSlot.restSeg,
+      });
+    }
+  };
+
   const handleStartSet = async () => {
     if (timerTransition.current) return;
     timerTransition.current = true;
     setPhase('executing');
     try {
+      await persistFinishedRest();
       await startSetTimer(execution.id, currentSlot.setIndex, 45);
       setRestSnapshot(null);
     } catch (error) {
@@ -541,7 +555,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
           <button
             type="button"
-            onClick={() => clearActiveTimer()}
+            onClick={async () => { await persistFinishedRest(); await clearActiveTimer(); }}
             className="bay-btn bay-btn-soft text-xs px-3 min-h-[38px]"
           >
             Encerrar descanso

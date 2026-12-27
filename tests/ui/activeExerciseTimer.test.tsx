@@ -76,6 +76,12 @@ it('restores the timed set and persists its original execution and elapsed rest 
     started_at: startedAt,
     finished_at: finishedAt,
     tempo_execucao_serie_seg: 34,
-    descanso_real_seg: 26,
+    descanso_real_seg: null,
   });
+  vi.setSystemTime(new Date('2027-01-04T12:01:14.000Z'));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar descanso' }));
+  });
+  expect(useBayGymStore.getState().setLogs[0].descanso_real_seg).toBe(40);
+  expect((await repo.getAllSetLogs())[0].descanso_real_seg).toBe(40);
 }, 15_000);

@@ -1,16 +1,28 @@
 /* Leave room for the popover outside the vertical navigation. */
 @media (min-width: 900px) and (min-height: 541px) {
-  body .rail { overflow: visible; max-height: none; }
-  body .rail .flyout { top: 120px; bottom: auto; max-height: calc(100dvh - 164px); overflow: auto; }
+  body .rail {
+    overflow: visible;
+    max-height: none;
+  }
+  body .rail .flyout {
+    top: 120px;
+    bottom: auto;
+    max-height: calc(100dvh - 164px);
+    overflow: auto;
+  }
 }
 
 /* In a short landscape viewport the bottom bar used to cover the first plot. */
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
   body .shell {
     --side: calc(env(safe-area-inset-left) + 8px);
-    padding: 0 max(12px,env(safe-area-inset-right)) 22px calc(86px + var(--side));
+    padding: 0 max(12px, env(safe-area-inset-right)) 22px
+      calc(86px + var(--side));
   }
-  body .shell .appbar { position: static; padding-block: max(4px,env(safe-area-inset-top)) 4px; }
+  body .shell .appbar {
+    position: static;
+    padding-block: max(4px, env(safe-area-inset-top)) 4px;
+  }
   body .shell .rail {
     top: max(env(safe-area-inset-top), 6px);
     left: var(--side);
@@ -31,9 +43,12 @@
     gap: 2px;
     font-size: 11px;
     min-height: 0;
-    letter-spacing: -.2px;
+    letter-spacing: -0.2px;
   }
-  body .rail > button svg { width: 19px; height: 19px; }
+  body .rail > button svg {
+    width: 19px;
+    height: 19px;
+  }
   body .rail .flyout {
     inset: auto auto 50% calc(100% + 10px);
     translate: 0 50%;
@@ -41,16 +56,395 @@
     max-height: 90dvh;
     overflow-y: auto;
   }
-  body .rail .flyout button { justify-content: center; flex-direction: column; padding: 4px; }
-  body main[data-view="metricas"] { margin-top: 0; }
+  body .rail .flyout button {
+    justify-content: center;
+    flex-direction: column;
+    padding: 4px;
+  }
+  body main[data-view="metricas"] {
+    margin-top: 0;
+  }
 }
 @media (max-height: 319px) and (orientation: landscape) {
-  body .shell .rail > button svg { display: none; }
+  body .shell .rail > button svg {
+    display: none;
+  }
 }
 @media (max-width: 559px) and (orientation: landscape) {
-  body .appbar { position: static; }
-  body .rail .flyout { max-height: calc(100dvh - 92px); overflow-y: auto; }
+  body .appbar {
+    position: static;
+  }
+  body .rail .flyout {
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
+  }
 }
 @media (min-width: 900px) and (max-height: 730px) {
-  body .shell .rail button { min-height: 0; }
+  body .shell .rail button {
+    min-height: 0;
+  }
+}
+
+:root {
+  --paper: #f6f7fa;
+  --surface: #fff;
+  --ink: #141720;
+  --line: #e5e8ee;
+  --muted-ink: #515766;
+  --gap: clamp(12px, 1.5vw, 20px);
+  --soft-shadow: 0 3px 0 #19204009, 0 5px 18px #19204006;
+  --accent: #177aff;
+  --curve: cubic-bezier(0.23, 0.82, 0.27, 1);
+}
+:root[data-scheme="dark"] {
+  --paper: #000;
+  --surface: #141416;
+  --ink: #fff;
+  --line: #313136;
+  --muted-ink: #c4c6cf;
+  --soft-shadow: 0 3px 0 #ffffff0b;
+}
+html body {
+  font-weight: 570;
+}
+body :is(button, summary, .font-medium, .font-normal) {
+  font-weight: 680;
+}
+body
+  :is(
+    p,
+    small,
+    .text-xs,
+    label,
+    .history-summary dt,
+    .metric-values,
+    .metrics-legend
+  ) {
+  font-weight: 600;
+}
+body :is(.font-bold, .bay-btn, .rail button, strong) {
+  font-weight: 760;
+}
+body .shell .font-display {
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+body
+  :is(
+    .bay-card,
+    .bay-card-sm,
+    .fields,
+    .exercise,
+    .history-card,
+    .metrics-card,
+    .day-cards button,
+    .preferences section,
+    .gb-options,
+    .modes button,
+    .plans > div,
+    dialog
+  ) {
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--soft-shadow);
+  background-color: var(--surface);
+}
+body .shell main > * + * {
+  margin-block-start: var(--gap);
+}
+body :is(.day-cards, .history-summary, .history-day, .history-tab) {
+  gap: var(--gap);
+}
+body
+  :is(
+    .gb-trigger,
+    .bay-input,
+    .flow input,
+    .flow textarea,
+    .preferences input,
+    .history-fields input:not([type="checkbox"])
+  ) {
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
+  border-radius: 15px;
+}
+body .appbar button:not(.profile),
+body .session summary,
+body .bay-btn.bay-btn-soft {
+  border: 0;
+  box-shadow: none;
+}
+body .appbar button:not(.profile) {
+  background: var(--surface);
+}
+body .shell .rail {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    0 0 24px #1623400e,
+    0 3px 0 #1623400a;
+}
+body .rail > button:not([aria-current]):not([data-selected="true"]) {
+  color: var(--muted-ink);
+}
+body .rail > button:not([aria-current]):not([data-selected="true"]):hover {
+  background: var(--tint);
+  color: var(--brand);
+}
+body .rail .routine:not([data-selected="true"]) {
+  border: 0;
+  background: var(--tint);
+}
+body .rail .routine:not([data-selected="true"]) svg {
+  color: var(--brand);
+}
+body .rail .flyout {
+  box-shadow: 0 16px 50px #0002;
+}
+body .session {
+  background: linear-gradient(
+    120deg,
+    var(--solid),
+    color-mix(in srgb, var(--solid) 80%, #000)
+  );
+  box-shadow: none;
+}
+body .gb-focus {
+  gap: var(--gap);
+}
+body .gb-week footer {
+  font-weight: 650;
+}
+body .gb-score circle:nth-child(2) {
+  stroke: var(--accent);
+}
+body .gb-week button svg {
+  background-color: var(--solid);
+}
+body .gb-score strong {
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+}
+body .gb-week button:disabled {
+  opacity: 0.72;
+}
+body .day-cards button {
+  min-width: 0;
+}
+body :is(.day-cards span, .exercise-row p, .profile small) {
+  font-weight: 640;
+}
+body .history-summary .history-card {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 16px;
+}
+body .history-summary dd {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+body .metrics-header .metrics-range,
+body .metrics-grid .metrics-card {
+  box-shadow: var(--soft-shadow);
+}
+body .metrics-header .metrics-range {
+  background: var(--surface);
+}
+body .metrics-card .metrics-chart {
+  background: var(--paper);
+}
+body .metrics-grid .metrics-icon {
+  background: var(--tint);
+}
+body .shell .rail .routine[data-selected="true"] {
+  border: 0;
+  background: transparent;
+}
+@media (min-width: 900px) and (min-height: 541px) {
+  body .shell .rail {
+    padding: 12px;
+  }
+  body .shell .rail > button {
+    min-height: 52px;
+  }
+  body .shell .rail .routine {
+    min-height: 56px;
+  }
+}
+@media (max-width: 430px) {
+  body .day-cards {
+    gap: 8px;
+  }
+  body .day-cards button {
+    padding: 12px 9px;
+    border-radius: 20px;
+  }
+  body .gb-week footer {
+    gap: 6px;
+  }
+}
+
+/* A tab always paints at its destination, even if animation is interrupted. */
+@keyframes enter-screen {
+  from {
+    opacity: 0.72;
+    translate: 0 7px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+main[data-view] {
+  animation: enter-screen var(--motion) var(--curve);
+}
+body .gb-appearance .motion-label {
+  margin-top: 16px;
+}
+body .gb-appearance .motion-hint {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--muted-ink);
+  margin-top: -8px;
+}
+body .preferences .gb-modes {
+  gap: 2px;
+  background: var(--paper);
+}
+body .preferences .gb-modes button {
+  border: 0;
+  min-width: 0;
+}
+body .preferences .gb-modes button[aria-pressed="true"] {
+  color: var(--brand);
+}
+body .gb-colors button[aria-pressed="true"] i {
+  outline-color: var(--brand);
+}
+body .gb-colors button i svg {
+  filter: drop-shadow(0 1px 2px #0008);
+  stroke-width: 3;
+}
+body .metrics-chart .metrics-bar {
+  animation-duration: var(--motion);
+  transition-duration: var(--motion);
+}
+body
+  :is(
+    .metrics-card,
+    .day-cards button,
+    .activity-success,
+    .gb-modes i,
+    .nav-marker
+  ) {
+  transition-property: color, background-color, box-shadow;
+}
+:root[data-motion="ultra"] .metrics-day .metrics-bar {
+  animation-delay: calc(var(--step, 0) * 14ms);
+}
+:root[data-motion="ultra"] .metrics-icon {
+  background: var(--accent);
+  color: #fff;
+}
+:root[data-motion="ultra"] .day-cards i {
+  color: var(--brand);
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after,
+:root[data-motion="off"] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+body dialog[open]:has(.preferences) {
+  background: var(--paper);
+}
+body .preferences > div:first-child,
+body .preferences button[aria-label="Fechar configurações"] {
+  border: none;
+}
+body .preferences .gb-modes i {
+  background: var(--surface);
+}
+body .session .plans summary {
+  min-height: 44px;
+  padding: 5px 14px;
+}
+body .session h1 {
+  margin-top: 12px;
+  text-wrap: balance;
+}
+body .session p {
+  margin-top: 6px;
+}
+body .exercise > .inline-flex.border,
+body .bay-pill,
+body .history-exercise {
+  border-width: 0;
+}
+body .exercise-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+body .exercise-list > .exercise {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body .exercise-list > .exercise > * {
+  margin-block: 0;
+}
+body .exercise-list > .exercise > .inline-flex {
+  align-self: start;
+}
+body .exercise-list > .exercise > .exercise-tools {
+  margin-top: auto;
+}
+body .exercise-row h3 {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+body .exercise-row > div {
+  min-width: 0;
+}
+body .exercise .sequence {
+  background: var(--tint);
+  color: var(--brand);
+  box-shadow: none;
+}
+body .exercise-row .bay-btn {
+  flex-shrink: 0;
+}
+@media (min-width: 1160px) {
+  body .exercise-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body .exercise-list > .exercise:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 520px) {
+  body .exercise-row {
+    flex-wrap: wrap;
+  }
+  body .exercise-row > div {
+    flex: 1 1 calc(100% - 60px);
+  }
+  body .exercise-row .bay-btn {
+    width: 100%;
+  }
+}
+body .shell .gb-focus {
+  padding: clamp(16px, 2vw, 24px);
+}
+body .shell .session {
+  border: 0;
+}
+body .metrics-grid .metrics-bar-missing {
+  border-color: var(--muted-ink);
 }

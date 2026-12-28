@@ -387,7 +387,7 @@ export const WorkoutTab: React.FC = () => {
       {effectiveSession && !showSummary && (
         <>
           {/* Exercise Cards */}
-          <div className="space-y-3">
+          <div className="exercise-list">
             {orderedCards.map(({ exec, prescribed }, idx) => {
               const executedId = exec?.substituted_exercicio_id ?? prescribed.exercicio_id;
               const catEx = getCatalogExercise(executedId);

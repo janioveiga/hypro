@@ -12,12 +12,20 @@ const colors = {
   Vermelho: ["#cf1640", "#ff7887", "#ff3448"],
 };
 const modes = { Claro: Sun, Escuro: Moon, Sistema: Monitor };
-type Pref = { color: keyof typeof colors; mode: keyof typeof modes; movement: Level };
+type Pref = {
+  color: keyof typeof colors;
+  mode: keyof typeof modes;
+  movement: Level;
+};
 let pref: Pref = { color: "Azul", mode: "Sistema", movement: "Máximo" };
 try {
   const p = JSON.parse(localStorage.getItem(key) ?? "null");
   if (p && Object.hasOwn(colors, p.color) && Object.hasOwn(modes, p.mode))
-    pref = { color: p.color, mode: p.mode, movement: levels.includes(p.movement) ? p.movement : "Máximo" };
+    pref = {
+      color: p.color,
+      mode: p.mode,
+      movement: levels.includes(p.movement) ? p.movement : "Máximo",
+    };
 } catch {
   /* defaults */
 }
@@ -97,18 +105,25 @@ export function Appearance() {
       <p className="motion-label">Animações</p>
       <div className="gb-modes" role="group" aria-label="Animações">
         {levels.map((level) => (
-          <button key={level} type="button" aria-pressed={p.movement === level}
-            onClick={() => save({ ...p, movement: level })}>
+          <button
+            key={level}
+            type="button"
+            aria-pressed={p.movement === level}
+            onClick={() => save({ ...p, movement: level })}
+          >
             {p.movement === level && <motion.i layoutId="motion-level" />}
             {level}
           </button>
         ))}
       </div>
       <p className="motion-hint" aria-live="polite">
-        {effective !== p.movement ? "O dispositivo pediu menos movimento. As animações estão desativadas."
-          : effective === "Mínimo" ? "As telas mudam sem animações."
-          : effective === "Máximo" ? "Transições suaves entre telas e registros."
-          : "Cartões em sequência, gráficos animados e comemorações completas."}
+        {effective !== p.movement
+          ? "O dispositivo pediu menos movimento. As animações estão desativadas."
+          : effective === "Mínimo"
+            ? "As telas mudam sem animações."
+            : effective === "Máximo"
+              ? "Transições suaves entre telas e registros."
+              : "Cartões em sequência, gráficos animados e comemorações completas."}
       </p>
       {error && (
         <p role="alert">Não foi possível guardar a aparência neste aparelho.</p>

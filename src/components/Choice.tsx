@@ -1,4 +1,4 @@
-import { easing, motionMs } from '@/components/movement';
+import { timing, shift, easing, motionMs } from '@/components/movement';
 import {
   Children,
   isValidElement,
@@ -91,7 +91,7 @@ export function Choice({
         { backgroundColor: "var(--surface)" },
       ],
       {
-        duration: motionMs(), easing,
+        duration: motionMs("data"), easing,
       },
     );
     change(o.value);
@@ -165,9 +165,10 @@ export function Choice({
             role="listbox"
             id={id}
             className={"gb-options " + (above ? "above" : "")}
-            initial={{ opacity: 0, y: above ? 8 : -8 }}
+            transition={timing("menu")}
+            initial={{ opacity: 0, y: above ? shift() : -shift() }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: above ? 8 : -8 }}
+            exit={{ opacity: 0, y: above ? shift() : -shift() }}
             onMouseDown={(e) => e.preventDefault()}
           >
             {options.map((o, i) => (

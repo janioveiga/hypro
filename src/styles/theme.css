@@ -886,7 +886,7 @@ body {
 .screen-in,
 .modes button,
 .flow section {
-  animation: arrive 0.32s ease-out;
+  animation: gb-fade var(--time-page) var(--curve);
 }
 @media (max-width: 600px) {
   .modes {
@@ -1111,7 +1111,7 @@ body {
   height: 8px;
   border-radius: 9px;
   background: var(--tone);
-  animation: fill-in 0.6s ease-out;
+  animation: fill-in var(--time-data) var(--curve);
   transform-origin: left;
 }
 @keyframes fill-in {
@@ -1390,7 +1390,7 @@ dialog .border-2 {
   border-radius: 3px;
 }
 .medal svg {
-  animation: win-in 0.75s cubic-bezier(0.32, 1.72, 0.55, 1);
+  animation: gb-fade var(--time-win) var(--curve);
   filter: drop-shadow(0 5px 4px #f4a20920);
 }
 @keyframes win-in {
@@ -1436,7 +1436,7 @@ dialog .border-2 {
   position: absolute;
   top: 2px;
   right: 4px;
-  animation: rise 1.6s ease-out 2;
+  animation: rise var(--time-win) var(--curve);
 }
 @keyframes rise {
   from {

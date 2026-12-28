@@ -1,4 +1,4 @@
-import { motionMs } from '@/components/movement';
+import { exitMenu, motionMs } from '@/components/movement';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -67,8 +67,8 @@ export const SeasonRecapModal: React.FC = () => {
         }
       }
     } else if (dialog.open) {
-      if(dialog.animate && motionMs() > 0){
-        const exit=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px)'}],{duration:motionMs(),easing:'cubic-bezier(.23,.82,.27,1)'})
+      if(typeof dialog.animate === 'function' && motionMs() > 0){
+        const exit=exitMenu(dialog)
         exit.onfinish=()=>dialog.close()
         return ()=>exit.cancel()
       }

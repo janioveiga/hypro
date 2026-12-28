@@ -1,4 +1,4 @@
-import { useMotionLevel } from '@/components/movement';
+import { timing, useMotionLevel } from '@/components/movement';
 import { motion } from 'framer-motion';
 
 export function WorkoutMedal() {
@@ -17,7 +17,7 @@ export function WorkoutMedal() {
               rotate: 300 + i * 23,
               opacity: [0, 1, 1, 0],
             }}
-            transition={{ duration: 1.9, delay: (i % 6) * 0.06, ease: 'easeOut' }}
+            transition={timing('win')}
             style={{ background: ['#fe575b', '#ffba2d', '#426afa', '#00bc99', '#895ce6'][i % 5] }}
           />
         ))}

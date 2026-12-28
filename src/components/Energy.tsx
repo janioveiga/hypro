@@ -1,3 +1,4 @@
+import { DataFade } from "./DataFade";
 import { useShowCalories } from './CaloriePreference';
 import { memo, useMemo, useState } from 'react';
 import { Flame } from 'lucide-react';
@@ -94,7 +95,7 @@ function EnergyRow({
         <span className="energy-body">
           <span className="energy-line">
             <span>{label}</span>
-            <strong>{status}</strong>
+            <strong><DataFade value={status}/></strong>
           </span>
           {day && (
             <span className="energy-line energy-caption">

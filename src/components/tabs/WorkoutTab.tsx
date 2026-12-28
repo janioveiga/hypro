@@ -1,5 +1,5 @@
 import { useExerciseDrag } from './useExerciseDrag';
-import { motionMs, useMotionOff } from '@/components/movement';
+import { exitMenu, celebration, timing, shift, useMotionOff } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -72,8 +72,8 @@ export const WorkoutTab: React.FC = () => {
 
   const closeSwap=()=>{
     const dialog=swapDialogRef.current;
-    if(!dialog?.animate||reducedMotion)return setSwapTarget(null)
-    const anim=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(14px)'}],{duration:motionMs(),easing:'cubic-bezier(.23,.82,.27,1)'})
+    if(!dialog?.animate)return setSwapTarget(null)
+    const anim=exitMenu(dialog)
     anim.onfinish=()=>setSwapTarget(null)
   }
   useEffect(() => {
@@ -352,9 +352,9 @@ export const WorkoutTab: React.FC = () => {
       {showSummary && activeWorkoutSession?.status === 'completed' && (
         <motion.section
           ref={summaryRef}
-          initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+          initial={reducedMotion ? {opacity:0} : { opacity: 0, y: shift(), scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: reducedMotion ? 0 : 0.35 }}
+          transition={celebration()}
           role="status"
           aria-live="polite"
           className="win-panel rounded-3xl border border-[#dce6f5] bg-white p-5 shadow-sm"
@@ -440,8 +440,9 @@ export const WorkoutTab: React.FC = () => {
                 <motion.article
                   key={prescribed.exercicio_id}
                   {...drag.props(idx,displayName)}
-                  layout
-                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                  layout={reducedMotion ? false : 'position'}
+                  layoutId={reducedMotion ? undefined : 'exercise-' + prescribed.exercicio_id}
+                  transition={timing('snap')}
                   className={`bay-card exercise p-4 space-y-2 ${isDisabled ? 'opacity-65 bg-slate-100' : ''}`}
                 >
                   <div className="exercise-row">

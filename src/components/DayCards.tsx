@@ -1,3 +1,4 @@
+import { DataFade } from "./DataFade";
 import {useRef} from 'react';
 import {useSequence} from './movement';
 import { Droplets, MoonStar, Utensils } from 'lucide-react';
@@ -53,7 +54,7 @@ export function DayCards() {
           </i>
           <b>{label}</b>
           <span>
-            {value == null ? 'Sem registro' : <><strong>{fmt(value)}</strong> de {fmt(goal)} <span className="habit-unit">{unit}</span></>}
+            {value == null ? 'Sem registro' : <><strong><DataFade value={fmt(value)}/></strong> de <DataFade value={fmt(goal)}/> <span className="habit-unit">{unit}</span></>}
           </span>
           <div>
             <div

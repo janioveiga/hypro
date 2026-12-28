@@ -1,6 +1,7 @@
 import {Expand} from '@/components/Expand';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { timing, useMotionOff } from '@/components/movement';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -89,6 +90,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
   const executedExId = execution.substituted_exercicio_id ?? execution.exercicio_id;
   const catalogEx = getCatalogExercise(executedExId);
+  const simple = useMotionOff();
   const displayName = catalogEx?.nome ?? prescribed.nome;
   const primaryGroup = catalogEx?.grupo_primario ?? prescribed.grupo_primario;
   const synergists = catalogEx?.grupos_sinergistas ?? prescribed.grupos_sinergistas;
@@ -466,8 +468,10 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   return (
     <motion.fieldset
       disabled={saving}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+      layoutId={simple ? undefined : 'exercise-' + prescribed.exercicio_id}
+      initial={simple ? {opacity:0} : false}
+      animate={{ opacity: 1 }}
+      transition={timing('container')}
       className="exercise-runner min-w-0 space-y-3.5 pb-6"
     >
       {/* Top Runner Header */}
@@ -557,7 +561,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       {/* Persistent Rest Banner (continues counting across screen locks & while filling form!) */}
       {phase !== 'executing' && isRestTimerActive && timerMetrics && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
+          initial={{ opacity: 0, scale: simple ? 1 : 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           className={`bay-card-sm p-3.5 flex items-center justify-between gap-3 ${
             timerMetrics.exceededSec > 0 ? 'bg-[#FEF3C7]' : 'bg-[#D1FAE5]'

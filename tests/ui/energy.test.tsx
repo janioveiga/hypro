@@ -6,6 +6,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from '@testing-library/react';
 import { EnergyToday } from '@/components/Energy';
 import { MetricsTab } from '@/components/tabs/MetricsTab';
@@ -56,7 +57,7 @@ afterEach(() => {
   cleanup();
   useBayGymStore.setState(base);
 });
-it('updates the balance on Hoje and explains which energy is counted', () => {
+it('updates the balance on Hoje and explains which energy is counted', async () => {
   useBayGymStore.setState({
     todayIso: date,
     todayMeals: [meal],
@@ -67,7 +68,7 @@ it('updates the balance on Hoje and explains which energy is counted', () => {
   expect(screen.getByText('Falta o peso')).toBeVisible();
   expect(screen.getByText('Consumidas 430')).toBeVisible();
   act(() => useBayGymStore.setState({ recentCheckins: [weight] }));
-  expect(screen.getByText('280 calorias')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('280 calorias')).toBeVisible());
   expect(screen.getByText('Gastas 150')).toBeVisible();
   fireEvent.click(screen.getByText('Saldo estimado de hoje'));
   expect(screen.getByText(/gasto em repouso/)).toBeVisible();
@@ -75,7 +76,7 @@ it('updates the balance on Hoje and explains which energy is counted', () => {
   act(() =>
     useBayGymStore.setState({ todayMeals: [{ ...meal, calorias_kcal: 100 }] }),
   );
-  expect(screen.getByText('-50 calorias')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('-50 calorias')).toBeVisible());
 });
 it('filters the calorie history by period and allows earlier days without losing records', () => {
   useBayGymStore.setState({

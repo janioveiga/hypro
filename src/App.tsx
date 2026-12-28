@@ -5,7 +5,7 @@ import {
   MotionConfig,
   motion,
 } from "framer-motion";
-import { motionMs, useMotionOff, useMotionLevel } from "@/components/movement";
+import { motionMs, timing, shift, systemReduced, useMotionLevel } from "@/components/movement";
 import { History } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
 import { EnergyToday } from "@/components/Energy";
@@ -144,14 +144,14 @@ export const App: React.FC = () => {
   return (
     <MotionConfig
       reducedMotion={reduced ? "always" : "never"}
-      transition={{ duration: motionMs() / 1000, ease: [0.23, 0.82, 0.27, 1] }}
+      transition={timing("expand")}
     >
       {isSignedOut() ? <AccountPicker /> : <ActiveAccount />}
     </MotionConfig>
   );
 };
 function useMounted(open: boolean) {
-  const off = useMotionOff();
+  const off = systemReduced();
   const [keep, set] = useState(open);
   useEffect(() => {
     if (open) {
@@ -159,7 +159,7 @@ function useMounted(open: boolean) {
       return;
     }
     if (off) { set(false); return; }
-    const id = setTimeout(() => set(false), motionMs() + 50);
+    const id = setTimeout(() => set(false), motionMs("menu") + 50);
     return () => clearTimeout(id);
   }, [open, off]);
   return open || keep;
@@ -313,9 +313,10 @@ const ActiveAccount: React.FC = () => {
         <AnimatePresence>
           {menu && (
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: shift() }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
+              exit={{ opacity: 0, y: shift() }}
+              transition={timing("menu")}
               className="flyout"
               id="daily-menu"
             >
@@ -330,6 +331,7 @@ const ActiveAccount: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={timing("menu")}
             className="shade"
             onClick={() => setMenu(false)}
           />
@@ -353,9 +355,9 @@ const ActiveAccount: React.FC = () => {
           <AnimatePresence>
             {expanded && (
               <motion.section
-                initial={{ height: 0, opacity: 0 }}
+                initial={{ height: shift() ? 0 : "auto", opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
+                exit={{ height: shift() ? 0 : "auto", opacity: 0 }}
                 className="hangar"
                 aria-label="Companheiro Baymax"
               >

@@ -496,6 +496,7 @@ body #root .shell .rail > button > svg { display: block; width: 20px; height: 20
 body #root :is(.gb-week button,button.gb-trigger,button[aria-haspopup])::after {content:none}
 .exercise-list > article {user-select:none;-webkit-touch-callout:none}
 .exercise-list > article.drag-source {opacity:.22!important}
+.exercise-list > article.drag-settling {opacity:0!important;pointer-events:none}
 body .drag-copy {opacity:.94!important;box-shadow:0 14px 36px #0003!important}
 .exercise-list > article[data-drop] {position:relative}
 .exercise-list > article[data-drop]::before {
@@ -522,4 +523,34 @@ body .drag-copy {opacity:.94!important;box-shadow:0 14px 36px #0003!important}
  body #root .flow .plan-editor {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
  body #root .flow .plan-editor > * {margin-block:0;min-width:0}
  body #root .flow .plan-editor > :not(section) {grid-column:1/-1}
+}
+
+/* The same interaction tokens drive WAAPI, Motion and the native controls. */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(var(--menu-offset)); }
+}
+:root[data-motion] body button:not(.drag-copy *) {
+  transition-property: scale, color, background-color, box-shadow;
+  transition-duration: var(--time-press), var(--time-data), var(--time-data), var(--time-data);
+  transition-timing-function: var(--curve);
+}
+:root[data-motion] body button:active:enabled {
+  scale: var(--press-scale);
+}
+body .bay-btn:active:not(:disabled) { transform: none; }
+:root[data-motion="light"] body .day-cards button:hover { transform: none; }
+body main .screen-in { animation: none; }
+body .day-cards div div { transition: width var(--time-data) var(--curve); }
+:root[data-motion="light"] :is(.wave,.bubbles i,.notice-art span,.day-cards div div,.metrics-bar) {
+  animation: none;
+  transition: none;
+}
+:root[data-motion="light"] .choice-boxes input::before {
+  transition: none;
+}
+/* Do not interpolate a second time on elements driven directly by Motion. */
+body :is(.exercise-list > article, .exercise-runner, .flyout, .gb-options, .shade,
+    .win-panel, .day-cards button, .activity-success, .notice-art, .hangar,
+    .origin-left, .water-screen div, .gb-week > div, .gb-week footer) {
+  transition-property: color, background-color, box-shadow;
 }

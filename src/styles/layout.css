@@ -289,7 +289,7 @@ body .shell .rail .routine[data-selected="true"] {
 @keyframes enter-screen {
   from {
     opacity: 0.25;
-    translate: 0 12px;
+
   }
   to {
     opacity: 1;
@@ -297,7 +297,7 @@ body .shell .rail .routine[data-selected="true"] {
   }
 }
 main[data-view]:not([data-transitioned]) {
-  animation: enter-screen var(--motion) var(--curve);
+  animation: enter-screen var(--time-page) var(--curve);
 }
 body .gb-appearance .motion-label {
   margin-top: 16px;
@@ -341,7 +341,7 @@ body
   transition-property: color, background-color, box-shadow;
 }
 :root[data-motion="ultra"] .metrics-day .metrics-bar {
-  animation-delay: calc(var(--step, 0) * 14ms);
+  animation-delay: min(48ms, calc(var(--step, 0) * 10ms));
 }
 :root[data-motion="ultra"] .metrics-icon {
   background: var(--accent);
@@ -653,9 +653,9 @@ body .ai-fields p[role="alert"] {
 /* Only the content changes. The rail and its live indicator stay interactive. */
 :root[data-page-transition] {
   view-transition-name: none;
-  --page-shift: 22px;
+
 }
-:root[data-page-transition="back"] { --page-shift: -22px; }
+
 :root[data-page-transition] main[data-view] {
   view-transition-name: gym-page;
   animation: none;
@@ -676,16 +676,16 @@ body .ai-fields p[role="alert"] {
   object-fit: none;
   object-position: left top;
   mix-blend-mode: normal;
-  animation: page-in var(--motion) var(--curve) both;
+  animation: page-in var(--time-page) var(--curve) both;
 }
 ::view-transition-old(gym-page) {
-  animation: page-out calc(var(--motion) * .52) ease-out both;
+  animation: page-out var(--time-page) var(--curve) both;
 }
 @keyframes page-out {
-  to { opacity: 0; translate: calc(-1 * var(--page-shift)) 0; }
+  35%, to { opacity: 0; }
 }
 @keyframes page-in {
-  from { opacity: 0; translate: var(--page-shift) 0; }
+  from, 35% { opacity: 0; }
 }
 
 /* Shared solid selections. The moving layer must stay behind the label. */

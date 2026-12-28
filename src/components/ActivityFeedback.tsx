@@ -1,4 +1,4 @@
-import { useMotionOff } from '@/components/movement';
+import { timing, shift, useMotionOff } from '@/components/movement';
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Droplets, Utensils, Moon, HeartPulse } from "lucide-react";
@@ -62,10 +62,11 @@ export function ActivityFeedback() {
     <AnimatePresence>
       {notice && (
         <motion.div
-          exit={{ opacity: 0, y: 12 }}
+          exit={{ opacity: 0, y: shift() }}
           role="status"
           aria-live="polite"
-          initial={reduced ? false : { opacity: 0, y: 16, scale: 0.95 }}
+          initial={reduced ? {opacity:0} : { opacity: 0, y: shift(), scale: 0.98 }}
+          transition={timing("menu")}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           key={notice.kind + notice.detail}
           data-notice={notice.kind}
@@ -75,9 +76,9 @@ export function ActivityFeedback() {
             animate={
               reduced
                 ? undefined
-                : { rotate: [0, -12, 12, 0], scale: [1, 1.15, 1] }
+                : { scale: [1, 1.05, 1] }
             }
-            transition={{ duration: 0.6 }}
+            transition={timing("win")}
             className="notice-art"
           >
             <Icon size={24} />

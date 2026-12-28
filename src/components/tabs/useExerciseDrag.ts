@@ -1,3 +1,4 @@
+import { easing, motionMs, shift } from '../movement';
 import {
   useEffect,
   useRef,
@@ -54,6 +55,7 @@ export function useExerciseDrag(
       px = x,
       py = y;
     let points: { x: number; y: number; index: number }[] = [];
+    let schedule = () => {};
     const scrollStart = window.scrollY;
     const timer = window.setTimeout(
       () => {
@@ -79,10 +81,15 @@ export function useExerciseDrag(
         document.body.append(ghost);
         source.classList.add('drag-source');
         source.setPointerCapture(pointerId);
+        schedule = () => {
+          if (!frame) frame = requestAnimationFrame(draw);
+        };
         function draw() {
+          frame = 0;
           if (!ghost) return;
           const edge = Math.min(72, innerHeight / 6);
           const step = py < edge ? -10 : py > innerHeight - edge ? 10 : 0;
+          const before = window.scrollY;
           if (step) window.scrollBy({ top: step, behavior: 'instant' });
           ghost.style.transform =
             'translate3d(' +
@@ -101,7 +108,7 @@ export function useExerciseDrag(
             if (to !== from)
               cards[to].dataset.drop = to < from ? 'before' : 'after';
           }
-          frame = requestAnimationFrame(draw);
+          if (step && window.scrollY !== before) schedule();
         }
         draw();
       },
@@ -111,11 +118,44 @@ export function useExerciseDrag(
       abort.abort();
       clearTimeout(timer);
       cancelAnimationFrame(frame);
-      source.classList.remove('drag-source');
       cards[to]?.removeAttribute('data-drop');
-      ghost?.remove();
-      stop.current = () => {};
-      if (ghost && save) void commit(from, to);
+      const copy = ghost;
+      let snap: Animation | undefined;
+      const cleanup = () => {
+        source.classList.remove('drag-source', 'drag-settling');
+        copy?.remove();
+        snap?.cancel();
+        stop.current = () => {};
+      };
+      stop.current = cleanup;
+      if (!copy || !save) return cleanup();
+      const saved = commit(from, to);
+      if (!shift() || !copy.animate) return cleanup();
+      // Keep the picked-up card under the finger until the list has committed.
+      // Measure its final slot, ignoring the list's own position animation.
+      source.classList.add('drag-settling');
+      void saved.then(() => {
+        if (!copy.isConnected) return;
+        frame = requestAnimationFrame(() => {
+          if (!copy.isConnected) return;
+          if (!source.isConnected || !shift()) return cleanup();
+          const dest = source.getBoundingClientRect();
+          const matrix = getComputedStyle(source).transform;
+          const offset = new DOMMatrixReadOnly(
+            matrix === 'none' ? undefined : matrix,
+          );
+          const x = dest.left - offset.m41;
+          const y = dest.top - offset.m42;
+          snap = copy.animate(
+            [
+              { transform: copy.style.transform },
+              { transform: 'translate3d(' + x + 'px,' + y + 'px,0)' },
+            ],
+            { duration: motionMs('snap'), easing, fill: 'forwards' },
+          );
+          snap.onfinish = cleanup;
+        });
+      });
     }
     stop.current = () => end();
     window.addEventListener(
@@ -124,6 +164,7 @@ export function useExerciseDrag(
         if (e.pointerId !== pointerId) return;
         px = e.clientX;
         py = e.clientY;
+        if (ghost) schedule();
         if (
           !ghost &&
           (Math.hypot(px - x, py - y) > 9 || scrollStart !== window.scrollY)

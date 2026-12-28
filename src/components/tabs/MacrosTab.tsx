@@ -1,4 +1,4 @@
-import { useListMotion } from '@/components/movement';
+import { timing, useListMotion } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -321,11 +321,11 @@ export const MacrosTab: React.FC = () => {
                 </div>
                 <div className="w-full h-3 rounded-full border-2 border-[#111318] bg-[#F5F6FA] overflow-hidden">
                   <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={{ type: 'spring', stiffness: 240, damping: 26 }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: pct / 100 }}
+                    transition={timing('data')}
                     className="h-full"
-                    style={{ backgroundColor: bar.color }}
+                    style={{ backgroundColor: bar.color, transformOrigin: "left" }}
                   />
                 </div>
               </div>

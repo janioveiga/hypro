@@ -1,4 +1,5 @@
-import { easing, motionMs } from "./movement";
+import { easing, motionMs, shift } from "./movement";
+const disclosures = new WeakMap<HTMLDetailsElement, Animation>();
 const reduced = () => motionMs() === 0;
 export function installInteractions() {
   document.addEventListener("click", (e) => {
@@ -14,33 +15,42 @@ export function installInteractions() {
     )
       return;
     e.preventDefault();
-    if (box.dataset.moving) return;
+    const running = disclosures.get(box);
+    if (running) {
+      running.reverse();
+      return;
+    }
     const closing = box.open;
-    const start = box.offsetHeight;
+    const floating = box.classList.contains("plans");
+    const animateSize = !floating && !!shift();
+    const start = animateSize ? box.offsetHeight : 0;
     box.open = !closing;
-    const end = box.offsetHeight;
+    const end = animateSize ? box.offsetHeight : 0;
     box.open = true;
     box.dataset.moving = "yes";
-    const floating = box.classList.contains("plans");
     const node = floating ? (box.querySelector("div") ?? box) : box;
-    if (!floating) box.style.overflow = "clip";
-    const anim = node.animate(
-      floating
-        ? [
-            { opacity: 0, transform: "translateY(-8px)" },
-            { opacity: 1, transform: "none" },
-          ]
-        : [{ height: start + "px" }, { height: end + "px" }],
-      {
-        duration: motionMs(),
-        easing,
-        direction: floating && closing ? "reverse" : "normal",
-      },
-    );
+    if (animateSize) box.style.overflow = "clip";
+    const hidden = {
+      opacity: floating ? 0 : 0.65,
+      transform:
+        floating && shift() ? "translateY(-" + shift() + "px)" : "none",
+    };
+    const visible = { opacity: 1, transform: "none" };
+    const frames: Keyframe[] = closing ? [visible, hidden] : [hidden, visible];
+    if (animateSize) {
+      frames[0].height = start + "px";
+      frames[1].height = end + "px";
+    }
+    const anim = node.animate(frames, {
+      duration: motionMs(floating ? "menu" : "expand"),
+      easing,
+    });
+    disclosures.set(box, anim);
     anim.onfinish = anim.oncancel = () => {
-      if (closing) box.open = false;
+      box.open = anim.playbackRate < 0 ? closing : !closing;
+      disclosures.delete(box);
       delete box.dataset.moving;
-      box.style.removeProperty("overflow");
+      if (animateSize) box.style.removeProperty("overflow");
     };
   });
   document.addEventListener("click", moveSelection, true);
@@ -52,17 +62,24 @@ const active = '[aria-pressed="true"],[aria-current="step"]';
 const moving = new WeakMap<HTMLElement, Animation>();
 
 function moveSelection(event: MouseEvent) {
-  if (reduced() || !(event.target instanceof Element)) return;
+  if (!shift() || !(event.target instanceof Element)) return;
   const item = event.target.closest<HTMLElement>(
-    '.steps > button, button[aria-pressed]',
+    ".steps > button, button[aria-pressed]",
   );
   const group = item?.parentElement;
   // Appearance already has shared Framer markers. A multi-select or a chart
   // does not have a single selection to move.
-  if (!item || !group || !item.animate || item.matches(active) ||
-      item.closest('.gb-appearance,.metrics-chart,.week,[data-multiple]')) return;
-  const siblings = Array.from(group.children).filter((el) =>
-    el.matches(active) && !el.matches('[data-independent]'));
+  if (
+    !item ||
+    !group ||
+    !item.animate ||
+    item.matches(active) ||
+    item.closest(".gb-appearance,.metrics-chart,.week,[data-multiple]")
+  )
+    return;
+  const siblings = Array.from(group.children).filter(
+    (el) => el.matches(active) && !el.matches("[data-independent]"),
+  );
   if (siblings.length !== 1 || item.hasAttribute("data-independent")) return;
   const last = siblings[0];
   const old = group.querySelector(".gb-slide") ?? last;
@@ -71,7 +88,13 @@ function moveSelection(event: MouseEvent) {
   const color = getComputedStyle(old).backgroundColor;
 
   requestAnimationFrame(() => {
-    if (reduced() || !item.isConnected || !item.matches(active) || last.matches(active)) return;
+    if (
+      !shift() ||
+      !item.isConnected ||
+      !item.matches(active) ||
+      last.matches(active)
+    )
+      return;
     const b = item.getBoundingClientRect();
     if (!a.width || !a.height || !b.width || !b.height) return;
     const frame = group.getBoundingClientRect();
@@ -84,10 +107,13 @@ function moveSelection(event: MouseEvent) {
     item.append(marker);
     const animation = marker.animate(
       [
-        { transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width},${a.height / b.height})`, backgroundColor: color },
+        {
+          transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width},${a.height / b.height})`,
+          backgroundColor: color,
+        },
         { transform: "none" },
       ],
-      { duration: motionMs(), easing },
+      { duration: motionMs("page"), easing },
     );
     moving.set(group, animation);
     animation.oncancel = animation.onfinish = () => {

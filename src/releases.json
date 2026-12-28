@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.32",
+    "code": 35,
+    "description": "Etapa 2 · Transições por ação nos modos Leve, Médio e Máximo. Troca suave de abas e dias, atualização de valores, continuidade ao abrir exercícios, encaixe após arrastar e comemoração amortecida. Preferências anteriores preservadas e prioridade ao movimento reduzido do sistema."
+  },
+  {
     "version": "2.31",
     "code": 34,
     "description": "Etapa 1 · Ativa a revisão importada, numera versões locais e preserva o JSON original. Permite metas sem treino ou cardio e calorias manuais sem pesagens. Inclui arraste, ajustes em paisagem e seletores sem sinais extras."

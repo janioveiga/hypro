@@ -1,3 +1,4 @@
+import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -613,10 +614,10 @@ export const SelfAssessmentTab: React.FC = () => {
 
         <div className="w-full h-3 rounded-full border-2 border-[#111318] bg-[#F5F6FA] overflow-hidden">
           <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${levelInfo.progressPct}%` }}
-            transition={{ type: 'spring', stiffness: 240, damping: 24 }}
-            className="h-full bg-[#E63946]"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: levelInfo.progressPct / 100 }}
+            transition={timing('data')}
+            className="h-full origin-left bg-[#E63946]"
           />
         </div>
 

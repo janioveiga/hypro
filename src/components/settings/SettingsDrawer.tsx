@@ -1,7 +1,7 @@
 import {BackupPanel} from '../BackupPanel';
 import { startSettingsDrag } from './settingsScroll';
 import releases from '@/releases.json';
-import { motionMs } from '@/components/movement';
+import { exitMenu, motionMs } from '@/components/movement';
 import {Appearance} from '@/components/Appearance';
 import {AiConnection} from '@/components/AiConnection';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
@@ -87,8 +87,8 @@ export const SettingsDrawer: React.FC = () => {
         }
       }
     } else if (dialog.open) {
-      if(dialog.animate && motionMs() > 0){
-        const exit=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px)'}],{duration:motionMs(),easing:'cubic-bezier(.23,.82,.27,1)'})
+      if(typeof dialog.animate === 'function' && motionMs() > 0){
+        const exit=exitMenu(dialog)
         exit.onfinish=()=>dialog.close()
         return ()=>exit.cancel()
       }

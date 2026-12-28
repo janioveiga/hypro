@@ -254,7 +254,7 @@ body .gb-trigger {
   font-weight: 600;
 }
 .gb-trigger span {
-  animation: gb-in var(--motion) var(--curve);
+  animation: gb-fade var(--time-data) var(--curve);
   overflow-wrap: anywhere;
 }
 body .gb-options {
@@ -317,14 +317,14 @@ body dialog[open] {
   max-width: none;
   max-height: 94dvh;
   margin: auto;
-  animation: gb-in var(--motion) var(--curve);
+  animation: menu-in var(--time-menu) var(--curve);
   box-shadow: 0 22px 85px #0004;
   background: var(--paper);
 }
 dialog::backdrop {
   background: #09163288;
   backdrop-filter: blur(3px);
-  animation: gb-fade var(--motion);
+  animation: gb-fade var(--time-menu);
 }
 dialog .preferences > section {
   border: 1px solid var(--line);
@@ -494,7 +494,6 @@ dialog .preferences > section {
   opacity: 0.55;
 }
 .gb-week footer {
-  animation: gb-in var(--motion);
   flex-wrap: wrap;
   justify-content: center;
   font-size: 12px;
@@ -518,7 +517,7 @@ dialog .preferences > section {
 }
 body .flow form,
 body .flow section {
-  animation: gb-in var(--motion) var(--curve);
+  animation: gb-fade var(--time-page) var(--curve);
 }
 body .gb-options [role="option"] {
   transition:

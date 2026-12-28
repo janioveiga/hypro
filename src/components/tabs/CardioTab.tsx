@@ -1,4 +1,4 @@
-import { useListMotion } from '@/components/movement';
+import { timing, shift, useListMotion } from '@/components/movement';
 import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
 import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
@@ -341,10 +341,10 @@ export const CardioTab: React.FC = () => {
 
         <div className="w-full h-3.5 rounded-full border-2 border-[#111318] bg-[#F5F6FA] overflow-hidden">
           <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${weeklyStats.pct}%` }}
-            transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-            className="h-full bg-[#FF6B00]"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: weeklyStats.pct / 100 }}
+            transition={timing('data')}
+            className="h-full origin-left bg-[#FF6B00]"
           />
         </div>
       </section>
@@ -352,7 +352,7 @@ export const CardioTab: React.FC = () => {
       {/* Active Timestamp-Safe Cardio Timer */}
       {isCardioRunning && activeTimer && timerMetrics && (
         <motion.section
-          initial={{ opacity: 0, scale: 0.97 }}
+          initial={{ opacity: 0, scale: shift() ? 0.98 : 1 }}
           animate={{ opacity: 1, scale: 1 }}
           className={`bay-card p-4 space-y-3.5 ${
             targetReached ? 'bg-[#D1FAE5]' : 'bg-[#FFF7ED]'
@@ -557,7 +557,7 @@ export const CardioTab: React.FC = () => {
         )}
 
         <AnimatePresence>{showAltForm && (
-          <motion.form initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} onSubmit={handleStartAlternative} className="space-y-3 pt-2 border-t-2 border-[#111318]">
+          <motion.form initial={{height:shift()?0:'auto',opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:shift()?0:'auto',opacity:0}} onSubmit={handleStartAlternative} className="space-y-3 pt-2 border-t-2 border-[#111318]">
             {manual && prescription && (
               <div className="grid grid-cols-2 gap-2">
                 {[false,true].map(planned => (
@@ -680,7 +680,7 @@ export const CardioTab: React.FC = () => {
       {/* Today's Completed Cardio Logs */}
       <section className="bay-card p-4 space-y-2.5" aria-label="Cardios registrados hoje">
         <div className="flex items-center justify-between">
-          <motion.h3 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.36 }} className="font-display font-bold text-base">Cardio de hoje</motion.h3>
+          <motion.h3 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={timing('data')} className="font-display font-bold text-base">Cardio de hoje</motion.h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
             {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
           </span>

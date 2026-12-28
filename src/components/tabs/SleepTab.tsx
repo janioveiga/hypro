@@ -1,3 +1,4 @@
+import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -240,9 +241,10 @@ export const SleepTab: React.FC = () => {
                 >
                   {log && (
                     <motion.div
-                      initial={{ height: 0 }}
-                      animate={{ height: `${Math.max(12, heightPct)}%` }}
-                      transition={{ type: 'spring', stiffness: 200, damping: 24 }}
+                      initial={{ scaleY: 0 }}
+                      animate={{ scaleY: Math.max(12, heightPct) / 100 }}
+                      style={{height:"100%",transformOrigin:"bottom"}}
+                      transition={timing('data')}
                       className={`w-full ${barColor}`}
                     />
                   )}

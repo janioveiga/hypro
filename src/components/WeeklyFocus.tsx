@@ -1,7 +1,9 @@
 import { Expand } from "./Expand";
 import { useState } from "react";
 import { Check, Circle, CircleCheck } from "lucide-react";
-import { motion } from "framer-motion";
+import { timing } from "./movement";
+import { DataFade } from "./DataFade";
+import { AnimatePresence, motion } from "framer-motion";
 import { weeklyFocus } from "@/core/engine/focus";
 import { useBayGymStore } from "@/state/useBayGymStore";
 export function WeeklyFocus() {
@@ -15,23 +17,39 @@ export function WeeklyFocus() {
     <section className="gb-focus bay-card" aria-label="Foco da semana">
       <div className="gb-score">
         <div className="focus-ring">
-        <svg width="108" height="108" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="43" fill="none" strokeWidth="10" stroke="var(--tint)" />
-          <motion.circle
-            cx="50"
-            cy="50"
-            r="43"
-            fill="none"
-            stroke="var(--brand)"
-            strokeWidth="10" strokeLinecap="round"
-            transform="rotate(-90 50 50)"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: average ?? 0 }}
-          />
-        </svg>
+          <svg
+            width="108"
+            height="108"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+          >
+            <circle
+              cx="50"
+              cy="50"
+              r="43"
+              fill="none"
+              strokeWidth="10"
+              stroke="var(--tint)"
+            />
+            <motion.circle
+              cx="50"
+              cy="50"
+              r="43"
+              fill="none"
+              stroke="var(--brand)"
+              strokeWidth="10"
+              strokeLinecap="round"
+              transform="rotate(-90 50 50)"
+              transition={timing("data")}
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: average ?? 0 }}
+            />
+          </svg>
 
           <strong aria-live="polite">
-            {average === null ? "—" : Math.round(average * 100) + "%"}
+            <DataFade
+              value={average === null ? "—" : Math.round(average * 100) + "%"}
+            />
           </strong>
         </div>
         <div className="focus-title">
@@ -40,7 +58,6 @@ export function WeeklyFocus() {
         </div>
       </div>
       <div className="gb-week">
-
         <div>
           {days.map((d, i) => (
             <button
@@ -62,17 +79,40 @@ export function WeeklyFocus() {
         </div>
         <Expand>
           {selected === day.date && (
-            <footer key={day.date} aria-live="polite">
-              {Object.entries(day.items).map(([key, ok]) => {
-                const Icon = ok ? CircleCheck : Circle;
-                return (
-                  <span key={key} data-ok={ok}>
-                    <Icon size={15} aria-label={ok ? "Cumprido" : "Pendente"} />
-                    {key}
-                  </span>
-                );
-              })}
-            </footer>
+            <AnimatePresence initial={false} mode="wait">
+              <motion.footer
+                key={day.date}
+                aria-live="polite"
+                initial={{ opacity: 0 }}
+                animate={{
+                  opacity: 1,
+                  transition: {
+                    ...timing("page"),
+                    duration: timing("page").duration * 0.65,
+                  },
+                }}
+                exit={{
+                  opacity: 0,
+                  transition: {
+                    ...timing("page"),
+                    duration: timing("page").duration * 0.35,
+                  },
+                }}
+              >
+                {Object.entries(day.items).map(([key, ok]) => {
+                  const Icon = ok ? CircleCheck : Circle;
+                  return (
+                    <span key={key} data-ok={ok}>
+                      <Icon
+                        size={15}
+                        aria-label={ok ? "Cumprido" : "Pendente"}
+                      />
+                      {key}
+                    </span>
+                  );
+                })}
+              </motion.footer>
+            </AnimatePresence>
           )}
         </Expand>
       </div>

@@ -1,4 +1,4 @@
-import { useListMotion } from '@/components/movement';
+import { timing, useListMotion } from '@/components/movement';
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
@@ -91,7 +91,7 @@ export const HydrationTab: React.FC = () => {
           <motion.div
             initial={{ height: '0%' }}
             animate={{ height: `${pct}%` }}
-            transition={{ duration: 0.36 }}
+            transition={timing('data')}
             className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]"
           >
             {consumedMl > 0 && (
@@ -249,9 +249,10 @@ export const HydrationTab: React.FC = () => {
                 >
                   {!unfilled && (
                     <motion.div
-                      initial={{ height: 0 }}
-                      animate={{ height: `${Math.max(8, day.pct)}%` }}
-                      transition={{ duration: 0.36 }}
+                      initial={{ scaleY: 0 }}
+                      animate={{ scaleY: Math.max(8, day.pct) / 100 }}
+                      style={{height:"100%",transformOrigin:"bottom"}}
+                      transition={timing('data')}
                       className={`w-full ${hitGoal ? 'bg-[#10B981]' : 'bg-[#0EA5E9]'}`}
                     />
                   )}

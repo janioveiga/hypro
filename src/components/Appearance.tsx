@@ -1,5 +1,5 @@
 import { CaloriePreference } from './CaloriePreference';
-import { levels, setMotionLevel, useMotionLevel, type Level } from "./movement";
+import { levelNames, systemReduced, levels, setMotionLevel, useMotionLevel, type Level } from "./movement";
 import { useState, useEffect } from "react";
 import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
 import { motion } from "framer-motion";
@@ -122,15 +122,15 @@ export function Appearance() {
             onClick={() => save({ ...p, movement: level })}
           >
             {p.movement === level && <motion.i layoutId="motion-level" />}
-            {level}
+            {levelNames[level]}
           </button>
         ))}
       </div>
       <p className="motion-hint" aria-live="polite">
-        {effective !== p.movement
+        {systemReduced()
           ? "O dispositivo pediu menos movimento. As animações estão desativadas."
           : effective === "Mínimo"
-            ? "As telas mudam sem animações."
+            ? "Transições rápidas, sem deslocamentos ou efeitos de escala."
             : effective === "Máximo"
               ? "Transições suaves entre telas e registros."
               : "Cartões em sequência, gráficos animados e comemorações completas."}

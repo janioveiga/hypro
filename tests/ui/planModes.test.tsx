@@ -78,3 +78,30 @@ it('uses the assisted flow only on request and exposes the report', async () => 
   await screen.findByText('Relatório de teste');
   expect(screen.getByText('Gerar relatório e proposta')).toBeInTheDocument();
 });
+
+it.each(['Sem assistente', 'Com assistente'])('exports a private planning file offline in %s and keeps the intake on import',async mode=>{
+  const network = vi.spyOn(globalThis, 'fetch');
+  const files = await import('@/core/storage/saveJsonFile');
+  const download = vi.spyOn(files, 'saveJsonFile').mockResolvedValue(undefined);
+  render(<App/>);
+  fireEvent.click(screen.getByRole('button',{name:new RegExp(mode)}));
+  fill('Idade em anos','25');
+  fill('Nome','Pessoa de teste');
+  click('Continuar');
+  click('Continuar');
+  fireEvent.click(screen.getByText('Primeiro plano com agente externo'));
+  click('Salvar e exportar anamnese');
+  await waitFor(()=>expect(download).toHaveBeenCalledTimes(1));
+  const json = JSON.parse(download.mock.calls[0][1]);
+  expect(json.tarefa).toBe('planejamento_inicial');
+  expect(json.perfil_usuario).toMatchObject({idade:25,intervalo_revisao_dias:null});
+  expect(json.catalogo_ativo).toHaveLength(48);
+  expect(download.mock.calls[0][1]).not.toContain('Pessoa de teste');
+  expect(network).not.toHaveBeenCalled();
+  cleanup();
+  await s().init();
+  expect(s().activePlan).toBeNull();
+  await s().importPlanJsonOrBackup(JSON.stringify(createValidSamplePlan()));
+  expect(s().userProfile).toMatchObject({nome:'Pessoa de teste',idade:25});
+  expect(s().activePlan?.data_proxima_revisao).toBeNull();
+});

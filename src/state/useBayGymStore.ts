@@ -451,6 +451,7 @@ export interface BayGymState {
   testApiKey: (apiKey: string) => Promise<{ ok: boolean; error?: string }>;
   saveApiKey: (apiKey: string) => Promise<void>;
   clearApiKey: () => Promise<void>;
+  saveInitialProfile: (profile: UserProfile) => Promise<void>;
   saveCustomPlan: (profile:UserProfile, draft:PlanoAtivo)=>Promise<void>;
   completeOnboardingWithDemo: (profileInput: OnboardingProfileInput) => Promise<void>;
   completeOnboardingWithAi: (
@@ -775,6 +776,16 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     await secureKeyStore.clearGeminiApiKey();
     localStorage.removeItem(preferenceKeys.provider);
     set({ hasAiKey: false });
+  },
+
+  saveInitialProfile: async (profile) => {
+    if (get().activePlan || await getRepo().getActivePlanVersion())
+      throw Error('Já existe um plano ativo neste perfil.');
+    if (profile.idade < 14 || profile.idade > 99 || !profile.objetivo_principal.trim())
+      throw Error('Confira idade e objetivo antes de exportar.');
+    schedule(profile.intervalo_revisao_dias, getTodayIsoLocal());
+    await getRepo().saveUserProfile(profile);
+    set({ userProfile:profile });
   },
 
   saveCustomPlan: async (profile, draft) => {

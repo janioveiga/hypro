@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.27",
+    "code": 30,
+    "description": "J2 · Exporte a anamnese na etapa Rotina para criar o primeiro plano com um agente externo, sem chave de IA."
+  },
+  {
     "version": "2.26",
     "code": 29,
     "description": "J1 · Os arquivos JSON identificam campos de coleta vazios com null e continuam aceitando cópias anteriores."

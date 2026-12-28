@@ -78,10 +78,20 @@ REGRAS ESTRITAS:
 
 // Keep identifiers and connection metadata local.
 function planningProfile(profile: UserProfile) {
-  const { nome: _name, id: _id, created_at: _created, updated_at: _updated,
-    modelo_agente_protocolo: _plan, modelo_assistente_rapido: _fast, modo: _mode,
-    ...anamnese } = profileFields(profile);
-  return anamnese;
+  const p = profileFields(profile);
+  // Use an allowlist so future local settings cannot leak into requests.
+  return {
+    idade: p.idade, sexo: p.sexo, altura_cm: p.altura_cm, peso_inicial_kg: p.peso_inicial_kg,
+    gordura_corporal_estimada_pct: p.gordura_corporal_estimada_pct,
+    objetivo_principal: p.objetivo_principal, meta_objetivo: p.meta_objetivo,
+    nivel_experiencia: p.nivel_experiencia,
+    disponibilidade_dias_semana_lista: p.disponibilidade_dias_semana_lista,
+    duracao_sessao_min: p.duracao_sessao_min, duracao_por_dia_min: p.duracao_por_dia_min,
+    janela_horario_preferencial: p.janela_horario_preferencial,
+    equipamentos: p.equipamentos, restricoes_movimento: p.restricoes_movimento,
+    preferencias_rotina: p.preferencias_rotina, intervalo_revisao_dias: p.intervalo_revisao_dias,
+    data_inicio_creatina: p.data_inicio_creatina, usa_creatina: p.usa_creatina,
+  };
 }
 
 export function buildInitialPlanningPrompt(

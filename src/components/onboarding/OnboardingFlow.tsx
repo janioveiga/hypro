@@ -1,3 +1,4 @@
+import { InitialExport } from './InitialExport';
 import {AiConnection} from '@/components/AiConnection';
 import {Expand} from '@/components/Expand';
 import {Choice} from '@/components/Choice';
@@ -535,6 +536,7 @@ export function OnboardingFlow() {
                 </label>
               )}</Expand>
             </section>
+            {!current && <InitialExport profile={profile} />}
             {assist && (
               <section className="bay-card p-5 space-y-3">
                 <p>

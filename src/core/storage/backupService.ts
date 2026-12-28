@@ -1,3 +1,5 @@
+import { activityHistory, dailyEnergy } from '../engine/energy';
+import { readSettings, restoreSettings, validateSettings, type PersonalSettings } from './profileSettings';
 import { upgradeV1ToV1_1, validatePlanoAtivo } from '@/core/engine/schemaValidator';
 import { validateBackupRecords, validateBackupRelationships } from './backupRecords';
 import {
@@ -12,6 +14,8 @@ export interface HyproBackupEnvelope {
   backup_version: typeof BACKUP_VERSION;
   exported_at: string;
   data: HyproDatabaseSnapshot;
+  settings?: PersonalSettings;
+  estimated_daily_kcal?: ReturnType<typeof dailyEnergy>;
 }
 
 export interface BackupImportSummary {
@@ -77,11 +81,24 @@ export function findForbiddenSecretKey(value: unknown, path = ''): string | null
 export async function exportBackupJson(repo: HyproRepository): Promise<string> {
   const snapshot = await repo.exportSnapshot();
   const sanitizedData = stripSecretKeysDeep(snapshot);
+  for (const row of sanitizedData.plan_versions) {
+    const plan = JSON.parse(row.plan_json);
+    if (findForbiddenSecretKey(plan)) row.plan_json = JSON.stringify(stripSecretKeysDeep(plan));
+  }
 
   const envelope: HyproBackupEnvelope = {
     backup_version: BACKUP_VERSION,
     exported_at: new Date().toISOString(),
     data: sanitizedData,
+    settings: readSettings(),
+    estimated_daily_kcal: dailyEnergy(activityHistory({
+      workoutSessions:snapshot.workout_sessions,
+      exerciseExecutions:snapshot.exercise_executions,
+      setLogs:snapshot.set_logs,
+      allCardioLogs:snapshot.cardio_logs,
+      recentCheckins:snapshot.daily_checkins,
+      initialWeight:snapshot.user_profile?.peso_inicial_kg??null,
+    }),snapshot.meal_logs),
   };
 
   const leaked = findForbiddenSecretKey(envelope);
@@ -94,6 +111,7 @@ export async function exportBackupJson(repo: HyproRepository): Promise<string> {
 
 function prepareBackupImport(rawJson: string): {
   snapshot: HyproDatabaseSnapshot;
+  settings?: PersonalSettings;
   summary: BackupImportSummary;
 } {
   let parsed: unknown;
@@ -144,6 +162,7 @@ function prepareBackupImport(rawJson: string): {
         throw new Error(`Backup inválido: plan_json corrompido na versão ${String(pv.version)}.`);
       }
 
+      if (findForbiddenSecretKey(planObj)) throw new Error('O plano contém uma credencial proibida.');
       const upgraded =
         isPlainObject(planObj) && planObj.schema_version === '1.0.0'
           ? upgradeV1ToV1_1(planObj)
@@ -174,6 +193,7 @@ function prepareBackupImport(rawJson: string): {
 
   return {
     snapshot,
+    settings: parsed.settings === undefined ? undefined : validateSettings(parsed.settings),
     summary: {
       planVersionsCount: snapshot.plan_versions.length,
       workoutsCount: snapshot.workout_sessions.length,
@@ -192,7 +212,7 @@ export async function validateAndImportBackupJson(
   repo: HyproRepository,
   rawJson: string
 ): Promise<BackupImportSummary> {
-  const { snapshot, summary } = prepareBackupImport(rawJson);
-  await repo.replaceAllData(snapshot);
+  const { snapshot, summary, settings } = prepareBackupImport(rawJson);
+  await restoreSettings(settings, true, () => repo.replaceAllData(snapshot));
   return summary;
 }

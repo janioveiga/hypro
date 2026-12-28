@@ -1,5 +1,5 @@
 import { levels, setMotionLevel, useMotionLevel, type Level } from "./movement";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
 import { motion } from "framer-motion";
 import { accountStorageName } from "@/core/storage/localAccounts";
@@ -45,10 +45,19 @@ function apply() {
 }
 media?.addEventListener?.("change", apply);
 apply();
+window.addEventListener('gymbay:restore-settings', () => {
+  pref = JSON.parse(localStorage.getItem(key) ?? 'null') ?? { color: 'Azul', mode: 'Sistema', movement: 'Máximo' };
+  apply();
+});
 export function Appearance() {
   const effective = useMotionLevel();
   const [p, set] = useState(pref),
     [error, warn] = useState(false);
+  useEffect(() => {
+    const refreshed = () => set(pref);
+    window.addEventListener('gymbay:restore-settings',refreshed);
+    return () => window.removeEventListener('gymbay:restore-settings',refreshed);
+  },[]);
   function save(next: Pref) {
     pref = next;
     apply();

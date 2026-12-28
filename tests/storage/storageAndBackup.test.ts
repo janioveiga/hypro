@@ -1,3 +1,6 @@
+import {openTestDatabase} from './sqliteHarness';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {keys,readSettings} from '@/core/storage/profileSettings';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import {
@@ -286,9 +289,48 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     });
     expect(await repo.getAvatarInsights()).toHaveLength(1);
 
-    const roundTrip = new WebHyproRepository({ forceMemory: true });
-    await validateAndImportBackupJson(roundTrip, await exportBackupJson(repo));
-    expect(await roundTrip.exportSnapshot()).toEqual(await repo.exportSnapshot());
+    await repo.setExerciseDisabled('agachamento_livre', true, 'Teste');
+    await repo.saveExerciseExecution({...exec1, encerramento:{tipo:'antecipado',registrado_em:ws.finished_at!}});
+    await repo.saveCardioLog({...cardio,distancia_km:3.25,origem_registro:'manual'});
+    await repo.saveActiveTimer({kind:'cardio',ref_id:'test',started_at:ws.started_at,paused_at:null,accumulated_paused_ms:0,target_sec:600});
+    await repo.saveGamificationState({...await repo.getGamificationState(),total_xp:120,badges:['teste'],last_active_date:ws.date,current_streak_days:1,longest_streak_days:1});
+    await repo.saveUserProfile({...profile,modo:'assistente',meta_objetivo:samplePlan.perfil_resumo.meta_objetivo??null});
+    localStorage.setItem(keys.avatar,'laser');
+    localStorage.setItem(keys.appearance,JSON.stringify({color:'Verde',mode:'Escuro',movement:'Ultra'}));
+    localStorage.setItem(keys.session,JSON.stringify({date:ws.date,version:1,id:'seg_upper_a'}));
+    localStorage.setItem(keys.provider,'chat');
+    const proposal={previousPlan:samplePlan,proposedPlan:{...samplePlan,versao:2},triggerEvent:'revisao_periodica',summaryDiffMarkdown:'Mudanças',reportMarkdown:'Relatório'};
+    localStorage.setItem(keys.proposal,JSON.stringify(proposal));
+    const settings=readSettings();
+    const source=await repo.exportSnapshot();
+    const raw=await exportBackupJson(repo);
+    const parsed=JSON.parse(raw);
+    expect(parsed.data).toEqual(source);
+    expect(Object.keys(source)).toHaveLength(18);
+    for(const entry of Object.values(source))expect(Array.isArray(entry)?entry.length>0:!!entry).toBe(true);
+    expect(parsed.settings).toEqual(settings);
+    vi.stubGlobal('indexedDB',new IDBFactory());
+    const folder=mkdtempSync('./.test-gymbay-');
+    try{
+      for(const key of Object.values(keys))localStorage.removeItem(key);
+      const dbName='all-tables';
+      await validateAndImportBackupJson(new WebHyproRepository({dbName}),raw);
+      expect(readSettings()).toEqual(settings);
+      const reopened=new WebHyproRepository({dbName});
+      expect(await reopened.exportSnapshot()).toEqual(source);
+      const path=folder+'/test.db';
+      const sqlite=openTestDatabase(path);
+      try{await validateAndImportBackupJson(sqlite.repo,await exportBackupJson(reopened))}finally{sqlite.close()}
+      const restored=openTestDatabase(path);
+      try{
+        expect(await restored.repo.exportSnapshot()).toEqual(source);
+        expect(JSON.parse(await exportBackupJson(restored.repo)).data).toEqual(source);
+      }finally{restored.close()}
+    }finally{
+      vi.unstubAllGlobals();
+      for(const key of Object.values(keys))localStorage.removeItem(key);
+      rmSync(folder,{recursive:true,force:true});
+    }
   });
 
   it('waits for one persisted IndexedDB snapshot when initial reads run concurrently', async () => {

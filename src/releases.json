@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.10",
+    "code": 13,
+    "description": "Cópia completa com aparência, avatar, preferências, sessão escolhida, propostas pendentes e resumo de calorias. Recuperação segura em caso de falha."
+  },
+  {
     "version": "2.9",
     "code": 12,
     "description": "Sombreados inferiores no lugar das bordas, com elevação clara no escuro e escura no claro."

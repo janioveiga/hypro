@@ -576,8 +576,11 @@ export class WebHyproRepository implements HyproRepository {
 
   async replaceAllData(snapshot: HyproDatabaseSnapshot): Promise<void> {
     await this.ensureLoaded();
-    this.memorySnapshot = { ...createEmptyDatabaseSnapshot(), ...structuredClone(snapshot) };
-    await this.persist();
+    const next = { ...createEmptyDatabaseSnapshot(), ...structuredClone(snapshot) };
+    await this.queueWrite(async () => {
+      await this.writeSnapshot(next);
+      this.memorySnapshot = next;
+    });
   }
 
   async clearAll(): Promise<void> {

@@ -1,3 +1,4 @@
+import { keys as settingsKeys } from "@/core/storage/profileSettings";
 import { useEffect, useState } from "react";
 import { KeyRound, Eye, EyeOff } from "lucide-react";
 import { Choice } from "./Choice";
@@ -21,9 +22,18 @@ export function AiConnection({
 }) {
   const { userProfile, hasAiKey, saveApiKey, clearApiKey, testApiKey } =
     useBayGymStore();
-  const [config, setConfig] = useState(() =>
-    preset("gemini", hasAiKey ? userProfile : null),
-  );
+  const [config, setConfig] = useState(() => {
+    const format = localStorage.getItem(settingsKeys.provider) as Format;
+    const base = preset(
+      format && Object.hasOwn(formats, format) ? format : "gemini",
+    );
+    if (!format || !userProfile) return base;
+    return {
+      ...base,
+      protocolModel: userProfile.modelo_agente_protocolo,
+      fastModel: userProfile.modelo_assistente_rapido,
+    };
+  });
   const [key, setKey] = useState("");
   const [visible, show] = useState(false);
   const [busy, setBusy] = useState(false);

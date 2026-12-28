@@ -36,7 +36,7 @@ import { computeLastWorkingLoads, WebHyproRepository } from './webStorageAdapter
 const DB_NAME = accountStorageName('hypro_db');
 const DB_VERSION = 1;
 
-const SCHEMA_SQL = `
+export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS user_profile (
   id TEXT PRIMARY KEY NOT NULL,
   payload_json TEXT NOT NULL

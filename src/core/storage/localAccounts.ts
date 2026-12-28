@@ -38,7 +38,7 @@ export function accountStorageName(base: string): string {
 }
 
 export function getActiveAccountName(): string {
-  const account = sessionAccount.accounts.find(({ id }) => id === activeAccountId);
+  const account = readRegistry().accounts.find(({ id }) => id === activeAccountId);
   return account?.id === 'default' && account.name === legacyAccount.name ? '' : account?.name ?? '';
 }
 

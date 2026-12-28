@@ -1,3 +1,4 @@
+import {keys as preferenceKeys, readSettings} from '@/core/storage/profileSettings';
 import { switchPage } from "@/components/pageTransition";
 import {clientFor, decodeConnection, testConnection} from '@/core/ai/provider';
 import type { HistoryEdit } from '@/core/engine/history';
@@ -677,12 +678,25 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         todayCheckin,
       });
 
+      let preferences:ReturnType<typeof readSettings> = {};
+      try { preferences = readSettings(); } catch {
+        set({error:'Não foi possível carregar algumas preferências. O histórico foi preservado.'});
+      }
+      const saved = preferences.session;
+      const selection = saved?.date === todayIso && saved.version === activePlan?.versao
+        ? saved.id : null;
       const selectedSessionId =
-        activeWorkoutSession?.sessao_id ?? derived.resolvedDay?.session?.sessao_id ?? null;
+        activeWorkoutSession?.sessao_id ?? selection ?? derived.resolvedDay?.session?.sessao_id ?? null;
+      const proposal = preferences.proposal;
+      const pendingPlanProposal = activePlan && proposal &&
+        JSON.stringify(proposal.previousPlan) === JSON.stringify(activePlan)
+          ? {...proposal, previousPlan:activePlan} : null;
 
       set({
         initialized: true,
         loading: false,
+        selectedAvatarId:readStoredAvatar(),
+        pendingPlanProposal,
         todayIso,
         hasAiKey,
         userProfile,
@@ -745,6 +759,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   saveApiKey: async (apiKey) => {
     const {config} = decodeConnection(apiKey, get().userProfile);
     await secureKeyStore.setGeminiApiKey(apiKey);
+    localStorage.setItem(preferenceKeys.provider,config.provider);
     await get().updateUserProfile({
       modelo_agente_protocolo: config.protocolModel,
       modelo_assistente_rapido: config.fastModel,
@@ -755,6 +770,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
   clearApiKey: async () => {
     await secureKeyStore.clearGeminiApiKey();
+    localStorage.removeItem(preferenceKeys.provider);
     set({ hasAiKey: false });
   },
 
@@ -796,6 +812,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       if(state.userProfile) await repo.saveUserProfile(state.userProfile);
       throw error;
     }
+    localStorage.removeItem(preferenceKeys.proposal);
     set({pendingPlanProposal:null,activeTab:'treino',reviewOpen:false,selectedSessionId:null});
     await get().init();
   },
@@ -892,6 +909,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       });
 
       await secureKeyStore.setGeminiApiKey(apiKey);
+      localStorage.setItem(preferenceKeys.provider,config.provider);
       await repo.saveUserProfile(profile);
       await repo.savePlanVersion({
         id: genId('plan_v1'),
@@ -998,6 +1016,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   selectSessionForToday: (sessaoId) => {
+    localStorage.setItem(preferenceKeys.session,JSON.stringify({date:get().todayIso,id:sessaoId,version:get().activePlan?.versao ?? 0}));
     set({ selectedSessionId: sessaoId });
   },
 
@@ -1965,6 +1984,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       reportMarkdown: typeof input.relatorio_tecnico_markdown === 'string' ? input.relatorio_tecnico_markdown : 'Plano importado manualmente.',
       summaryDiffMarkdown: typeof input.resumo_diferencas_markdown === 'string' ? input.resumo_diferencas_markdown : history?.resumo_alteracoes.join('\n') ?? '',
     };
+    localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({pendingPlanProposal:proposal,reviewOpen:true});
   },
 
@@ -2064,6 +2084,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       reportMarkdown: result.reportMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
+    localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({ pendingPlanProposal: proposal, reviewOpen: true });
     return proposal;
   },
@@ -2106,6 +2127,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       reportMarkdown: result.summaryDiffMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
+    localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({ pendingPlanProposal: proposal, settingsOpen: false, reviewOpen: true });
     return proposal;
   },
@@ -2119,6 +2141,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     if (proposal.previousPlan !== get().activePlan) {
       throw new Error('O plano mudou. Confira a proposta novamente.');
     }
+    const kcal = (p:PlanoAtivo) => p.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal;
+    if (proposal.triggerEvent === 'revisao_periodica' &&
+        kcal(proposal.previousPlan)!==kcal(proposal.proposedPlan) &&
+        get().computeLocalReviewAggregates()?.peso.peso_status !== 'valido')
+      throw new Error('Ainda não há pesagens suficientes para alterar a meta de calorias.');
     const check = validatePlanoAtivo(proposal.proposedPlan, {
       disabledExerciseIds: new Set(get().disabledExercises.map(item => item.exercicio_id)),
     });
@@ -2137,12 +2164,14 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       summary_diff_markdown: proposal.summaryDiffMarkdown,
       is_active: true,
     });
+    localStorage.removeItem(preferenceKeys.proposal);
     set({ pendingPlanProposal: null, reviewOpen: false });
     await triggerBayHaptic('heavy');
     await get().init();
   },
 
   discardPendingPlanProposal: () => {
+    localStorage.removeItem(preferenceKeys.proposal);
     set({ pendingPlanProposal: null });
   },
 

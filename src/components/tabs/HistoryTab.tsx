@@ -11,6 +11,7 @@ import type { HistoryEdit } from '@/core/engine/history';
 import type { CardioIntensity, DailyCheckinLog, RomRating } from '@/core/types/logs';
 import type { PlanoAtivo } from '@/core/types/protocol';
 import { useBayGymStore } from '@/state/useBayGymStore';
+import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
 import './HistoryTab.css';
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' });
@@ -59,7 +60,8 @@ function fieldsFor(edit: HistoryEdit) {
       return <>
         <label>Modalidade<input name="modality" defaultValue={edit.record.modalidade} required /></label>
         <Choice name="intensity" label="Intensidade" value={edit.record.intensidade} options={intensityOptions} />
-        <NumericField name="duration" label="Duração sem prolongamento em segundos" value={edit.record.duracao_real_seg} step={1} />
+        <CardioDistance value={edit.record.distancia_km} />
+        <NumericField name="duration" label="Duração sem prolongamento em segundos" value={edit.record.duracao_real_seg} min={1} step={1} />
         <NumericField name="extra" label="Prolongamento em segundos" value={edit.record.tempo_prolongado_seg} step={1} />
       </>;
     case 'water':
@@ -108,7 +110,7 @@ function applyForm(edit: HistoryEdit, form: FormData): HistoryEdit {
     } };
     case 'cardio': return { ...edit, record: {
       ...edit.record, modalidade: text('modality'), intensidade: text('intensity') as CardioIntensity,
-      duracao_real_seg: number('duration'), tempo_prolongado_seg: number('extra'),
+      distancia_km: readDistance(form), duracao_real_seg: number('duration'), tempo_prolongado_seg: number('extra'),
     } };
     case 'water': return { ...edit, record: { ...edit.record, agua_ml: number('amount') } };
     case 'sleep': return { ...edit, record: {
@@ -271,7 +273,8 @@ export default function HistoryTab() {
               <div className="history-heading"><h3><Activity size={18} /> {record.modalidade}</h3>
                 <EditButton label="Editar cardio" onClick={() => edit({ kind: 'cardio', record })} />
               </div>
-              <p>{duration(seconds)} · {calories(kcal)}</p>
+              <p>{duration(seconds)}{record.distancia_km != null && ' · ' + formatDistance(record.distancia_km)} · {calories(kcal)}</p>
+              {record.origem_registro === 'manual' && <small>Registro manual</small>}
             </article>
           ))}
           {extraRecords.filter(({ record }) => 'date' in record && record.date.slice(0, 10) === date).map((entry) => (

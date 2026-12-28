@@ -119,6 +119,8 @@ export interface CardioLog {
   id: string;
   date: string;
   is_alternativo: boolean;
+  origem_registro?: 'manual' | 'cronometro';
+  distancia_km?: number | null;
   modalidade: string;
   intensidade: CardioIntensity;
   impacto: CardioImpact;

@@ -114,6 +114,8 @@ const tables = {
     id,
     date,
     is_alternativo: boolean,
+    origem_registro: choices('manual', 'cronometro'),
+    distancia_km: nullable({ type: 'number', exclusiveMinimum: 0 }),
     modalidade: string,
     intensidade: choices('Z2', 'moderada', 'alta'),
     impacto: choices('baixo', 'moderado', 'alto'),
@@ -123,7 +125,10 @@ const tables = {
     tempo_prolongado_seg: number,
     started_at: timestamp,
     finished_at: timestampOrNull,
-  }),
+  }, [
+    'id', 'date', 'is_alternativo', 'modalidade', 'intensidade', 'impacto', 'relacao_treino',
+    'duracao_meta_min', 'duracao_real_seg', 'tempo_prolongado_seg', 'started_at', 'finished_at',
+  ]),
   meal_logs: record({
     id,
     date,

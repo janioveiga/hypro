@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.7",
+    "code": 10,
+    "description": "Cardio manual por modalidade, duração, distância e intensidade, com edição no histórico."
+  },
+  {
     "version": "2.6",
     "code": 9,
     "description": "Encerrar e retomar exercícios sem perder séries. O histórico diferencia conclusão e encerramento antecipado."

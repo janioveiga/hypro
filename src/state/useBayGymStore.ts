@@ -1626,7 +1626,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const repo = getRepo();
     await repo.saveCardioLog(record);
     window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'cardio', value: Math.round((record.duracao_real_seg + record.tempo_prolongado_seg) / 60) } }));
-    await get().clearActiveTimer();
+    // A manual log may be added while a set or rest timer is running.
+    if (record.origem_registro !== 'manual' && get().activeTimer?.kind === 'cardio') {
+      await get().clearActiveTimer();
+    }
     const state = get();
     const nextAll = [...state.allCardioLogs, record];
     const nextToday = nextAll.filter((c) => c.date.slice(0, 10) === state.todayIso);

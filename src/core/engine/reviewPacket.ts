@@ -164,6 +164,8 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
         ({
           date,
           is_alternativo,
+          origem_registro,
+          distancia_km,
           modalidade,
           duracao_meta_min,
           duracao_real_seg,
@@ -174,6 +176,8 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
         }) => ({
           data: day(date),
           is_alternativo,
+          origem_registro,
+          distancia_km,
           modalidade,
           duracao_meta_min,
           duracao_real_min:

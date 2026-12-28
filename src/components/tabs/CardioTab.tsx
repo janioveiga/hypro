@@ -1,4 +1,5 @@
 import { useListMotion } from '@/components/movement';
+import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
 import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -123,7 +124,13 @@ export const CardioTab: React.FC = () => {
     : ['Bicicleta ergométrica', 'Caminhada inclinada'];
 
   const [selectedModality, setSelectedModality] = useState<string>(prescribedModalities[0]);
-  const [showAltForm, setShowAltForm] = useState(false);
+  const [entry, setEntry] = useState<'manual' | 'timer' | null>(null);
+  const showAltForm = entry !== null;
+  const manual = entry === 'manual';
+  const [entryError, setEntryError] = useState('');
+  const [isPrescribed, setIsPrescribed] = useState(false);
+  const [manualMinutes, setManualMinutes] = useState('');
+  const modalities = Array.from(new Set([...ALTERNATIVE_MODALITIES, ...prescribedModalities, ...(manual ? ['Outra'] : [])]));
   const [altModality, setAltModality] = useState<string>('Bicicleta ergométrica');
   const [altMinutes, setAltMinutes] = useState<number>(25);
   const [altIntensity, setAltIntensity] = useState<CardioIntensity>('Z2');
@@ -214,8 +221,48 @@ export const CardioTab: React.FC = () => {
     setNowIso(new Date().toISOString());
   };
 
-  const handleStartAlternative = async (e: React.FormEvent) => {
+  const handleStartAlternative = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (saving || isCardioRunning) return;
+    if (manual) {
+      setEntryError('');
+      try {
+        const form = new FormData(e.currentTarget);
+        const modalidade = altModality === 'Outra' ? String(form.get('other') ?? '').trim() : altModality;
+        if (!modalidade) throw new Error('Informe a modalidade.');
+        const minutes = Number(manualMinutes);
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+          throw new Error('Informe a duração em minutos, entre 1 e 1.440.');
+        }
+        const distance = readDistance(form);
+        const now = Date.now();
+        const plan = isPrescribed ? prescription : null;
+        setSaving(true);
+        await saveCardioLog({
+          date: todayIso,
+          origem_registro: 'manual',
+          is_alternativo: !plan,
+          modalidade,
+          distancia_km: distance,
+          intensidade: altIntensity,
+          impacto: altImpact,
+          relacao_treino: relation,
+          duracao_meta_min: plan?.duracao_sessao_min ?? minutes,
+          duracao_real_seg: minutes * 60,
+          tempo_prolongado_seg: 0,
+          // The manual entry has no observed start time. Anchor the duration to the entry time.
+          started_at: new Date(now - minutes * 60_000).toISOString(),
+          finished_at: new Date(now).toISOString(),
+        });
+        setEntry(null);
+        setManualMinutes('');
+      } catch (err) {
+        setEntryError(err instanceof Error ? err.message : 'Não foi possível salvar o cardio.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     const safeMin = Math.max(5, Math.min(180, Math.round(altMinutes) || 20));
     await startCardioTimer(safeMin, {
       isAlternativo: true,
@@ -225,7 +272,7 @@ export const CardioTab: React.FC = () => {
       duracaoMetaMin: safeMin,
       prolonging: false,
     });
-    setShowAltForm(false);
+    setEntry(null);
     setNowIso(new Date().toISOString());
   };
 
@@ -254,6 +301,7 @@ export const CardioTab: React.FC = () => {
 
       await saveCardioLog({
         date: todayIso,
+        origem_registro: 'cronometro',
         is_alternativo: meta.isAlternativo,
         modalidade: meta.modalidade,
         intensidade: meta.intensidade,
@@ -481,11 +529,16 @@ export const CardioTab: React.FC = () => {
       {!isCardioRunning && <section className="bay-card p-4 space-y-3" aria-label="Cardio alternativo">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display font-bold text-base">Cardio extra</h3>
+            <h3 className="font-display font-bold text-base">{manual ? 'Registrar cardio' : 'Cardio extra'}</h3>
           </div>
           <button
             type="button"
-            onClick={() => setShowAltForm((v) => !v)}
+            disabled={saving}
+            onClick={() => {
+              setEntryError('');
+              if (!showAltForm && altModality === 'Outra') setAltModality(ALTERNATIVE_MODALITIES[0]);
+              setEntry(showAltForm ? null : 'timer');
+            }}
             className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
           >
             <PlusCircle className="w-4 h-4 text-[#FF6B00]" />
@@ -493,8 +546,37 @@ export const CardioTab: React.FC = () => {
           </button>
         </div>
 
+        {!showAltForm && (
+          <button type="button" className="bay-btn bay-btn-primary w-full text-sm"
+            onClick={() => {
+              setEntryError('');
+              setIsPrescribed(false);
+              setEntry('manual');
+            }}>
+            <CheckCircle2 size={18} /> Registrar sem cronômetro
+          </button>
+        )}
+
         <AnimatePresence>{showAltForm && (
           <motion.form initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}} onSubmit={handleStartAlternative} className="space-y-3 pt-2 border-t-2 border-[#111318]">
+            {manual && prescription && (
+              <div className="grid grid-cols-2 gap-2">
+                {[false,true].map(planned => (
+                  <button key={String(planned)} type="button" className="rounded-xl text-xs font-bold"
+                    aria-pressed={planned === isPrescribed}
+                    onClick={() => {
+                      setIsPrescribed(planned);
+                      if (planned) {
+                        setAltModality(selectedModality);
+                        setAltIntensity(normalizeIntensity(prescription.intensidade));
+                        setAltImpact(prescription.impacto ?? 'baixo');
+                      }
+                    }}>
+                    {planned ? 'Cardio do plano' : 'Cardio extra'}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="space-y-1">
               <label htmlFor="alt-cardio-modality" className="text-xs font-bold block">
                 Modalidade
@@ -505,7 +587,7 @@ export const CardioTab: React.FC = () => {
                 onChange={(e) => setAltModality(e.target.value)}
                 className="bay-input text-sm"
               >
-                {ALTERNATIVE_MODALITIES.map((m) => (
+                {modalities.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -513,18 +595,24 @@ export const CardioTab: React.FC = () => {
               </Choice>
             </div>
 
+            {manual && altModality === 'Outra' && (
+              <label className="text-xs font-bold block">Outra modalidade
+                <input name="other" required className="bay-input text-sm" />
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1">
                 <label htmlFor="alt-cardio-min" className="text-xs font-bold block">
-                  Meta (minutos)
+                  {manual ? 'Duração em minutos' : 'Meta (minutos)'}
                 </label>
                 <input
                   id="alt-cardio-min"
                   type="number"
-                  min={5}
-                  max={180}
-                  value={altMinutes}
-                  onChange={(e) => setAltMinutes(Number(e.target.value))}
+                  min={manual ? 1 : 5}
+                  max={manual ? 1440 : 180}
+                  required={manual}
+                  value={manual ? manualMinutes : altMinutes}
+                  onChange={(e) => manual ? setManualMinutes(e.target.value) : setAltMinutes(Number(e.target.value))}
                   className="bay-input text-sm font-mono-num"
                 />
               </div>
@@ -548,6 +636,15 @@ export const CardioTab: React.FC = () => {
               </div>
             </div>
 
+            {manual && <>
+              <CardioDistance />
+              <label className="text-xs font-bold block">Quando foi em relação ao treino?
+                <Choice value={relation} aria-label="Quando foi em relação ao treino?"
+                  onChange={(e) => setRelation(e.target.value as CardioTrainingRelation)}>
+                  {RELATION_OPTIONS.map(({value,label}) => <option value={value} key={value}>{label}</option>)}
+                </Choice>
+              </label>
+            </>}
             <div className="space-y-1">
               <p className="text-xs font-bold">Impacto Articular</p>
               <div className="grid grid-cols-3 gap-2">
@@ -568,13 +665,14 @@ export const CardioTab: React.FC = () => {
               </div>
             </div>
 
+            {entryError && <p role="alert">{entryError}</p>}
             <button
               type="submit"
-              disabled={isCardioRunning}
+              disabled={saving || isCardioRunning}
               className="bay-btn bay-btn-ink w-full text-sm"
             >
-              <Play className="w-4 h-4 fill-current" />
-              Iniciar cardio extra
+              {manual ? <CheckCircle2 size={18}/> : <Play className="w-4 h-4 fill-current" />}
+              {manual ? (saving ? 'Salvando…' : 'Salvar cardio') : 'Iniciar cardio extra'}
             </button>
           </motion.form>
         )}</AnimatePresence>
@@ -615,7 +713,9 @@ export const CardioTab: React.FC = () => {
                         </span>
                       )}
                     </div>
+                    {log.distancia_km != null && <p className="text-xs">{formatDistance(log.distancia_km)}</p>}
                     <details className="text-[11px] text-[#525866] mt-0.5">
+                      {log.origem_registro === 'manual' && <p>Registro manual</p>}
                       <summary className="cursor-pointer">Detalhes da sessão</summary>
                       <p>{INTENSITY_OPTIONS.find((option) => option.value === log.intensidade)?.label}</p>
                       <p>Impacto {log.impacto}</p>

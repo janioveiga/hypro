@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.17",
+    "code": 20,
+    "description": "Em Treinos, toque no nome de cada exercício para abrir ou recolher as séries e acessar a edição."
+  },
+  {
     "version": "2.16",
     "code": 19,
     "description": "Objetivos com rótulos e campos alinhados por par e ajuda em linha própria."

@@ -234,8 +234,8 @@ export default function HistoryTab() {
                 {executions.length > 0 && <details>
                   <summary>Exercícios e séries</summary>
                   {[...executions].sort((a, b) => a.ordem_executada - b.ordem_executada).map((execution) => (
-                    <div className="history-exercise" key={execution.id}>
-                      <h4>{getCatalogExercise(execution.substituted_exercicio_id ?? execution.exercicio_id)?.nome ?? execution.exercicio_id}</h4>
+                    <details className="history-exercise" key={execution.id}>
+                      <summary><h4>{getCatalogExercise(execution.substituted_exercicio_id ?? execution.exercicio_id)?.nome ?? execution.exercicio_id}</h4></summary>
                       {execution.concluido_direto && <p>Concluído diretamente</p>}
                       {execution.encerramento && <p>{execution.encerramento.tipo === 'concluido'
                         ? 'Exercício concluído' : 'Encerrado antecipadamente'}</p>}
@@ -249,7 +249,7 @@ export default function HistoryTab() {
                           <EditButton label={`Editar série ${set.set_index}`} onClick={() => edit({ kind: 'set', record: set })} />
                         </div>
                       ))}
-                    </div>
+                    </details>
                   ))}
                 </details>}
               </article>

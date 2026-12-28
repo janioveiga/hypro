@@ -13,7 +13,7 @@
 .history-heading, .history-set, .history-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .history-heading h3 { display: flex; align-items: center; gap: .5rem; }
 .history-heading h3 svg { flex-shrink: 0; }
-.history-exercise { padding: .6rem 0; border-top: 1px solid #e6ecf7; }
+.history-exercise > summary { gap: .5rem; color: var(--ink); }
 .history-set { margin-top: .4rem; padding: .6rem; border-radius: 12px; background: #f5f8fe; font-size: .8125rem; }
 .history-edit { flex-shrink: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--brand); }
 .history-edit:hover { background: #eef3ff; }

@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type ComponentProps,
 } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 type Props = Pick<
   ComponentProps<"button">,
@@ -157,7 +157,6 @@ export function Choice({
         <span key={current}>
           {options[current]?.title ?? options[0]?.title ?? "Escolher"}
         </span>
-        <ChevronDown size={18} />
       </button>
       <AnimatePresence>
         {open && (

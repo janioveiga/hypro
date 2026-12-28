@@ -6,8 +6,6 @@ import {
   Ban,
   CalendarDays,
   Check,
-  ChevronDown,
-  ChevronUp,
   Pill,
   RotateCcw,
   Scale,
@@ -400,11 +398,6 @@ export const SelfAssessmentTab: React.FC = () => {
                   </p>
                 </div>
               </div>
-              {showOptionalBody ? (
-                <ChevronUp className="w-4 h-4 shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 shrink-0" />
-              )}
             </button>
 
             <Expand>{showOptionalBody && (

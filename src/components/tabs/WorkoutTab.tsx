@@ -9,8 +9,6 @@ import {
   ArrowUp,
   Ban,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Dumbbell,
   Play,
   RefreshCw,
@@ -561,11 +559,6 @@ export const WorkoutTab: React.FC = () => {
                       >
                         <Dumbbell className="w-3.5 h-3.5" />
                         {catEx?.possui_modelo_3d ? 'Modelo 3D' : 'Mapa muscular'}
-                        {show3d ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
                       </button>
                     </div>
 

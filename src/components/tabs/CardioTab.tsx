@@ -11,7 +11,6 @@ import {
   Pause,
   Play,
   Plus,
-  PlusCircle,
   Sparkles,
   Square,
   Timer,
@@ -534,6 +533,7 @@ export const CardioTab: React.FC = () => {
           <button
             type="button"
             disabled={saving}
+            aria-expanded={showAltForm}
             onClick={() => {
               setEntryError('');
               if (!showAltForm && altModality === 'Outra') setAltModality(ALTERNATIVE_MODALITIES[0]);
@@ -541,7 +541,6 @@ export const CardioTab: React.FC = () => {
             }}
             className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
           >
-            <PlusCircle className="w-4 h-4 text-[#FF6B00]" />
             {showAltForm ? "Fechar" : "Adicionar cardio"}
           </button>
         </div>

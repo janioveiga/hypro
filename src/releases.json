@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.19",
+    "code": 22,
+    "description": "Indicadores + e − em seções retráteis, menus e painéis, inclusive quando há seções aninhadas."
+  },
+  {
     "version": "2.18",
     "code": 21,
     "description": "Marca de seleção circular em Academia completa e nas demais escolhas múltiplas da anamnese."

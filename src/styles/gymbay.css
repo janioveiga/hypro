@@ -222,7 +222,6 @@ body summary {
   gap: 10px;
 }
 summary::marker,
-summary::after,
 summary::before {
   content: none !important;
 }
@@ -253,9 +252,6 @@ body .gb-trigger {
   min-height: 48px;
   box-shadow: none;
   font-weight: 600;
-}
-.gb-trigger[aria-expanded="true"] svg {
-  transform: rotate(180deg);
 }
 .gb-trigger span {
   animation: gb-in var(--motion) var(--curve);

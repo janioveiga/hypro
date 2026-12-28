@@ -61,7 +61,7 @@ body .energy-today summary {display:grid;grid-template-columns:minmax(0,1fr) aut
 body .energy-today .energy-icon {position:absolute;left:0;top:0;width:32px;height:32px}
 body .energy-today .energy-body {display:grid;gap:12px;grid-column:1/-1;grid-row:1}
 body .energy-today .energy-line:first-child {padding-inline:40px 18px;align-items:center;gap:4px;min-height:32px}
-body .energy-today summary > svg {grid-area:1/2; margin-top:8px;}
+body .energy-today summary::after {grid-area:1/2; margin-top:8px;}
 body .energy-today .energy-line:first-child > span {font-size:1rem;letter-spacing:-.035em;line-height:1.4}
 body .energy-today .energy-line strong {font:750 1.125rem var(--font-display);letter-spacing:-.025em;}
 body .energy-today .energy-caption {margin:0;gap:8px;display:flex; flex-wrap:wrap;font-size:.8125rem;}
@@ -89,7 +89,7 @@ body .shell.gymbay .exercise-row p {font-size:.875rem}
  body .shell .daily-overview .energy-caption {font-size:.875rem;justify-content:flex-end;gap:24px}
  body .shell .daily-overview .energy-caption span {flex:none}
  body .shell .daily-overview .energy-icon {top:50%;translate:0 -50%}
- body .shell .daily-overview .energy-today summary > svg {align-self:center;margin-top:0}
+ body .shell .daily-overview .energy-today summary::after {align-self:center;margin-top:0}
  body .shell.gymbay .session {padding:24px 32px}
  body .shell.gymbay .session .plans {position:absolute;right:24px;top:50%;transform:translateY(-50%)}
  body .shell.gymbay .session :is(h1,p){text-align:left; margin-right:34%}
@@ -158,7 +158,7 @@ body .shell .daily-overview .gb-week button {min-height:56px}
  body .shell .daily-overview .energy-today .energy-line:first-child > span {font-size:.875rem}
  body .shell .daily-overview .energy-today .energy-line strong {font-size:1.25rem}
  body .shell .daily-overview .energy-today .energy-icon {top:6px}
- body .shell .daily-overview .energy-today summary > svg {align-self:start;margin-top:12px}
+ body .shell .daily-overview .energy-today summary::after {align-self:start;margin-top:12px}
  body .shell .daily-overview .energy-today .energy-caption:has(b) span {font-size:.75rem}
  body .shell .daily-overview .energy-today .energy-caption:has(b) span:first-child {text-align:left}
  body .shell .daily-overview .energy-today .energy-caption:has(b) span:last-child {text-align:right}
@@ -428,3 +428,31 @@ body #root .flow .choice-boxes input:focus-visible { outline: 2px solid var(--br
   body #root .flow .choice-boxes input[type=checkbox] { appearance: auto; }
   .choice-boxes input::before { display: none; }
 }
+
+/* Only the direct disclosure owns its marker, including nested exercises. */
+body :is(summary,button[aria-expanded])::after {
+  content: "+";
+  content: "+" / "";
+  flex: none;
+  font: 700 1.125rem/1 var(--font-display);
+  text-align: center;
+  width: 1em;
+  color: currentColor;
+  pointer-events: none;
+}
+body details[open] > summary::after,
+body button[aria-expanded="true"]::after {
+  content: "−";
+  content: "−" / "";
+}
+body summary::after { margin-inline-start: auto; }
+body .energy-row summary::after { color: var(--brand); }
+body :is(.gb-week button, .rail .routine) { position: relative; }
+body :is(.gb-week button:disabled)::after { content: none; }
+body :is(.gb-week button, .rail .routine)::after {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 2px;
+  font-size: .75rem;
+}
+body .gb-week button[aria-expanded]::after { top: auto; bottom: 0; }

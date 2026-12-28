@@ -36,14 +36,6 @@
 .energy-row summary {
   font-size: 0.9rem;
 }
-.energy-row summary > svg {
-  color: var(--brand);
-  flex-shrink: 0;
-  transition: transform var(--motion) var(--curve);
-}
-.energy-row[open] summary > svg {
-  transform: rotate(180deg);
-}
 .energy-body {
   flex: 1;
   min-width: 0;

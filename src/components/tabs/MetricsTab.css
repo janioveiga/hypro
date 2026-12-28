@@ -223,13 +223,6 @@ body .metrics-dashboard {
   color: var(--brand);
   font-weight: 750;
 }
-.metric-details::after {
-  content: "+";
-  font-size: 1.1rem;
-}
-[open] > .metric-details::after {
-  content: "−";
-}
 .metric-values dl {
   max-height: 14rem;
   overflow: auto;

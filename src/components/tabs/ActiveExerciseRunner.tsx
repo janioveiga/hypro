@@ -6,8 +6,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Dumbbell,
   Flame,
@@ -493,7 +491,6 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
         >
           <Dumbbell className="w-4 h-4 text-[#E63946]" />
           {show3D ? 'Ocultar demonstração' : 'Ver demonstração'}
-          {show3D ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
       </div>
 
@@ -907,11 +904,6 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 <span>
                   Sentiu algum desconforto? (Opcional{dorScore !== null ? ` · Dor ${dorScore}/10` : ''})
                 </span>
-                {showPainPanel ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
               </button>
 
               <Expand>{showPainPanel && (

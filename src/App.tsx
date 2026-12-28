@@ -20,7 +20,6 @@ import {
   UserRound,
   BellRing,
   ChartNoAxesColumn,
-  ChevronDown,
   ClipboardCheck,
   Droplets,
   Dumbbell,
@@ -272,7 +271,6 @@ const ActiveAccount: React.FC = () => {
               </i>
             </small>
           </span>
-          <ChevronDown size={17} />
         </button>
         <button
           aria-label="Abrir revisão científica"

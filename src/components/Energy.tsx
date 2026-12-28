@@ -1,6 +1,6 @@
 import { useShowCalories } from './CaloriePreference';
 import { memo, useMemo, useState } from 'react';
-import { ChevronDown, Flame } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import {
   activityHistory,
   dailyEnergy,
@@ -110,7 +110,6 @@ function EnergyRow({
             </span>
           )}
         </span>
-        <ChevronDown size={17} aria-hidden />
       </summary>
       {day && (
         <dl className="energy-breakdown">

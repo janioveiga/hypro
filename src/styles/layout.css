@@ -482,12 +482,6 @@ body .metrics-grid .metric-details {
   min-height: 40px;
   padding-top: 6px;
 }
-body .metrics-grid .metric-details::after {
-  content: "+" !important;
-}
-body .metrics-grid [open] .metric-details::after {
-  content: "−" !important;
-}
 body .metrics-grid .metrics-card {
   align-self: start;
 }

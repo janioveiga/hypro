@@ -225,7 +225,8 @@ body .metrics-dashboard {
 }
 .metric-values dl {
   max-height: 14rem;
-  overflow: auto;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 .metrics-grid .metrics-icon {
   color: var(--brand);
@@ -308,3 +309,4 @@ body .metrics-dashboard {
     min-height: 40px;
   }
 }
+.metric-values dl::-webkit-scrollbar { display: none; }

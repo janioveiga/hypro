@@ -208,7 +208,7 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
               Valores por dia<span className="sr-only"> de {title.toLocaleLowerCase('pt-BR')}</span>
             </summary>
             {caption && <p className="metric-caption">{caption}</p>}
-            <dl className="divide-y divide-[#E3E5EB]">
+            <dl tabIndex={0} className="divide-y divide-[#E3E5EB]">
               {points.map((point) => (
                 <div
                   key={point.date}

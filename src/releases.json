@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.20",
+    "code": 23,
+    "description": "Valores por dia sem a barra sobre os números, com rolagem por toque, mouse ou teclado."
+  },
+  {
     "version": "2.19",
     "code": 22,
     "description": "Indicadores + e − em seções retráteis, menus e painéis, inclusive quando há seções aninhadas."

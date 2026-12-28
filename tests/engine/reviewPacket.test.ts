@@ -1,3 +1,5 @@
+import { reviewForSharing } from '@/core/engine/reviewPrivacy';
+import { profileFromProtocol } from '@/core/storage/backupScopes';
 import { expect, it } from 'vitest';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import { createEmptyDatabaseSnapshot } from '@/core/storage/types';
@@ -58,4 +60,27 @@ it('exports complete history separately from the bounded review period', () => {
 it('requires an active plan', () => {
   expect(() => createReviewPacket(createEmptyDatabaseSnapshot(), '2027-01-04'))
     .toThrow('Nenhum plano ativo encontrado.');
+});
+
+it('shares a separate masked history without changing personal data or catalog IDs', () => {
+  const snapshot = createEmptyDatabaseSnapshot();
+  const plan = createValidSamplePlan();
+  const now = '2027-01-04T12:00:00Z';
+  snapshot.user_profile = {...profileFromProtocol(plan, now), nome:'Nome (Teste)', preferencias_rotina:'Contato teste@example.org'};
+  snapshot.plan_versions.push({
+    id:'private-id',version:1,schema_version:plan.schema_version,created_at:now,
+    next_review_date:plan.data_proxima_revisao,trigger_event:'planejamento_inicial',
+    plan_json:JSON.stringify({...plan,perfil_resumo:{...plan.perfil_resumo,objetivo_principal:'Nome (Teste) treina'}}),
+    report_markdown:'Nome (Teste)',summary_diff_markdown:null,is_active:true
+  });
+  const packet = createReviewPacket(snapshot, '2027-01-04');
+  const full = JSON.stringify(packet);
+  const json = JSON.stringify(reviewForSharing(packet,false));
+  expect(json).not.toMatch(/Nome \(Teste\)|teste@example|private-id|modelo_agente_protocolo/i);
+  const masked = JSON.parse(json);
+  expect(masked.dados_completos.user_profile).not.toHaveProperty('nome');
+  expect(masked.catalogo_exercicios_permitidos).toEqual(packet.catalogo_exercicios_permitidos);
+  expect(JSON.parse(masked.dados_completos.plan_versions[0].plan_json).perfil_resumo.objetivo_principal).toBe('[perfil] treina');
+  expect(JSON.stringify(reviewForSharing(packet,true))).toBe(full);
+  expect(full).toContain('Nome (Teste)');
 });

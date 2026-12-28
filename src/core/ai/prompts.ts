@@ -77,8 +77,7 @@ REGRAS ESTRITAS:
 - Retorne EXCLUSIVAMENTE JSON válido com { "mood", "message" }.`;
 
 // Keep identifiers and connection metadata local.
-function planningProfile(profile: UserProfile) {
-  const p = profileFields(profile);
+export function planningProfile(p: ReturnType<typeof profileFields>) {
   // Use an allowlist so future local settings cannot leak into requests.
   return {
     idade: p.idade, sexo: p.sexo, altura_cm: p.altura_cm, peso_inicial_kg: p.peso_inicial_kg,
@@ -113,7 +112,7 @@ export function buildInitialPlanningPrompt(
         'Preencha cardio_prescricao.dias_sugeridos respeitando não-interferência com pernas.',
         'Verifique todas as somas exatas de volume_semanal_base_por_grupo, volume_semanal_por_grupo e volume_semanal_total_series_validas antes de responder.',
       ],
-      perfil_usuario: planningProfile(profile),
+      perfil_usuario: planningProfile(profileFields(profile)),
       exercicios_desativados_ids: Array.from(disabledIds),
       catalogo_ativo: activeCatalog,
     },
@@ -185,7 +184,7 @@ export function buildProfileReplanPrompt(
         'Garanta 100% de exatidão nas somas de volume base e semanal e use apenas exercicio_id do catalogo_ativo.',
       ],
       plano_ativo_atual: planFields(currentPlan),
-      perfil_atualizado: planningProfile(updatedProfile),
+      perfil_atualizado: planningProfile(profileFields(updatedProfile)),
       exercicios_desativados_ids: Array.from(disabledIds),
       catalogo_ativo: activeCatalog,
     },

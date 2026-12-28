@@ -1,3 +1,4 @@
+import { reviewForSharing } from '@/core/engine/reviewPrivacy';
 import {BackupPanel} from '../BackupPanel';
 import { useRef, useState } from 'react';
 import { Download, FileUp } from 'lucide-react';
@@ -17,6 +18,7 @@ export function ProtocolTab() {
     setReviewOpen,
   } = useBayGymStore();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [includeIdentity, setIncludeIdentity] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!activePlan) return null;
@@ -38,7 +40,9 @@ export function ProtocolTab() {
       const raw = await exportBackup();
       const { data } = JSON.parse(raw) as HyproBackupEnvelope;
       const packet = createReviewPacket(data, todayIso);
-      await saveJsonFile(`baygym-revisao-${todayIso}.json`, JSON.stringify(packet));
+      const share = reviewForSharing(packet, includeIdentity);
+      await saveJsonFile(`baygym-revisao-${includeIdentity ? 'com-perfil-' : ''}${todayIso}.json`, JSON.stringify(share));
+      setIncludeIdentity(false);
     });
   }
 
@@ -59,6 +63,15 @@ export function ProtocolTab() {
             ? `cobrem os últimos ${activePlan.intervalo_revisao_dias} dias.`
             : 'cobrem o período desde a criação do plano. Sem revisão agendada.'} As
           fotos pendentes e a chave de acesso ficam no aparelho.
+        </p>
+        <button type="button" role="switch" aria-label="Incluir nome e identificadores locais" aria-checked={includeIdentity}
+          disabled={busy} className="bay-btn bay-btn-soft w-full"
+          onClick={() => setIncludeIdentity(!includeIdentity)}>
+          Incluir identificação · {includeIdentity ? 'Sim' : 'Não'}
+        </button>
+        <p className="text-sm" role="status">
+          {includeIdentity ? 'O arquivo incluirá o nome do perfil e os identificadores locais.' : 'Os identificadores locais serão substituídos por códigos.'}
+          {' '}O histórico contém dados de saúde. Textos livres ainda podem identificar você. Confira o arquivo antes de compartilhar.
         </p>
         <button
           disabled={busy}

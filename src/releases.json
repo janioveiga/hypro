@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.28",
+    "code": 31,
+    "description": "J3 · A revisão externa omite por padrão o nome do perfil e substitui identificadores locais por códigos, sem mudar a cópia pessoal."
+  },
+  {
     "version": "2.27",
     "code": 30,
     "description": "J2 · Exporte a anamnese na etapa Rotina para criar o primeiro plano com um agente externo, sem chave de IA."

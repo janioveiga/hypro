@@ -471,7 +471,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       disabled={saving}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="min-w-0 space-y-3.5 pb-6"
+      className="exercise-runner min-w-0 space-y-3.5 pb-6"
     >
       {/* Top Runner Header */}
       <div className="flex items-center justify-between gap-2">

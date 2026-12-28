@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.15",
+    "code": 18,
+    "description": "Visual aprovado de Hoje nas demais telas. Espaçamento e contraste revisados, alvos de toque de 48 pixels, menu Rotina centralizado em telas baixas, gráficos com datas navegáveis e controles maiores durante a série."
+  },
+  {
     "version": "2.14",
     "code": 17,
     "description": "Prévia da tela Hoje com foco semanal em anel, resumo de calorias e grade responsiva."

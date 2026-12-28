@@ -28,6 +28,10 @@ Uma API alternativa precisa aceitar um desses formatos, acesso direto pelo aplic
 
 Confira as políticas do provedor antes de enviar dados de saúde. A geração envia a anamnese sem o campo de nome, a revisão envia o plano e o resumo do período e a estimativa envia o texto ou a imagem da refeição. A sincronização manual envia pendências ao provedor ativo. O Gemini e Responses recebem `store: false`, assim como o Chat Completions da OpenAI. A retenção efetiva depende do provedor. A chave e a URL ficam fora da exportação. A criação e a revisão por arquivo continuam disponíveis.
 
+## Saldo de calorias na versão 2.15
+
+Em **Hoje**, toque no saldo para ver a estimativa das refeições, do gasto basal de 24 horas e das atividades. **Métricas** mostra o histórico. O saldo subtrai o basal, o treino e o cardio do consumo registrado. Ele compara registros parciais com um dia inteiro de gasto em repouso. Para ocultar os dois painéis sem apagar os lançamentos, desative **Configurações → Aparência → Contador de calorias**. Veja os [cálculos e testes da versão 2.15](docs/gymbay-2.15.md).
+
 ## Como revisar seu plano na aba Protocolo
 
 1. **Guarde uma cópia pessoal.** Toque em **Exportar todos os dados**. O arquivo `baygym-backup-AAAA-MM-DD.json` preserva todas as tabelas locais, inclusive versões anteriores, perfil e eventuais fotos pendentes. Guarde-o em um lugar privado. Em Configurações ou Protocolo, use **Importar cópia** e **Mesclar registros** para preservar registros locais ausentes do arquivo. A opção **Exportar últimos 20 dias** inclui o protocolo ativo e o período até hoje. Só a cópia completa pode substituir o histórico e exige confirmação separada. Consulte a [auditoria de armazenamento](docs/auditoria-gymbay-2.11.md).

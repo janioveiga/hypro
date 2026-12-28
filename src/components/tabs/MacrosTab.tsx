@@ -398,8 +398,9 @@ export const MacrosTab: React.FC = () => {
         </div>
 
         {/* Mode Switcher */}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="meal-options grid grid-cols-3 gap-2">
           <button
+            aria-pressed={mode === 'foto'}
             type="button"
             onClick={() => setMode('foto')}
             className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold flex items-center justify-center gap-1 ${
@@ -410,6 +411,7 @@ export const MacrosTab: React.FC = () => {
             Foto
           </button>
           <button
+            aria-pressed={mode === 'texto'}
             type="button"
             onClick={() => setMode('texto')}
             className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold flex items-center justify-center gap-1 ${
@@ -420,6 +422,7 @@ export const MacrosTab: React.FC = () => {
             Descrição
           </button>
           <button
+            aria-pressed={mode === 'manual'}
             type="button"
             onClick={() => {
               setMode('manual');

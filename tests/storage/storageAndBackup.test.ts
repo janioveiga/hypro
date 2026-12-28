@@ -310,6 +310,14 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     expect(Object.keys(source)).toHaveLength(18);
     for(const entry of Object.values(source))expect(Array.isArray(entry)?entry.length>0:!!entry).toBe(true);
     expect(parsed.settings).toEqual(settings);
+    expect(parsed.settings.showCalories).toBe(false);
+    // A hidden counter still retains its inputs and computed history.
+    expect(parsed.estimated_daily_kcal).toContainEqual(
+      expect.objectContaining({date: ws.date, meals: 702, basal: 1670})
+    );
+    const simple = JSON.parse(await exportBackupJson(repo, 'simple', '2027-01-06'));
+    expect(simple.settings).toBeUndefined();
+    expect(simple.estimated_daily_kcal).toEqual(parsed.estimated_daily_kcal);
     vi.stubGlobal('indexedDB',new IDBFactory());
     const folder=mkdtempSync('./.test-gymbay-');
     try{

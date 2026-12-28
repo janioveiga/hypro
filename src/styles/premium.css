@@ -1,0 +1,362 @@
+/* Shared navigation and dashboard sizing. */
+.shell.gymbay {
+  --gap: 16px;
+  --radius-card: 20px;
+  padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));
+  padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  overflow-wrap:anywhere;
+}
+body .shell.gymbay :is(button,summary) { min-height:48px; min-width:48px; }
+body .shell.gymbay .appbar {
+  padding-block:max(8px,env(safe-area-inset-top)) 8px; gap:8px;
+}
+body .shell.gymbay .appbar button:not(.profile) {width:48px;height:48px;border-radius:16px}
+.shell.gymbay .profile strong {font-size:1.25rem}
+.shell.gymbay .profile small {font-size:.75rem}
+body .shell.gymbay .appbar .profile > svg:first-child {
+  background:var(--tint);border-radius:50%;width:40px;height:40px;padding:8px;
+}
+body .shell.gymbay .rail > button {font-size:1rem;}
+body .shell.gymbay > main {margin-inline:auto;max-width:70rem}
+body .shell.gymbay > main :is(.bay-card,.session,.day-cards button){border-radius:var(--radius-card)}
+body .shell.gymbay .daily-overview {gap:16px;grid-template-columns:minmax(0,1fr)}
+body .shell.gymbay .gb-focus {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:center; gap:16px;
+  padding:16px;container-type:inline-size;
+}
+body .shell .daily-overview .gb-score {display:flex; justify-content:center;gap:16px;}
+.focus-ring {display:grid; place-items:center;flex:none; position:relative;}
+body .shell .daily-overview .gb-score svg {width:5rem;height:5rem}
+body .shell .daily-overview .gb-score strong {position:absolute;font:750 1.375rem var(--font-display);letter-spacing:-.05em;color:var(--ink)}
+body .shell .daily-overview .gb-score h2 {font-size:1.125rem;line-height:1.3;text-align:left;letter-spacing:-.035em}
+.focus-title p {font-size:.8125rem;color:var(--muted-ink);font-weight:600;line-height:1.5;max-width:24ch;margin-top:4px;text-wrap:balance}
+body .shell .gb-week > div:first-of-type {gap:0;margin:0;grid-template-columns:repeat(7,minmax(0,1fr))}
+body .shell .gb-week button {font-size:.75rem;gap:6px;line-height:1.35;align-content:center;}
+body .shell .gb-week button span {width:1.875rem;height:1.875rem}
+body .shell .gb-week button:disabled {color:var(--muted-ink);opacity:1}
+body .shell .gb-week button:disabled span {color:var(--muted-ink)}
+body .shell .gb-week footer {margin-top:16px}
+@container (width < 336px) and (width >= 320px) {
+  .shell .daily-overview .gb-week {margin-inline:calc((100cqi - 336px) / 2)}
+}
+@container (width < 320px) {
+   body .shell .daily-overview .gb-week {margin:0}
+   body .shell .gb-week > div:first-of-type {grid-template-columns:repeat(4,1fr);row-gap:8px}
+}
+body .shell .daily-overview .day-cards {display:grid;grid-template-columns: repeat(3,minmax(0,1fr));gap:8px}
+body .shell .daily-overview .day-cards button {
+  display:flex;flex-direction:column;gap:8px;align-items:flex-start;justify-content:flex-start;
+  border-radius:16px;padding:12px 8px;
+}
+body .shell .daily-overview .day-cards button i {width:28px;height:28px;margin:0;border-radius:10px;background:var(--tone)}
+body .daily-overview .day-cards button i svg {width:18px;height:18px}
+body .shell .daily-overview .day-cards b {font-size:1rem; line-height:1.25;letter-spacing:-.035em}
+body .shell .daily-overview .day-cards span {margin:0;font-size:.75rem;line-height:1.4}
+body .shell .daily-overview .day-cards span strong {font-size:.9375rem; color:var(--ink);font-weight:800}
+body .shell .daily-overview .day-cards button > div {width:100%;margin: auto 0 0;}
+body .shell .daily-overview .day-cards div div {height:6px}
+body .shell .daily-overview .energy-today {padding:16px; container-type:inline-size;}
+html body .shell .daily-overview .energy-row {box-shadow:none!important}
+body .energy-today summary {display:grid;grid-template-columns:minmax(0,1fr) auto;position:relative;gap:8px;padding:0;align-items:start}
+body .energy-today .energy-icon {position:absolute;left:0;top:0;width:32px;height:32px}
+body .energy-today .energy-body {display:grid;gap:12px;grid-column:1/-1;grid-row:1}
+body .energy-today .energy-line:first-child {padding-inline:40px 18px;align-items:center;gap:4px;min-height:32px}
+body .energy-today summary > svg {grid-area:1/2; margin-top:8px;}
+body .energy-today .energy-line:first-child > span {font-size:1rem;letter-spacing:-.035em;line-height:1.4}
+body .energy-today .energy-line strong {font:750 1.125rem var(--font-display);letter-spacing:-.025em;}
+body .energy-today .energy-caption {margin:0;gap:8px;display:flex; flex-wrap:wrap;font-size:.8125rem;}
+body .energy-today .energy-caption span {flex:1 1 auto; text-align:center}
+body .energy-today .energy-caption span:last-child {color:var(--brand)}
+body .shell.gymbay .session {position:relative;isolation:isolate;padding:16px}
+.session-art {pointer-events:none;position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;color:white;}
+.session-art svg {height:100%;width:auto;position:absolute;right:-100px;opacity:.42;top:0;max-width:none}
+body .shell.gymbay .session h1 {font:750 1.375rem/1.25 var(--font-display);letter-spacing:-.035em;margin:8px 0 0}
+body .shell.gymbay .session p {font-size:.875rem;margin-top:4px}
+body .shell.gymbay .session summary {font-size:.875rem;border-radius:14px;padding:8px 16px;}
+body .shell.gymbay .session .eyebrow {font-size:.75rem}
+body .shell.gymbay :is(.exercise-row .bay-btn,.exercise-row h3) {font-size:1rem}
+body .shell.gymbay .exercise-tools summary {font-size:.875rem;}
+body .shell.gymbay .exercise-row p {font-size:.875rem}
+@media (min-width:600px) {
+ body .shell .daily-overview .day-cards {gap:16px}
+ body .shell .daily-overview .day-cards button {display:grid; grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;padding:16px;align-items:center;gap:8px}
+ body .shell .daily-overview .day-cards button i {grid-row:1; width:32px;height:32px}
+ body .shell .daily-overview .day-cards button span {grid-column:1/-1;font-size:.875rem;}
+ body .shell .daily-overview .day-cards span.habit-unit {display:inline}
+ body .shell .daily-overview .day-cards button > div {grid-column:1/-1}
+ body .shell .daily-overview .energy-body {grid-template-columns:auto 1fr;gap:32px;align-items:center;padding-right:32px}
+ body .shell .daily-overview .energy-line:first-child {display:grid; padding-right:0}
+ body .shell .daily-overview .energy-caption {font-size:.875rem;justify-content:flex-end;gap:24px}
+ body .shell .daily-overview .energy-caption span {flex:none}
+ body .shell .daily-overview .energy-icon {top:50%;translate:0 -50%}
+ body .shell .daily-overview .energy-today summary > svg {align-self:center;margin-top:0}
+ body .shell.gymbay .session {padding:24px 32px}
+ body .shell.gymbay .session .plans {position:absolute;right:24px;top:50%;transform:translateY(-50%)}
+ body .shell.gymbay .session :is(h1,p){text-align:left; margin-right:34%}
+ body .shell.gymbay .session h1 {font-size:1.625rem;}
+ .session-art svg{right:15%;opacity:1}
+}
+@media (min-width:900px) and (min-height:541px) {
+ body .shell.gymbay {max-width:1384px;margin:auto; padding:8px 32px 48px 248px;--gap:24px}
+ body .shell.gymbay .rail {left:max(24px,calc(50% - 668px));width:192px;gap:8px;top:24px}
+ body .shell.gymbay .rail > button {min-height:48px;gap:16px; border-radius:16px;}
+ body .shell.gymbay .appbar {padding-block:8px 16px}
+ body .shell.gymbay .daily-overview {gap:24px}
+ body .shell.gymbay .exercise-list {gap:24px;margin-top:24px}
+ body .shell.gymbay .energy-today {padding:16px 24px}
+ body .shell.gymbay .exercise {padding:16px 24px}
+}
+@media (min-width:1100px) and (min-height:541px) {
+ body .shell.gymbay .daily-overview:has(.day-cards) {grid-template-columns:minmax(0,1fr) minmax(0,1.21fr)}
+ body .shell .daily-overview .gb-focus {padding:24px}
+ body .shell .daily-overview .day-cards button {display:flex; flex-direction:column; padding:16px; justify-content:center;gap:8px}
+ body .shell .daily-overview .day-cards button i {margin-block:0 8px}
+ body .shell .daily-overview .day-cards button span {font-size:.875rem}
+ body .shell .daily-overview .day-cards button span strong {font-size:1.375rem;letter-spacing:-.05em}
+ body .shell .daily-overview .day-cards span.habit-unit {display:block;}
+ body .shell .daily-overview .day-cards button > div {margin-top:8px}
+ body .shell .daily-overview .energy-body {grid-template-columns: auto 1fr}
+ body .shell .daily-overview .energy-line:first-child {display:flex; gap:24px;padding-left:48px}
+ body .shell .daily-overview .energy-line strong {font-size:1.375rem}
+}
+@media (max-width:899px) and (min-height:541px), (max-width:559px) {
+ body .shell.gymbay .rail {width:100%;padding:8px max(2px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left));gap:0;display:grid;grid-template-columns:repeat(4,1fr) 1.13fr 1.25fr 1fr}
+ body .shell.gymbay .rail > button {font-size:.75rem;letter-spacing:-.035em;line-height:1.3;padding:4px 0;gap:4px;min-height:56px}
+ body .shell.gymbay .rail > button svg {width:20px;height:20px}
+ body .shell.gymbay .rail .routine svg {width:22px;height:22px}
+}
+@media (max-width:355px) {
+ body .shell.gymbay .rail {display:flex;flex-wrap:wrap;justify-content:center}
+ body .shell.gymbay .rail > button {flex:0 0 25%;min-height:48px}
+ body .shell.gymbay {padding-bottom:calc(136px + env(safe-area-inset-bottom))}
+}
+@media (orientation:landscape) and (min-height:320px) and (max-height:540px) and (min-width:560px) {
+ body .shell.gymbay {padding-left:calc(96px + env(safe-area-inset-left))}
+ body .shell.gymbay .rail {top:0;bottom:0;gap:0;padding:0}
+ body .shell.gymbay .rail > button {min-height:48px;font-size:.75rem}
+}
+body .shell .daily-overview .energy-today summary {align-items:center;}
+body .shell .daily-overview .energy-today .energy-caption:has(b){
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+}
+body .shell .daily-overview .energy-today .energy-caption:has(b) span {color:var(--muted-ink);font-size:.8125rem}
+body .shell .daily-overview .energy-today .energy-caption b {display:block;color:var(--ink);font:750 1.0625rem/1.45 var(--font-display)}
+body .shell .daily-overview .energy-today .energy-caption b::before {display:none}
+body .shell .daily-overview .day-cards span.habit-unit {text-align:inherit}
+body .shell .daily-overview .gb-week button {min-height:56px}
+@media(min-width:600px) {
+ body .shell .daily-overview .energy-today .energy-caption:has(b) {width:min(100%,28rem);justify-self:end}
+ body .shell .daily-overview .energy-today .energy-caption:has(b) span {font-size:.875rem}
+}
+@media(min-width:1100px) {
+ body .shell .daily-overview .day-cards button {text-align:center}
+ body .shell .daily-overview .day-cards b {font-size:1.0625rem}
+ body .shell .daily-overview .day-cards button span strong {font-size:1.5rem}
+}
+@media(max-width:599px) {
+ body .shell .daily-overview .energy-today .energy-line:first-child {display:grid;gap:0}
+ body .shell .daily-overview .energy-today .energy-line:first-child > span {font-size:.875rem}
+ body .shell .daily-overview .energy-today .energy-line strong {font-size:1.25rem}
+ body .shell .daily-overview .energy-today .energy-icon {top:6px}
+ body .shell .daily-overview .energy-today summary > svg {align-self:start;margin-top:12px}
+ body .shell .daily-overview .energy-today .energy-caption:has(b) span {font-size:.75rem}
+ body .shell .daily-overview .energy-today .energy-caption:has(b) span:first-child {text-align:left}
+ body .shell .daily-overview .energy-today .energy-caption:has(b) span:last-child {text-align:right}
+ body .shell.gymbay .session :is(h1,p) {text-align:left}
+ body .shell.gymbay .session .plans summary {padding:8px 12px}
+ body .shell .daily-overview .gb-week button span {width:28px;height:28px}
+}
+
+/* Seven day targets need 336px before card insets. */
+@media(min-width:352px) and (max-width:383px){
+  body .shell.gymbay {padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+  body .shell .daily-overview .gb-focus {padding-inline:8px}
+  body .shell .daily-overview .gb-score {padding-inline:8px}
+  body .shell .daily-overview .day-cards button {padding-inline:12px}
+}
+@media(max-width:351px){
+  body .shell .daily-overview .gb-week {margin:0}
+  body .shell .gb-week > div:first-of-type {grid-template-columns:repeat(4,1fr);row-gap:8px}
+  body .shell.gymbay .profile small {white-space:nowrap}
+  body .shell.gymbay .profile small i {width:32px}
+}
+body .shell .daily-overview {container:overview / inline-size}
+@container overview (width < 17rem) {
+  body .shell .daily-overview .day-cards {grid-template-columns:1fr}
+  body .shell .daily-overview .day-cards button {display:grid;grid-template-columns:auto 1fr auto;align-items:center;padding:8px 16px;gap:8px}
+  body .shell .daily-overview .day-cards button i {grid-row:1/3}
+  body .shell .daily-overview .day-cards button > div {grid-column:2/-1}
+  body .shell .daily-overview .day-cards span.habit-unit {display:inline}
+}
+@media (max-width:899px) and (min-height:541px) {
+ body .shell.gymbay .rail {container:bottom-nav / inline-size;display:flex;flex-wrap:wrap;justify-content:center}
+ body .shell.gymbay .rail > button {flex:1 1 0;}
+ body .shell.gymbay .rail > button:nth-child(5) {flex-grow:1.14}
+ body .shell.gymbay .rail > button:nth-child(6) {flex-grow:1.26}
+}
+@container bottom-nav (width < 22rem) {
+ body .shell.gymbay .rail > button:nth-child(n) {flex:0 0 25%;min-height:48px}
+}
+body .shell.gymbay > main {padding-bottom:3rem}
+@media(orientation:landscape) and (min-width:560px) and (max-height:350px) {
+ body .shell.gymbay {padding:0 max(16px,env(safe-area-inset-right)) 88px max(16px,env(safe-area-inset-left))}
+ body .shell.gymbay .rail {inset:auto 0 0;flex-direction:row;width:100%;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));border-radius:16px 16px 0 0}
+ body .shell.gymbay .rail > button {flex:1 1 0;gap:4px}
+ body .shell.gymbay .rail .flyout {inset:auto auto calc(100% + 8px) 50%;translate:-50% 0;max-height:calc(100dvh - 88px)}
+}
+
+/* Rhythm, inputs, interaction and readable secondary type. */
+:root {
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --tap: 48px;
+  --radius-card: 20px;
+  --radius-control: 14px;
+}
+html {scroll-padding-block: 96px calc(160px + env(safe-area-inset-bottom));}
+body #root {font-size:max(16px,1rem); overflow-wrap:anywhere}
+body #root :where(.bay-card,.bay-card-sm,.fields,fieldset,form,details,section,.grid > *,label,.flex > div) {min-width:0}
+body #root :is(button,summary,[role=option],.gb-trigger,.bay-btn,.back,.history-edit,.metrics-date-step) {
+ min-width:var(--tap);min-height:var(--tap);max-width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere;
+}
+body #root :is(button,summary) > svg {flex-shrink:0}
+body #root :is(.bay-btn, .gb-trigger, .history-actions button, .back, .history-edit,.steps button) {
+ border-radius:var(--radius-control);font-size:max(.875rem,14px);gap:8px;
+}
+body #root :is(.bay-btn-primary,.bay-btn-ink) {font-size:max(1rem,16px)}
+body #root .bay-btn:is(.bay-btn-primary,.bay-btn-ink)>svg {width:18px;height:18px}
+body #root :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,.bay-input,.gb-trigger, .gb-options button) {
+ min-width:0;max-width:100%;min-height:var(--tap);font-size:max(16px,1rem);border-radius:var(--radius-control);
+}
+body #root label:has(input:is([type=checkbox],[type=radio])) {min-height:var(--tap);min-width:var(--tap);max-width:100%;align-items:center}
+body #root :is([class*="text-[9px]"],[class*="text-[10px]"],[class*="text-[11px]"],.text-xs,small,.eyebrow,.bay-pill,.metric-dates,.steps button):not(:where(input,textarea,.gb-trigger)) {font-size:max(12px,.75rem)}
+body #root :is(h1,h2,h3) {text-wrap:balance;letter-spacing:-.025em;line-height:1.3}
+body #root :is(.bay-card,.history-card,.metrics-card,.preferences section, .fields, .modes button) {border-radius:var(--radius-card)}
+body #root :is(.bay-card,.history-card,.metrics-card,.preferences section):not(.gb-focus,.energy-today,.exercise) {padding:var(--space-2)}
+body #root :is(.bay-card,.preferences section,.metrics-card) > :is(h2,.flex > h2) {font-size:1.0625rem}
+body #root .shell > main[data-view]:not([data-view=treino]) > :not(.hangar,.daily-overview) {min-width:0}
+body #root .shell .rail .flyout {max-width:calc(100vw - 32px);padding:8px;gap:8px}
+body #root .rail .flyout button {font-size:max(12px,.8125rem);padding:8px 4px;line-height:1.3;gap:4px}
+body #root .rail .flyout button svg {width:18px;height:18px}
+body #root .shell main[data-view] > .flow {margin:0 auto;max-width:56rem;padding-inline:0}
+body #root :is(.flow, .start-v2):not(.shell *) {
+  max-width:56rem;margin-inline:auto;
+  padding: max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+body #root .start-v2 {align-content:center}
+body #root .flow :is(.fields,.time-grid,.week) {gap:var(--space-2)}
+body #root .flow .week {grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr));gap:8px}
+body #root .flow .steps button {gap:6px;padding-inline:4px;flex-wrap:wrap;align-content:center}
+body #root .flow .fields label {font-size:1rem;line-height:1.4}
+body #root .flow .fields label:has(input[type=checkbox]) {font-size:.875rem;gap:8px;display:inline-flex;flex-direction:row;}
+body #root .flow :is(.mode-toggle, .steps, .time-grid, .fields) > * {min-width:0}
+body #root :is(dialog,.preferences) {max-width:calc(100vw - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)))}
+body #root dialog {max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));border-radius:24px}
+body #root dialog:has(.preferences) {width:min(42rem,100%);}
+body #root .preferences {padding:16px;scrollbar-gutter:stable;}
+body #root .preferences .truncate {white-space:normal;overflow:visible}
+body #root .preferences section .grid-cols-7 {grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px}
+body #root .preferences .grid-cols-2 {grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:16px}
+body #root .gb-modes button {font-size:max(12px,.8125rem);gap:4px;flex-wrap:wrap;padding:8px 4px;align-content:center}
+body #root .gb-colors {display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+body #root .gb-colors button {padding:0;display:grid;place-items:center}
+body #root .gb-colors i {width:32px;height:32px}
+body #root .preferences .gb-appearance >p {font-size:.875rem;}
+body #root .preferences .ai-settings >summary {flex-wrap:wrap}
+body #root .preferences section + section {margin-top:var(--space-2)}
+body #root :is(.energy-history,.history-tab,.history-day,.metrics-grid,.water-screen,.cardio-screen) {gap:var(--gap)}
+body #root .metrics-grid .metrics-card {min-width:0}
+body #root .metric-plot {scroll-snap-type:x proximity;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding-bottom:4px}
+body #root .metric-plot > :is(.metrics-chart,.metric-dates) {
+  display:grid;grid-template-columns:repeat(var(--metric-columns),minmax(var(--tap),1fr));
+  gap:0;min-width:calc(var(--plot-step,var(--tap)) * var(--metric-columns));padding-inline:0;
+}
+body #root .metric-plot .metric-dates {text-align:center;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--muted-ink)}
+body #root .metrics-grid .metrics-chart {min-height:64px}
+body #root .metrics-grid .metric-details {font-size:.875rem;gap:8px}
+body #root .metrics-grid .metrics-icon {width:32px;height:32px}
+body #root .metrics-grid .metrics-icon svg {width:16px;height:16px}
+body #root :is(.history-heading,.history-actions,.metrics-chart-toolbar) {flex-wrap:wrap}
+body #root .history-tab h1,body #root .metrics-header h2 {font-size:1.375rem}
+body #root .history-tab :is(summary,h3) {font-size:1rem}
+body #root .history-summary dd {font-size:1.125rem;}
+body #root .energy-history .energy-line:first-child {font-size:1rem}
+body #root .energy-history .energy-row {padding:12px 16px}
+body #root :is(.water-screen,.cardio-screen) :is(button[aria-pressed],.bay-btn-soft) {font-size:.875rem; padding-inline:8px}
+body #root .shell .grid-cols-5:has(.score-mark) {container:sleep-scale / inline-size;display:flex;gap:8px;flex-wrap:wrap}
+body #root .shell .grid-cols-5:has(.score-mark) button {flex:1 0 max(4.5rem,calc(20% - 8px));min-height:80px;padding:8px 4px}
+body #root .shell .grid-cols-5:has(.score-mark) button:last-child {max-width:100%}
+body #root .exercise-runner {max-width:48rem;margin-inline:auto;}
+body #root .exercise-runner :is(.flex.justify-between,.grid-cols-6) {flex-wrap:wrap;gap:8px}
+body #root .exercise-runner :is(.flex.justify-between) > div {max-width:100%}
+body #root .exercise-runner .grid-cols-6 {grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}
+body #root .exercise-runner :is(.bay-btn-primary,.bay-btn-ink,button[type=submit]) {min-height:56px;font-size:1.0625rem}
+body #root .exercise-runner :is(#set-carga,#set-reps) {font-size:1.375rem;min-height:56px}
+body #root .exercise-runner :is(label[for=set-carga],label[for=set-reps]){font-size:1rem}
+body #root .exercise-runner :is(.grid-cols-3) {grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr))}
+body #root .exercise-runner .overflow-x-auto button {min-height:56px}
+body #root .activity-clock {width:min(100%,12rem);height:auto;aspect-ratio:1;}
+body #root .activity-clock span {font-size:clamp(1.75rem,8vw,2.25rem);font-variant-numeric:tabular-nums}
+body #root .activity-clock + p {font-size:.875rem}
+body #root .activity-clock circle:first-child {stroke:var(--tint)}
+body #root .shell .exercise .exercise-tools :is(.grid-cols-2) {grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+body #root .shell .exercise .exercise-tools .justify-between {flex-wrap:wrap}
+@media(max-width:599px) {
+ body #root :is(.flow,.preferences,.shell .cardio-screen, .shell main[data-view=macros]) .grid-cols-3:not(.gb-modes) {grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+ body #root .shell .flow .fields {grid-template-columns:minmax(0,1fr)}
+ body #root .flow .steps button {flex-direction:column;gap:4px}
+ body #root .preferences {padding:8px}
+ body #root .preferences section.gb-appearance {padding-inline:8px}
+ body #root .preferences .gb-modes {gap:4px}
+ body #root .preferences .gb-modes button {flex-direction:column}
+ body #root .history-summary {gap:8px}
+ body #root .history-summary .history-card {padding:12px}
+ body #root .history-summary dd {font-size:1rem}
+ body #root .energy-breakdown {grid-template-columns:repeat(2,minmax(0,1fr))}
+ body #root .grid-cols-2:has(input:not([type=checkbox])) {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+ body #root .exercise-runner .bay-btn-soft {padding:8px;font-size:.8125rem}
+ body #root .exercise-runner .grid-cols-3 > div:last-child:nth-child(odd) {grid-column:1/-1}
+ body #root .exercise-runner .grid-cols-3 {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1100px) {
+ body #root .shell main:is([data-view=sono],[data-view=macros],[data-view=checkin]) > .space-y-4,
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--space-3);
+ }
+ body #root .shell main:is([data-view=sono],[data-view=macros],[data-view=checkin]) > .space-y-4 > *,
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] > * {margin-block:0}
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] > :not(.bay-card),
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] > [aria-label="Cópia pessoal"] {grid-column:1/-1}
+ body #root .shell main[data-view=macros] > .space-y-4 > section:nth-child(2) {grid-column:2;grid-row:span 2}
+ body #root .shell main[data-view=macros] > .space-y-4 > section:last-child {grid-column:1}
+ body #root .shell main[data-view=historico] .history-day {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ body #root .shell main[data-view=historico] .history-day > :not(.history-card),
+ body #root .shell main[data-view=historico] .history-day > .history-card:only-of-type {grid-column:1/-1}
+}
+
+/* The switch thumb, not its entire row, indicates the selected state. */
+body #root .calorie-pref button[role="switch"] {
+  background:transparent!important;color:var(--ink)!important;justify-content:space-between;
+  flex-wrap:nowrap;gap:8px;
+}
+body #root main[data-view=checkin] [role=switch][aria-checked=true] .rounded-full {
+  background:white!important;color:var(--solid)!important;
+}
+body #root .metric-plot .metrics-day {scroll-snap-align:start}
+body #root .metric-plot .metric-dates {line-height:1.5}
+body #root .metrics-grid .metrics-card {container:metric-card / inline-size}
+@container metric-card (min-width:304px) {
+  body #root .metrics-card .metric-plot {margin-inline:-16px}
+  body #root .metrics-card .metrics-chart {border-radius:0;box-shadow:none!important}
+}
+@container sleep-scale (width < 24rem) {
+  body #root .shell .grid-cols-5:has(.score-mark) button {flex-basis:calc(33.33% - 8px)}
+}
+@media (max-width:599px) {
+  body #root .shell .meal-options button {flex-direction:column;gap:4px;min-height:56px;}
+  body #root .session .plans > div {width:min(86vw,24rem);max-height:50dvh;overflow-y:auto}
+  body #root .flow .week {display:flex;flex-wrap:wrap}
+  body #root .flow .week button {flex:1 1 5rem}
+}

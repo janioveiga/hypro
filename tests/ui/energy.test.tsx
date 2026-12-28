@@ -121,3 +121,20 @@ it('hides both counters without deleting meal records, including after remount',
   expect(screen.getByLabelText('Histórico de calorias')).toHaveTextContent('430 calorias');
   localStorage.clear();
 });
+
+it('shows basal separately from exercise and includes it once in Hoje and Métricas', () => {
+  const profile = { idade: 25, sexo: 'feminino', altura_cm: 165, peso_inicial_kg: 60 };
+  useBayGymStore.setState({
+    userProfile: profile as NonNullable<typeof base.userProfile>,
+    todayIso: date, todayMeals: [meal], allMealLogs: [meal], todayCardioLogs: [cardio],
+    allCardioLogs: [cardio], recentCheckins: []
+  });
+  render(<><EnergyToday/><MetricsTab/></>);
+  const today = screen.getByLabelText('Calorias de hoje');
+  expect(today).toHaveTextContent('-1.065 calorias');
+  expect(today).toHaveTextContent('Gasto basal 1.345');
+  expect(today).toHaveTextContent('Atividades 150');
+  const history = screen.getByLabelText('Histórico de calorias');
+  expect(history).toHaveTextContent('Gastas 1.495');
+  expect(history).toHaveTextContent('-1.065 calorias');
+});

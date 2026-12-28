@@ -250,7 +250,7 @@ const ActiveAccount: React.FC = () => {
   }
   return (
     <div
-      className="shell"
+      className="shell gymbay"
       data-theme-mode={themeMode}
       onKeyDown={(e) => {
         if (e.key === "Escape") setMenu(false);

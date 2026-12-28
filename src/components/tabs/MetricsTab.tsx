@@ -1,7 +1,7 @@
 import { EnergyHistory } from '@/components/Energy';
 import { Expand } from '@/components/Expand';
 import { useSequence } from '@/components/movement';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ChartNoAxesColumn,
@@ -58,7 +58,7 @@ interface MetricCardProps {
 
 function MetricCard({ title, icon: Icon, value, format, points, caption, color }: MetricCardProps) {
   const headingId = useId();
-  const isLongPeriod = points.length > 7;
+  const plot = useRef<HTMLDivElement>(null);
   const maximum = Math.max(0, ...points.map((point) => point.value ?? 0));
   const hasChart = maximum > 0;
   const [selectedDate, setSelectedDate] = useState<string>();
@@ -66,6 +66,28 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
   const dateIndex = points.findIndex((point) => point.date === selectedDate);
   const activeIndex = dateIndex >= 0 ? dateIndex : points.length - 1;
   const selected = points[activeIndex];
+  // Keep the active bar and its date visible together, even after rotation.
+  useLayoutEffect(() => {
+    const area = plot.current;
+    const target = buttons.current[activeIndex];
+    if (!area || !target) return;
+    const reveal = () => {
+      // Fit whole dates across the plot. At large font sizes the date text
+      // sets the minimum, so a number never overlaps an adjacent day.
+      const minimum = Math.max(48, parseFloat(getComputedStyle(area).fontSize) * 3);
+      const visible = Math.max(1, Math.floor(area.clientWidth / minimum));
+      area.style.setProperty('--plot-step', (area.clientWidth / visible) + 'px');
+      const frame = area.getBoundingClientRect();
+      const bar = target.getBoundingClientRect();
+      if (bar.right > frame.right) area.scrollLeft += bar.right - frame.right;
+      else if (bar.left < frame.left) area.scrollLeft -= frame.left - bar.left;
+    };
+    reveal();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [activeIndex, hasChart, points.length]);
   const labelValue = (amount: number | null) => (amount === null ? 'Sem registro' : format(amount));
   const chartStyle = {
     '--metric-color': color,
@@ -95,7 +117,7 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
 
       {hasChart && (
         <>
-          <div className="metric-plot">
+          <div ref={plot} className="metric-plot">
             <div
               className="metrics-chart" data-days={points.length}
               role="group"
@@ -146,11 +168,9 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
             </div>
             <div
               aria-hidden="true"
-              className={`mt-1.5 grid gap-0.5 text-center text-[10px] text-[#525866] ${isLongPeriod ? 'grid-cols-4' : 'grid-cols-7'}`}
+              className="metric-dates"
             >
-              {points
-                .filter((_, index) => !isLongPeriod || index % 7 === 0)
-                .map(({ date }) => (
+              {points.map(({ date }) => (
                   <span key={date}>{shortDate.format(new Date(date))}</span>
                 ))}
             </div>

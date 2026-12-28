@@ -1,0 +1,56 @@
+/* Leave room for the popover outside the vertical navigation. */
+@media (min-width: 900px) and (min-height: 541px) {
+  body .rail { overflow: visible; max-height: none; }
+  body .rail .flyout { top: 120px; bottom: auto; max-height: calc(100dvh - 164px); overflow: auto; }
+}
+
+/* In a short landscape viewport the bottom bar used to cover the first plot. */
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
+  body .shell {
+    --side: calc(env(safe-area-inset-left) + 8px);
+    padding: 0 max(12px,env(safe-area-inset-right)) 22px calc(86px + var(--side));
+  }
+  body .shell .appbar { position: static; padding-block: max(4px,env(safe-area-inset-top)) 4px; }
+  body .shell .rail {
+    top: max(env(safe-area-inset-top), 6px);
+    left: var(--side);
+    bottom: max(env(safe-area-inset-bottom), 6px);
+    width: 72px;
+    max-height: none;
+    transform: none;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 20px;
+    padding: 5px;
+    overflow: visible;
+  }
+  body .shell .rail > button {
+    flex-direction: column;
+    justify-content: center;
+    padding: 0;
+    gap: 2px;
+    font-size: 11px;
+    min-height: 0;
+    letter-spacing: -.2px;
+  }
+  body .rail > button svg { width: 19px; height: 19px; }
+  body .rail .flyout {
+    inset: auto auto 50% calc(100% + 10px);
+    translate: 0 50%;
+    width: 324px;
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  body .rail .flyout button { justify-content: center; flex-direction: column; padding: 4px; }
+  body main[data-view="metricas"] { margin-top: 0; }
+}
+@media (max-height: 319px) and (orientation: landscape) {
+  body .shell .rail > button svg { display: none; }
+}
+@media (max-width: 559px) and (orientation: landscape) {
+  body .appbar { position: static; }
+  body .rail .flyout { max-height: calc(100dvh - 92px); overflow-y: auto; }
+}
+@media (min-width: 900px) and (max-height: 730px) {
+  body .shell .rail button { min-height: 0; }
+}

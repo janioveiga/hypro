@@ -37,6 +37,7 @@ import {
 } from "@/components/avatar/BayGymAvatars";
 import { Baymax3DCompanion } from "@/components/avatar/Baymax3DCompanion";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
+import { MetricsTab } from "@/components/tabs/MetricsTab";
 import { WorkoutTab } from "@/components/tabs/WorkoutTab";
 import { computeLevelFromXp } from "@/core/engine/gamificationEngine";
 import {
@@ -123,11 +124,8 @@ const tabs: Record<
   metricas: {
     label: "Métricas",
     icon: ChartNoAxesColumn,
-    view: lazy(() =>
-      import("@/components/tabs/MetricsTab").then((m) => ({
-        default: m.MetricsTab,
-      })),
-    ),
+    view: MetricsTab,
+
   },
 };
 const routine: BayGymTabId[] = ["macros", "agua", "sono", "checkin"];
@@ -327,14 +325,8 @@ const ActiveAccount: React.FC = () => {
         )}
       </AnimatePresence>
       <ActivityFeedback />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.main
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          key={activeTab}
-          className="space-y-4"
-        >
+      {/* A rotation or interrupted exit must never leave navigation waiting on an old view. */}
+      <main key={activeTab} className="space-y-4" data-view={activeTab}>
           {state.error && (
             <div role="alert" className="bay-card p-4 text-sm">
               {state.error} <button onClick={state.clearError}>Fechar</button>
@@ -393,8 +385,7 @@ const ActiveAccount: React.FC = () => {
           <Suspense fallback={<p role="status">Carregando…</p>}>
             <View />
           </Suspense>
-        </motion.main>
-      </AnimatePresence>
+      </main>
       <Suspense fallback={null}>
         {reviewMounted && <SeasonRecapModal />}
         {settingsMounted && <SettingsDrawer />}

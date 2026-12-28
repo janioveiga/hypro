@@ -1285,18 +1285,6 @@ dialog .border-2 {
     scroll-behavior: auto !important;
   }
 }
-@media (min-width: 570px) {
-  .metrics-dashboard
-    > div.grid
-    > .metrics-card:nth-child(odd of [data-chart='true']):nth-last-child(1 of [data-chart='true']),
-  .metrics-dashboard
-    > div.grid
-    > .metrics-card:nth-child(odd of [data-chart='false']):nth-last-child(
-      1 of [data-chart='false']
-    ) {
-    grid-column: 1/-1;
-  }
-}
 .wave {
   position: absolute;
   bottom: calc(100% - 1px);
@@ -1462,12 +1450,4 @@ dialog .border-2 {
     opacity: 0;
     transform: translateY(-14px);
   }
-}
-.metrics-card[data-chart='true'] > .mt-3 {
-  margin-top: auto;
-  padding-top: 12px;
-}
-.metrics-card[data-chart='true'] {
-  display: flex;
-  flex-direction: column;
 }

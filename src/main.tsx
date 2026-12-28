@@ -7,6 +7,7 @@ import ReactDOM from 'react-dom/client';
 import '@/styles/theme.css';
 import '@/styles/gymbay.css';
 import '@/styles/contrast.css';
+import '@/styles/layout.css';
 import { installInteractions } from '@/components/interactions';
 import { App } from './App';
 

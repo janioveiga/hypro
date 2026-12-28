@@ -57,6 +57,7 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
   const headingId = useId();
   const isLongPeriod = points.length > 7;
   const maximum = Math.max(0, ...points.map((point) => point.value ?? 0));
+  const hasChart = maximum > 0;
   const [selectedDate, setSelectedDate] = useState<string>();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const dateIndex = points.findIndex((point) => point.date === selectedDate);
@@ -65,18 +66,18 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
   const labelValue = (amount: number | null) => (amount === null ? 'Sem registro' : format(amount));
   const chartStyle = {
     '--metric-color': color,
-    order: maximum > 0 ? 0 : 1,
+    order: hasChart ? 0 : 1,
     '--metric-columns': points.length,
   } as CSSProperties;
 
   return (
     <section
-      data-chart={maximum > 0}
-      className="metrics-card min-w-0 p-4"
+      data-chart={hasChart}
+      className="metrics-card"
       style={chartStyle}
       aria-labelledby={headingId}
     >
-      <div className="flex items-center gap-2.5">
+      <div className="metric-label">
         <span className="metrics-icon flex size-9 shrink-0 items-center justify-center rounded-xl">
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
@@ -84,14 +85,14 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
           {title}
         </h3>
       </div>
-      <p className="mt-2.5 font-display text-2xl font-bold leading-tight tracking-tight">
+      <p className="metric-value font-display">
         {value === null ? 'Sem registro' : format(value)}
       </p>
-      {caption && <p className="mt-1 text-xs text-[#525866]">{caption}</p>}
+      {caption && <p className="metric-caption">{caption}</p>}
 
-      {maximum > 0 && (
+      {hasChart && (
         <>
-          <div className="mt-3">
+          <div className="metric-plot">
             <div className="metrics-chart-toolbar">
               <p className="metrics-day-summary" aria-live="polite">
                 {shortDate.format(new Date(selected.date))} · {labelValue(selected.value)}
@@ -118,7 +119,7 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
               </div>
             </div>
             <div
-              className="metrics-chart"
+              className="metrics-chart" data-days={points.length}
               role="group"
               aria-label={`Gráfico diário de ${title.toLocaleLowerCase('pt-BR')}`}
             >
@@ -176,8 +177,8 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
             </div>
           </div>
 
-          <details className="mt-1 text-xs text-[#525866]">
-            <summary className="min-h-11 cursor-pointer rounded-md py-3.5 font-semibold">
+          <details className="metric-values">
+            <summary className="metric-details">
               Valores por dia<span className="sr-only"> de {title.toLocaleLowerCase('pt-BR')}</span>
             </summary>
             <dl className="divide-y divide-[#E3E5EB]">
@@ -234,13 +235,15 @@ export function MetricsTab() {
   );
   const series = (key: Exclude<keyof (typeof metrics.days)[number], 'date'>) =>
     metrics.days.map((day) => ({ date: day.date, value: day[key] }));
+  const plotCount = [metrics.workouts, metrics.verifiedSets, metrics.unverifiedSets,
+    metrics.cardio.total, metrics.sleep.total, metrics.hydration.total].filter(v => v > 0).length;
   const recordedDaysLabel = (count: number) => `${count} de ${period} dias registrados`;
   const startDate = shortDate.format(new Date(metrics.days[0].date));
   const endDate = shortDate.format(new Date(todayIso));
 
   return (
-    <div className="metrics-dashboard mx-auto w-full space-y-3.5 p-2 pb-5 text-[#111318]">
-      <header className="metrics-card p-4">
+    <div className="metrics-dashboard">
+      <header className="metrics-header">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
           <div className="flex items-center gap-2.5">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#315df5] text-white">
@@ -256,7 +259,7 @@ export function MetricsTab() {
           <div
             role="group"
             aria-label="Período das métricas"
-            className="flex gap-1 rounded-xl bg-[#F5F6FA] p-1"
+            className="metrics-range"
           >
             {([7, 28] as const).map((days) => (
               <button
@@ -274,16 +277,16 @@ export function MetricsTab() {
       </header>
 
       {metrics.days.some((d) => d.workouts || d.sleepHours || d.waterMl || d.cardioSeconds) && (
-        <p className="flex items-center gap-2 px-1 text-xs text-[#525866]">
+        <p className="metrics-legend">
           <span
             aria-hidden="true"
             className="h-2 w-5 rounded-sm border border-dashed border-[#747985]"
           />
-          O tracejado indica dias sem registro.
+          Dia sem registro
         </p>
       )}
 
-      <div className="grid gap-3 min-[570px]:grid-cols-2">
+      <div className="metrics-grid" data-plots={plotCount}>
         <MetricCard
           title="Treinos concluídos"
           icon={Dumbbell}

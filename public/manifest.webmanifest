@@ -4,7 +4,7 @@
   "description": "Companheiro local-first de monitoramento de hipertrofia em malha fechada.",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#F5F6FA",
   "theme_color": "#E63946",
   "icons": [

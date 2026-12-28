@@ -117,3 +117,105 @@
 .metrics-date-step:disabled {
   color: #7b879e;
 }
+
+/* The available width is the space left after navigation, not the viewport. */
+body .metrics-dashboard {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+.metrics-header { padding-block: 4px; }
+.metrics-header h2 { font-size: 1.45rem; }
+.metrics-range {
+  background: var(--surface);
+  display: flex;
+  padding: 4px;
+  border-radius: 18px;
+  gap: 4px;
+}
+.metrics-range .metrics-period { border-radius: 14px; font-size: .875rem; }
+.metrics-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-ink);
+  font-size: .8rem;
+  margin-block: 6px;
+}
+.metrics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, 16px);
+  margin-top: 12px;
+}
+.metrics-grid .metrics-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 2cqi, 21px);
+}
+.metric-label { display: flex; align-items: center; gap: 10px; }
+.metric-value {
+  margin-top: 9px;
+  font-weight: 750;
+  font-size: clamp(1.35rem, 3cqi, 1.75rem);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+.metric-caption, .metric-values { font-size: .82rem; color: var(--muted-ink); }
+.metric-caption { margin-top: 3px; }
+.metric-plot { margin-top: auto; padding-top: 4px; }
+.metric-plot .metrics-date-step { width: 44px; height: 44px; }
+.metric-plot .metrics-day-summary { font-size: .84rem; margin: 0; font-weight: 700; }
+.metric-plot .metrics-chart { height: clamp(76px, 11vh, 110px); }
+.metrics-chart + div { font-size: 11px; color: var(--muted-ink); }
+.metric-details {
+  padding-top: 10px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--brand);
+  font-weight: 750;
+}
+.metric-details::after { content: '+'; font-size: 1.1rem; }
+[open] > .metric-details::after { content: '−'; }
+.metric-values dl { max-height: 14rem; overflow: auto; }
+.metrics-grid .metrics-icon { color: var(--brand); }
+.metrics-chart .metrics-bar:not(.metrics-bar-missing) {
+  background: var(--accent, var(--brand));
+  border-radius: 8px 8px 3px 3px;
+  width: min(69%, 32px);
+}
+@container (min-width: 575px) {
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics-card:nth-child(odd of [data-chart=true]):nth-last-child(1 of [data-chart=true]),
+  .metrics-card:nth-child(odd of [data-chart=false]):nth-last-child(1 of [data-chart=false]) { grid-column: 1 / -1; }
+}
+@container (min-width: 922px) {
+  .metrics-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .metrics-grid > section.metrics-card[data-chart] { grid-column: span 2; }
+  /* Groups of 2 or 4 form pairs. Groups of 5 end with one pair. */
+  .metrics-grid[data-plots="2"] > section.metrics-card[data-chart],
+  .metrics-grid[data-plots="4"] > section.metrics-card[data-chart],
+  .metrics-grid[data-plots="5"] > section.metrics-card:nth-child(n+4 of [data-chart=true]),
+  .metrics-grid[data-plots="1"] > section.metrics-card:nth-child(n+4 of [data-chart=false]) { grid-column: span 3; }
+  .metrics-grid[data-plots="1"] > section.metrics-card[data-chart=true],
+  .metrics-grid[data-plots="5"] > section.metrics-card[data-chart=false] { grid-column: 1 / -1; }
+}
+@container (max-width: 365px) {
+  .metrics-range { width: 100%; }
+  .metrics-period { flex: 1; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .metrics-dashboard .metrics-header { padding: 0; }
+  .metrics-header > div { gap: 4px; }
+  .metrics-dashboard .metrics-grid { margin-top: 8px; gap: 10px; }
+  .metrics-dashboard .metrics-card { padding: 12px 14px; }
+  .metrics-dashboard .metric-plot .metrics-chart { height: clamp(50px, 15dvh, 74px); }
+  .metrics-dashboard .metric-value { font-size: 1.25rem; margin-top: 4px; }
+  .metrics-dashboard .metric-plot { padding: 0; }
+  .metrics-dashboard .metrics-legend { margin-block: 2px; }
+  .metrics-header .metrics-period { min-height: 40px; }
+}

@@ -81,6 +81,7 @@ export interface ExerciseExecutionLog {
   ordem_prescrita: number;
   ordem_executada: number;
   concluido_direto: boolean;
+  encerramento?: { tipo: 'concluido' | 'antecipado'; registrado_em: string };
   prescribed_sets: number;
   prescribed_reps_min: number;
   prescribed_reps_max: number;

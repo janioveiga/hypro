@@ -84,6 +84,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     painAdvisories,
     startSetTimer,
     finishSetAndStartRest,
+    finishExercise,
+    activeWorkoutSession,
     clearActiveTimer,
     logSet,
   } = useBayGymStore();
@@ -216,6 +218,26 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     pendingTimer?.kind === 'workout_rest' ? pendingTimer : null
   );
   const timerTransition = useRef(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const formId = React.useId();
+
+  const save = async (action: () => Promise<void>) => {
+    if (timerTransition.current) return;
+    timerTransition.current = true;
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await action();
+    } catch {
+      setSaveError(true);
+    } finally {
+      timerTransition.current = false;
+      setSaving(false);
+    }
+  };
+  const endExercise = () => save(() => finishExercise(execution.id));
   const [nowIso, setNowIso] = useState<string>(() => new Date().toISOString());
 
   // 1-Hand Pre-filled Logger State
@@ -388,8 +410,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     setPhase('idle');
   };
 
-  const handleSaveSet = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveCurrentSet = async () => {
     const savedAt = new Date().toISOString();
     const rest = restSnapshot?.ref_id === currentSetRef ? restSnapshot : null;
     const previous = loggedByIndex.get(currentSlot.setIndex);
@@ -431,15 +452,26 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     setPhase('idle');
   };
 
+  const handleSaveSet = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const finish = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'finish';
+    void save(async () => {
+      await saveCurrentSet();
+      setConfirmEnd(false);
+      if (finish) await finishExercise(execution.id);
+    });
+  };
+
   const toggleRedFlag = (rf: RedFlag) => {
     setRedFlags((prev) => (prev.includes(rf) ? prev.filter((x) => x !== rf) : [...prev, rf]));
   };
 
   return (
-    <motion.div
+    <motion.fieldset
+      disabled={saving}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-3.5 pb-6"
+      className="min-w-0 space-y-3.5 pb-6"
     >
       {/* Top Runner Header */}
       <div className="flex items-center justify-between gap-2">
@@ -556,7 +588,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
           <button
             type="button"
-            onClick={async () => { await persistFinishedRest(); await clearActiveTimer(); }}
+            onClick={() => save(async () => { await persistFinishedRest(); await clearActiveTimer(); })}
             className="bay-btn bay-btn-soft text-xs px-3 min-h-[38px]"
           >
             Encerrar descanso
@@ -644,7 +676,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           {phase === 'idle' && (
             <button
               type="button"
-              onClick={handleSkipSet}
+              onClick={() => save(handleSkipSet)}
               className="bay-btn bay-btn-soft text-xs px-3"
             >
               <SkipForward className="w-3.5 h-3.5" />
@@ -708,7 +740,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
             <button
               type="button"
-              onClick={handleFinishSet}
+              onClick={() => { setConfirmEnd(false); void handleFinishSet(); }}
               disabled={!isSetTimerActive}
               className="bay-btn bay-btn-ink w-full min-h-[56px] text-base"
             >
@@ -720,7 +752,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
         {/* STAGE 3: 1-Hand Fast Logger (while rest timer runs!) */}
         {phase === 'logging' && (
-          <form onSubmit={handleSaveSet} className="space-y-4">
+          <form id={formId} onSubmit={handleSaveSet} className="space-y-4">
             {/* Carga em quilogramas */}
             <div className="space-y-1.5">
               <label htmlFor="set-carga" className="block text-xs font-bold">
@@ -974,6 +1006,43 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           </form>
         )}
       </div>
-    </motion.div>
+      {activeWorkoutSession?.status === 'in_progress' && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            className="bay-btn bay-btn-ink w-full"
+            aria-expanded={phase === 'idle' ? undefined : confirmEnd}
+            onClick={() => phase === 'idle' ? endExercise() : setConfirmEnd(!confirmEnd)}
+          >
+            <Check className="w-5 h-5" />
+            Encerrar exercício
+          </button>
+          <Expand>{confirmEnd && (
+            <div className="bay-card p-4 space-y-3">
+              <p className="text-sm">
+                Esta série ainda não foi salva. As séries já registradas serão mantidas.
+              </p>
+              {phase === 'logging' ? (
+                <button type="submit" form={formId} value="finish" className="bay-btn bay-btn-primary w-full">
+                  Salvar série e encerrar
+                </button>
+              ) : (
+                <button type="button" className="bay-btn bay-btn-primary w-full"
+                  onClick={() => { setConfirmEnd(false); void handleFinishSet(); }}>
+                  Registrar esta série
+                </button>
+              )}
+              <button type="button" className="bay-btn bay-btn-soft w-full" onClick={endExercise}>
+                Encerrar sem registrar esta série
+              </button>
+              <button type="button" className="bay-btn w-full" onClick={() => setConfirmEnd(false)}>
+                Cancelar
+              </button>
+            </div>
+          )}</Expand>
+        </div>
+      )}
+      {saveError && <p role="alert">Não foi possível salvar. Confira o armazenamento e tente novamente.</p>}
+    </motion.fieldset>
   );
 };

@@ -43,6 +43,7 @@ export const WorkoutTab: React.FC = () => {
     getEffectiveSessionForToday,
     ensureActiveWorkoutSession,
     openExerciseRunner,
+    resumeExercise,
     reorderExercise,
     swapExerciseForToday,
     completeExerciseDirect,
@@ -216,7 +217,15 @@ export const WorkoutTab: React.FC = () => {
       );
     }
     if (targetExec) {
-      openExerciseRunner(targetExec.id);
+      if (targetExec.encerramento && activeWorkoutSession?.status === 'in_progress') {
+        try {
+          await resumeExercise(targetExec.id);
+        } catch {
+          setFinishError(true);
+        }
+      } else {
+        openExerciseRunner(targetExec.id);
+      }
     }
   };
 
@@ -436,7 +445,7 @@ export const WorkoutTab: React.FC = () => {
                       onClick={() => handleOpenRunner(prescribed, exec)}
                       className="bay-btn bay-btn-primary"
                     >
-                      {done ? 'Ver séries' : <><Play size={15} fill="currentColor" />
+                      {done ? 'Ver séries' : exec?.encerramento ? 'Retomar exercício' : <><Play size={15} fill="currentColor" />
                       {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}</>}
                     </button>
                   </div>
@@ -464,6 +473,12 @@ export const WorkoutTab: React.FC = () => {
                   )}
 
                   {/* Status Chip if Direct Completed or Partially/Fully Logged */}
+                  {exec?.encerramento && (
+                    <div role="status" className="inline-flex items-center gap-1.5 text-sm font-bold">
+                      <CheckCircle2 size={17} />
+                      {exec.encerramento.tipo === 'concluido' ? 'Exercício concluído' : 'Encerrado antecipadamente'}
+                    </div>
+                  )}
                   {isDirectDone && (
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-700">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -557,7 +572,7 @@ export const WorkoutTab: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        disabled={isDisabled}
+                        disabled={isDisabled || Boolean(exec?.encerramento)}
                         onClick={() => handleDirectComplete(prescribed, exec)}
                         className="bay-btn bay-btn-soft text-xs"
                       >
@@ -568,7 +583,7 @@ export const WorkoutTab: React.FC = () => {
                       <button
                         type="button"
                         disabled={
-                          isDisabled || loggedForThis.some((s) => s.status_serie !== 'pulada')
+                          isDisabled || Boolean(exec?.encerramento) || loggedForThis.some((s) => s.status_serie !== 'pulada')
                         }
                         onClick={() => handleOpenSwap(prescribed, exec)}
                         className="bay-btn bay-btn-soft text-xs"
@@ -603,7 +618,7 @@ export const WorkoutTab: React.FC = () => {
 
           {finishError && (
             <p role="alert" className="text-sm text-rose-700">
-              Não foi possível confirmar a conclusão. Confira o armazenamento e tente novamente.
+              Não foi possível salvar a alteração. Confira o armazenamento e tente novamente.
             </p>
           )}
 

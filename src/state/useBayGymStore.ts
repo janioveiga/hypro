@@ -466,6 +466,8 @@ export interface BayGymState {
     newExercicioId: string,
     reason?: string
   ) => Promise<void>;
+  finishExercise: (executionId: string) => Promise<void>;
+  resumeExercise: (executionId: string) => Promise<void>;
   completeExerciseDirect: (executionId: string) => Promise<void>;
   toggleExerciseDisabled: (exercicioId: string, disabled: boolean, motivo?: string) => Promise<void>;
   startSetTimer: (executionId: string, setIndex: number, targetSec?: number) => Promise<ActiveTimerSnapshot>;
@@ -1167,10 +1169,71 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     });
   },
 
+  finishExercise: async (executionId) => {
+    const state = get();
+    const session = state.activeWorkoutSession;
+    const execution = state.exerciseExecutions.find((item) => item.id === executionId);
+    if (!execution || execution.encerramento || execution.concluido_direto ||
+        session?.status !== 'in_progress' || session.id !== execution.session_id) return;
+
+    const now = new Date().toISOString();
+    const sets = state.setLogs.filter((item) => item.exercise_execution_id === executionId);
+    const completed = sets.filter((item) =>
+      item.tipo_serie !== 'aquecimento' && item.status_serie === 'concluida'
+    ).length;
+    const timer = state.activeTimer;
+    const prefix = executionId + ':';
+    const ownsTimer = timer && timer.kind !== 'cardio' && timer.ref_id.startsWith(prefix);
+    if (ownsTimer && timer.kind === 'workout_rest') {
+      const index = Number(timer.ref_id.slice(prefix.length));
+      const saved = sets.find((item) => item.set_index === index);
+      if (saved && saved.status_serie !== 'pulada') {
+        await state.logSet({
+          ...saved,
+          descanso_real_seg: computeElapsedTimerSec(timer, now).elapsedSec,
+        }, {
+          rirMin: execution.prescribed_rir_min,
+          rirMax: execution.prescribed_rir_max,
+          restSeg: execution.prescribed_rest_seg,
+        });
+      }
+    }
+
+    const updated: ExerciseExecutionLog = {
+      ...execution,
+      encerramento: {
+        tipo: completed >= Math.max(1, execution.prescribed_sets) ? 'concluido' : 'antecipado',
+        registrado_em: now,
+      },
+    };
+    await getRepo().saveExerciseExecution(updated);
+    if (ownsTimer && get().activeTimer === timer) await state.clearActiveTimer();
+    set((latest) => ({
+      exerciseExecutions: latest.exerciseExecutions.map((e) => e.id === executionId ? updated : e),
+      activeExerciseExecutionId: latest.activeExerciseExecutionId === executionId
+        ? null : latest.activeExerciseExecutionId,
+    }));
+    await triggerBayHaptic('medium');
+  },
+
+  resumeExercise: async (executionId) => {
+    const { exerciseExecutions, activeWorkoutSession } = get();
+    const execution = exerciseExecutions.find((e) => e.id === executionId);
+    if (!execution?.encerramento || activeWorkoutSession?.status !== 'in_progress' ||
+        activeWorkoutSession.id !== execution.session_id) return;
+    const updated = { ...execution };
+    delete updated.encerramento;
+    await getRepo().saveExerciseExecution(updated);
+    set((latest) => ({
+      exerciseExecutions: latest.exerciseExecutions.map((e) => e.id === executionId ? updated : e),
+      activeExerciseExecutionId: executionId,
+    }));
+  },
+
   completeExerciseDirect: async (executionId) => {
     const state = get();
     const target = state.exerciseExecutions.find((e) => e.id === executionId);
-    if (!target) return;
+    if (!target || target.encerramento) return;
 
     const updated: ExerciseExecutionLog = {
       ...target,

@@ -118,6 +118,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
           ordem_prescrita: exec.ordem_prescrita,
           ordem_executada: exec.ordem_executada,
           concluido_direto: exec.concluido_direto,
+          encerramento: exec.encerramento,
           series_prescritas: exec.prescribed_sets,
           reps_alvo: [exec.prescribed_reps_min, exec.prescribed_reps_max],
           rir_alvo: [exec.prescribed_rir_min, exec.prescribed_rir_max],

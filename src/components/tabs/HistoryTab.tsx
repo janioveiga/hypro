@@ -248,6 +248,8 @@ export default function HistoryTab() {
                     <div className="history-exercise" key={execution.id}>
                       <h4>{getCatalogExercise(execution.substituted_exercicio_id ?? execution.exercicio_id)?.nome ?? execution.exercicio_id}</h4>
                       {execution.concluido_direto && <p>Concluído diretamente</p>}
+                      {execution.encerramento && <p>{execution.encerramento.tipo === 'concluido'
+                        ? 'Exercício concluído' : 'Encerrado antecipadamente'}</p>}
                       {sets.filter((set) => set.exercise_execution_id === execution.id).sort((a, b) => a.set_index - b.set_index).map((set) => (
                         <div className="history-set" key={set.id}>
                           <div>

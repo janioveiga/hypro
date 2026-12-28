@@ -1,3 +1,4 @@
+import { EnergyHistory } from '@/components/Energy';
 import { Expand } from '@/components/Expand';
 import { useSequence } from '@/components/movement';
 import { useId, useMemo, useRef, useState } from 'react';
@@ -347,6 +348,7 @@ export function MetricsTab() {
           caption={recordedDaysLabel(metrics.hydration.recordedDays)}
         />
       </div>
+      <EnergyHistory key={period} start={metrics.days[0].date} end={todayIso} />
     </div>
   );
 }

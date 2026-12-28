@@ -1,0 +1,192 @@
+import { memo, useMemo, useState } from 'react';
+import { ChevronDown, Flame } from 'lucide-react';
+import {
+  activityHistory,
+  dailyEnergy,
+  type EnergyDay,
+} from '@/core/engine/energy';
+import { useBayGymStore } from '@/state/useBayGymStore';
+import './Energy.css';
+
+const quantity = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const calendar = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+});
+const amount = (value: number | null) =>
+  value === null ? '—' : quantity.format(value);
+const explanation =
+  'Saldo dos registros em calorias. Do consumo das refeições, descontamos treino e cardio. O gasto em repouso fica de fora.';
+
+function useEnergy(todayOnly: boolean) {
+  const today = useBayGymStore((s) => s.todayIso);
+  const workoutSessions = useBayGymStore((s) => s.workoutSessions);
+  const exerciseExecutions = useBayGymStore((s) => s.exerciseExecutions);
+  const setLogs = useBayGymStore((s) => s.setLogs);
+  const allCardioLogs = useBayGymStore((s) =>
+    todayOnly ? s.todayCardioLogs : s.allCardioLogs,
+  );
+  const recentCheckins = useBayGymStore((s) => s.recentCheckins);
+  const initialWeight = useBayGymStore(
+    (s) => s.userProfile?.peso_inicial_kg ?? null,
+  );
+  const meals = useBayGymStore((s) =>
+    todayOnly ? s.todayMeals : s.allMealLogs,
+  );
+  const date = todayOnly ? today : undefined;
+  const activity = useMemo(
+    () =>
+      activityHistory(
+        {
+          workoutSessions,
+          exerciseExecutions,
+          setLogs,
+          allCardioLogs,
+          recentCheckins,
+          initialWeight,
+        },
+        date,
+      ),
+    [
+      workoutSessions,
+      exerciseExecutions,
+      setLogs,
+      allCardioLogs,
+      recentCheckins,
+      initialWeight,
+      date,
+    ],
+  );
+  return useMemo(() => dailyEnergy(activity, meals), [activity, meals]);
+}
+
+function EnergyRow({
+  day,
+  today = false,
+}: {
+  day?: EnergyDay;
+  today?: boolean;
+}) {
+  const label = today
+    ? 'Saldo estimado de hoje'
+    : calendar.format(new Date(day!.date));
+  const status = !day
+    ? 'Sem registros'
+    : day.needsWeight
+      ? 'Falta o peso'
+      : day.meals === null
+        ? 'Sem refeições'
+        : day.balance === null
+          ? 'Falta a duração'
+          : amount(day.balance) +
+            ' calorias' +
+            (day.partial ? ' · parcial' : '');
+  return (
+    <details className="energy-row">
+      <summary>
+        {today && (
+          <span className="energy-icon">
+            <Flame size={18} aria-hidden />
+          </span>
+        )}
+        <span className="energy-body">
+          <span className="energy-line">
+            <span>{label}</span>
+            <strong>{status}</strong>
+          </span>
+          {day && (
+            <span className="energy-line energy-caption">
+              <span>Consumidas {amount(day.meals)}</span>
+              <span>Gastas {amount(day.spent)}</span>
+            </span>
+          )}
+        </span>
+        <ChevronDown size={17} aria-hidden />
+      </summary>
+      {day && (
+        <dl className="energy-breakdown">
+          <div>
+            <dt>Refeições</dt>
+            <dd>{amount(day.meals)}</dd>
+          </div>
+          <div>
+            <dt>Treino</dt>
+            <dd>{amount(day.workout)}</dd>
+          </div>
+          <div>
+            <dt>Cardio</dt>
+            <dd>{amount(day.cardio)}</dd>
+          </div>
+        </dl>
+      )}
+      {day?.needsWeight && (
+        <p>
+          Para estimar o gasto, informe o peso inicial no Perfil ou registre o
+          peso na Autoavaliação.
+        </p>
+      )}
+      {today && <p>{explanation}</p>}
+    </details>
+  );
+}
+
+export const EnergyToday = memo(function EnergyToday() {
+  const rows = useEnergy(true);
+  return (
+    <section className="bay-card energy-today" aria-label="Calorias de hoje">
+      <EnergyRow today day={rows[0]} />
+    </section>
+  );
+});
+
+export const EnergyHistory = memo(function EnergyHistory({
+  start,
+  end,
+}: {
+  start: string;
+  end: string;
+}) {
+  const rows = useEnergy(false);
+  const [older, setOlder] = useState(0);
+  const throughToday = rows.filter((row) => row.date <= end);
+  const recent = throughToday.filter((row) => row.date >= start).length;
+  const visible = throughToday.slice(0, recent + older);
+  return (
+    <section
+      className="bay-card energy-history"
+      aria-label="Histórico de calorias"
+    >
+      <h3 className="font-display">
+        <span className="energy-icon">
+          <Flame size={18} aria-hidden />
+        </span>
+        Calorias estimadas
+      </h3>
+      <p>{explanation}</p>
+      {visible.length === 0 && (
+        <p>Sem refeições ou atividades registradas neste período.</p>
+      )}
+      {visible.map((row) => (
+        <EnergyRow day={row} key={row.date} />
+      ))}
+      {visible.length < throughToday.length && (
+        <button
+          type="button"
+          className="bay-btn bay-btn-soft"
+          onClick={() => setOlder((count) => count + 28)}
+        >
+          Ver dias anteriores
+        </button>
+      )}
+      {older > 0 && (
+        <button
+          type="button"
+          className="bay-btn bay-btn-soft"
+          onClick={() => setOlder(0)}
+        >
+          Voltar ao período
+        </button>
+      )}
+    </section>
+  );
+});

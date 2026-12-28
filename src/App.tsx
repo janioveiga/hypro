@@ -8,6 +8,7 @@ import {
 import { motionMs, useMotionOff, useMotionLevel } from "@/components/movement";
 import { History } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
+import { EnergyToday } from "@/components/Energy";
 import { DayCards } from "@/components/DayCards";
 import {
   AccountPicker,
@@ -345,6 +346,7 @@ const ActiveAccount: React.FC = () => {
             <div className="daily-overview">
               <WeeklyFocus />
               {state.activeWorkoutSession?.status !== "in_progress" && <DayCards />}
+              <EnergyToday />
             </div>
           )}
           <AnimatePresence>

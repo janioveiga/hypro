@@ -1,0 +1,105 @@
+import { afterEach, expect, it } from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { EnergyToday } from '@/components/Energy';
+import { MetricsTab } from '@/components/tabs/MetricsTab';
+import type { CardioLog, DailyCheckinLog, MealLog } from '@/core/types/logs';
+import { useBayGymStore } from '@/state/useBayGymStore';
+
+const date = '2027-01-04';
+const meal: MealLog = {
+  id: 'meal',
+  date,
+  logged_at: date + 'T10:30:00Z',
+  nome_refeicao: 'Almoço',
+  carboidrato_g: 60,
+  fibras_g: 3,
+  proteina_g: 25,
+  gordura_g: 10,
+  calorias_kcal: 430,
+  origem_registro: 'manual',
+  confianca_ia: null,
+  itens: [],
+};
+const cardio: CardioLog = {
+  id: 'cardio',
+  date,
+  modalidade: 'Bicicleta',
+  intensidade: 'moderada',
+  impacto: 'baixo',
+  relacao_treino: 'descanso',
+  is_alternativo: true,
+  duracao_meta_min: 30,
+  duracao_real_seg: 1800,
+  tempo_prolongado_seg: 0,
+  started_at: date + 'T10:00:00Z',
+  finished_at: date + 'T10:30:00Z',
+};
+const weight: DailyCheckinLog = {
+  id: 'weight',
+  date,
+  fadiga_1_5: null,
+  nota_excecao_tipo: 'nenhuma',
+  nota_excecao_texto: null,
+  creatina_tomada: null,
+  peso_jejum_kg: 60,
+  cintura_cm: null,
+};
+const base = useBayGymStore.getState();
+afterEach(() => {
+  cleanup();
+  useBayGymStore.setState(base);
+});
+it('updates the balance on Hoje and explains which energy is counted', () => {
+  useBayGymStore.setState({
+    todayIso: date,
+    todayMeals: [meal],
+    todayCardioLogs: [cardio],
+    recentCheckins: [],
+  });
+  render(<EnergyToday />);
+  expect(screen.getByText('Falta o peso')).toBeVisible();
+  expect(screen.getByText('Consumidas 430')).toBeVisible();
+  act(() => useBayGymStore.setState({ recentCheckins: [weight] }));
+  expect(screen.getByText('280 calorias')).toBeVisible();
+  expect(screen.getByText('Gastas 150')).toBeVisible();
+  fireEvent.click(screen.getByText('Saldo estimado de hoje'));
+  expect(screen.getByText(/gasto em repouso/)).toBeVisible();
+  expect(screen.getByText('150')).toBeVisible();
+  act(() =>
+    useBayGymStore.setState({ todayMeals: [{ ...meal, calorias_kcal: 100 }] }),
+  );
+  expect(screen.getByText('-50 calorias')).toBeVisible();
+});
+it('filters the calorie history by period and allows earlier days without losing records', () => {
+  useBayGymStore.setState({
+    todayIso: date,
+    allMealLogs: [
+      meal,
+      { ...meal, id: 'old', date: '2026-12-25', calorias_kcal: 500 },
+      { ...meal, id: 'older', date: '2026-10-01', calorias_kcal: 600 },
+    ],
+    recentCheckins: [weight],
+    allCardioLogs: [cardio],
+  });
+  render(<MetricsTab />);
+  const history = () =>
+    within(screen.getByRole('region', { name: 'Histórico de calorias' }));
+  expect(history().getByText('280 calorias')).toBeVisible();
+  expect(history().queryByText('500 calorias')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '28 dias' }));
+  expect(history().getByText('500 calorias')).toBeVisible();
+  expect(history().queryByText('600 calorias')).toBeNull();
+  fireEvent.click(
+    history().getByRole('button', { name: 'Ver dias anteriores' }),
+  );
+  expect(history().getByText('600 calorias')).toBeVisible();
+  fireEvent.click(history().getByRole('button', { name: 'Voltar ao período' }));
+  expect(history().queryByText('600 calorias')).toBeNull();
+});

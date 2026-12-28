@@ -1,12 +1,10 @@
 import {Expand} from '@/components/Expand';
 import { Choice as Picker } from '@/components/Choice';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Activity, CalendarDays, Dumbbell, Pencil } from 'lucide-react';
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
-import {
-  estimateHistoryCalories, historyCardioEstimate, historyWorkoutTime, summarizeHistoryWorkout,
-} from '@/core/engine/history';
+import { activityHistory } from '@/core/engine/energy';
 import type { HistoryEdit } from '@/core/engine/history';
 import type { CardioIntensity, DailyCheckinLog, RomRating } from '@/core/types/logs';
 import type { PlanoAtivo } from '@/core/types/protocol';
@@ -142,22 +140,11 @@ export default function HistoryTab() {
   useEffect(() => {
     if (editing) editor.current?.focus();
   }, [editing]);
-  const weightFor = (date: string) =>
-    recentCheckins.reduce<DailyCheckinLog | null>((latest, checkin) =>
-      checkin.date <= date && checkin.peso_jejum_kg !== null && (!latest || checkin.date > latest.date)
-        ? checkin : latest, null)?.peso_jejum_kg ?? userProfile?.peso_inicial_kg ?? null;
-  const workouts = workoutSessions.map((session) => {
-    const executions = exerciseExecutions.filter((exercise) => exercise.session_id === session.id);
-    const ids = new Set(executions.map((exercise) => exercise.id));
-    const sets = setLogs.filter((set) => ids.has(set.exercise_execution_id));
-    const timing = historyWorkoutTime(session, executions, sets);
-    return {
-      session, executions, sets, timing,
-      summary: summarizeHistoryWorkout(executions, sets),
-      calories: timing.seconds === null ? null : estimateHistoryCalories(3.5, weightFor(session.date), timing.seconds),
-    };
-  });
-  const cardios = allCardioLogs.map((record) => ({ record, ...historyCardioEstimate(record, weightFor(record.date)) }));
+  const initialWeight = userProfile?.peso_inicial_kg ?? null;
+  const { workouts, cardios } = useMemo(
+    () => activityHistory({ workoutSessions, exerciseExecutions, setLogs, allCardioLogs, recentCheckins, initialWeight }),
+    [workoutSessions, exerciseExecutions, setLogs, allCardioLogs, recentCheckins, initialWeight]
+  );
   const extraRecords: HistoryEdit[] = [
     ...allMealLogs.map((record) => ({ kind: 'meal' as const, record })),
     ...allHydrationLogs.map((record) => ({ kind: 'water' as const, record })),

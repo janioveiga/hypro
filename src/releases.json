@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.18",
+    "code": 21,
+    "description": "Marca de seleção circular em Academia completa e nas demais escolhas múltiplas da anamnese."
+  },
+  {
     "version": "2.17",
     "code": 20,
     "description": "Em Treinos, toque no nome de cada exercício para abrir ou recolher as séries e acessar a edição."

@@ -46,7 +46,7 @@ function ChoiceBoxes({ label, choices, value, onChange }: {
   const [showOther, setShowOther] = useState(Boolean(other));
   const known = choices.filter((item) => entries.includes(item));
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="choice-boxes space-y-2">
       <legend className="font-semibold">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {choices.map((item) => (

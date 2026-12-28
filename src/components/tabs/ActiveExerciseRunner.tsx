@@ -487,6 +487,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           type="button"
           onClick={() => setShow3D((v) => !v)}
           aria-expanded={show3D}
+          data-model
           className="bay-btn bay-btn-soft text-xs px-3"
         >
           <Dumbbell className="w-4 h-4 text-[#E63946]" />

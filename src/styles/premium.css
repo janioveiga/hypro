@@ -464,3 +464,7 @@ body #root button:has(> .gb-slide) {
   transition-property: color, box-shadow, transform;
 }
 body #root button > .gb-slide { background: var(--selection, var(--solid)); }
+
+body #root :is(.rail .routine, .session .plans > summary, .energy-row > summary, button[data-model])::after {
+  content: none;
+}

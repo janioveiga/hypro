@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.23",
+    "code": 26,
+    "description": "Rotina, troca de treino, saldo estimado e visualização 3D sem os sinais de expansão."
+  },
+  {
     "version": "2.22",
     "code": 25,
     "description": "Revisões opcionais. Escolha ou apague o intervalo em Objetivos ou Configurações. Sem intervalo, a revisão é manual."

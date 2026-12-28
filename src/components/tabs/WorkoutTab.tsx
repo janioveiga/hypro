@@ -549,6 +549,7 @@ export const WorkoutTab: React.FC = () => {
                       <button
                         type="button"
                         aria-expanded={show3d}
+                        data-model={catEx?.possui_modelo_3d || undefined}
                         onClick={() =>
                           setExpanded3dMap((prev) => ({
                             ...prev,

@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.25",
+    "code": 28,
+    "description": "Barra principal apenas com ícones, nomes acessíveis e identificação ao passar o mouse."
+  },
+  {
     "version": "2.24",
     "code": 27,
     "description": "Exercícios com ícones menores. Em Técnica e opções, use Alterar ordem para mover o exercício."

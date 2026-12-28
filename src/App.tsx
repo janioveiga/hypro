@@ -229,6 +229,8 @@ const ActiveAccount: React.FC = () => {
       <button
         key={id}
         type="button"
+        aria-label={label}
+        title={label}
         aria-current={activeTab === id ? "page" : undefined}
         onClick={() => {
           setMenu(false);
@@ -243,7 +245,7 @@ const ActiveAccount: React.FC = () => {
           />
         )}
         <Icon aria-hidden size={22} />
-        {label}
+        {routine.includes(id) && label}
       </button>
     );
   }
@@ -293,6 +295,8 @@ const ActiveAccount: React.FC = () => {
 
         <button
           className="routine"
+          aria-label="Rotina"
+          title="Rotina"
           aria-expanded={menu}
           aria-controls="daily-menu"
           data-selected={routine.includes(activeTab)}
@@ -302,7 +306,6 @@ const ActiveAccount: React.FC = () => {
             <motion.i className="nav-marker" layoutId="nav" />
           )}
           <LayoutGrid size={22} />
-          Rotina
         </button>
         {link("metricas")}
         {link("protocolo")}

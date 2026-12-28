@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.13",
+    "code": 16,
+    "description": "O contador de calorias pode ser ocultado em Configurações, sem apagar os registros do perfil."
+  },
+  {
     "version": "2.12",
     "code": 15,
     "description": "Saldo diário com gasto basal estimado para 24 horas em Hoje, Métricas e nas cópias em JSON."

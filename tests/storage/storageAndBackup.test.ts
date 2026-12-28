@@ -296,6 +296,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     await repo.saveGamificationState({...await repo.getGamificationState(),total_xp:120,badges:['teste'],last_active_date:ws.date,current_streak_days:1,longest_streak_days:1});
     await repo.saveUserProfile({...profile,modo:'assistente',meta_objetivo:samplePlan.perfil_resumo.meta_objetivo??null});
     localStorage.setItem(keys.avatar,'laser');
+    localStorage.setItem(keys.showCalories, 'false');
     localStorage.setItem(keys.appearance,JSON.stringify({color:'Verde',mode:'Escuro',movement:'Ultra'}));
     localStorage.setItem(keys.session,JSON.stringify({date:ws.date,version:1,id:'seg_upper_a'}));
     localStorage.setItem(keys.provider,'chat');

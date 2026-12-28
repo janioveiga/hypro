@@ -10,6 +10,7 @@ import type { BayGymAvatarId } from "@/components/avatar/BayGymAvatars";
 import type { Format } from "../ai/provider";
 
 export const keys = {
+  showCalories: accountStorageName("gymbay.showCalories"),
   appearance: accountStorageName("gymbay.appearance.v1"),
   avatar: accountStorageName("baygym_avatar_id"),
   proposal: accountStorageName("gymbay.proposal"),
@@ -17,6 +18,7 @@ export const keys = {
   provider: accountStorageName("gymbay.provider"),
 };
 export interface PersonalSettings {
+  showCalories?: boolean;
   accountName?: string;
   appearance?: { color: string; movement: string; mode: string };
   avatar?: BayGymAvatarId;
@@ -43,6 +45,7 @@ export function validateSettings(value: unknown): PersonalSettings {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw invalid;
   const settings = value as PersonalSettings;
+  if (settings.showCalories !== undefined && typeof settings.showCalories !== "boolean") throw invalid;
   const {
     avatar,
     appearance: a,

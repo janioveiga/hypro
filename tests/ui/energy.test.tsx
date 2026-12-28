@@ -103,3 +103,21 @@ it('filters the calorie history by period and allows earlier days without losing
   fireEvent.click(history().getByRole('button', { name: 'Voltar ao período' }));
   expect(history().queryByText('600 calorias')).toBeNull();
 });
+
+it('hides both counters without deleting meal records, including after remount', async () => {
+  const { CaloriePreference } = await import('@/components/CaloriePreference');
+  useBayGymStore.setState({ todayIso:date, todayMeals:[meal], allMealLogs:[meal] });
+  const mount = () => render(<><CaloriePreference/><EnergyToday/><MetricsTab/></>);
+  const button = () => screen.getByRole('switch',{name:'Contador de calorias'});
+  mount();
+  fireEvent.click(button());
+  cleanup();
+  mount();
+  expect(button()).toHaveAttribute('aria-checked','false');
+  expect(screen.queryByLabelText('Calorias de hoje')).toBeNull();
+  expect(screen.queryByLabelText('Histórico de calorias')).toBeNull();
+  fireEvent.click(button());
+  expect(screen.getByLabelText('Calorias de hoje')).toHaveTextContent('430 calorias');
+  expect(screen.getByLabelText('Histórico de calorias')).toHaveTextContent('430 calorias');
+  localStorage.clear();
+});

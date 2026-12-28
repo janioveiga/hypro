@@ -1,3 +1,4 @@
+import { useShowCalories } from './CaloriePreference';
 import { memo, useMemo, useState } from 'react';
 import { ChevronDown, Flame } from 'lucide-react';
 import {
@@ -140,21 +141,24 @@ function EnergyRow({
 }
 
 export const EnergyToday = memo(function EnergyToday() {
+  return useShowCalories() ? <TodayCounter /> : null;
+});
+
+function TodayCounter() {
   const rows = useEnergy(true);
   return (
     <section className="bay-card energy-today" aria-label="Calorias de hoje">
       <EnergyRow today day={rows[0]} />
     </section>
   );
+}
+
+type Period = { start: string; end: string };
+export const EnergyHistory = memo(function EnergyHistory(props: Period) {
+  return useShowCalories() ? <HistoryCounter {...props} /> : null;
 });
 
-export const EnergyHistory = memo(function EnergyHistory({
-  start,
-  end,
-}: {
-  start: string;
-  end: string;
-}) {
+function HistoryCounter({ start, end }: Period) {
   const rows = useEnergy(false);
   const [older, setOlder] = useState(0);
   const throughToday = rows.filter((row) => row.date <= end);
@@ -198,4 +202,4 @@ export const EnergyHistory = memo(function EnergyHistory({
       )}
     </section>
   );
-});
+}

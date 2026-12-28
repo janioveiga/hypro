@@ -87,3 +87,20 @@
 .energy-breakdown {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
 }
+.calorie-pref { margin-top: 16px; }
+.calorie-pref button {
+  display:flex; width:100%; min-height:48px; gap:16px; align-items:center;
+  justify-content:space-between; text-align:start; font-size:1rem; font-weight:750;
+}
+html body .calorie-pref button[role="switch"] { box-shadow:none !important; }
+.calorie-pref button span {
+  display:flex; width:48px; height:28px; border-radius:20px; padding:4px;
+  background:var(--muted-ink); flex-shrink:0; transition:background var(--motion) var(--curve);
+}
+.calorie-pref button span::before {
+  content:""; width:20px; height:20px; background:white; border-radius:50%;
+  transition:transform var(--motion) var(--curve);
+}
+.calorie-pref button[aria-checked="true"] span { background:var(--solid); }
+.calorie-pref button[aria-checked="true"] span::before { transform:translateX(20px); }
+.calorie-pref #calorie-help { color:var(--muted-ink); font-size:0.875rem; font-weight:600; }

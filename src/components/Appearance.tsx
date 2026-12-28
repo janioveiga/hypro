@@ -1,3 +1,4 @@
+import { CaloriePreference } from './CaloriePreference';
 import { levels, setMotionLevel, useMotionLevel, type Level } from "./movement";
 import { useState, useEffect } from "react";
 import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
@@ -134,6 +135,7 @@ export function Appearance() {
               ? "Transições suaves entre telas e registros."
               : "Cartões em sequência, gráficos animados e comemorações completas."}
       </p>
+      <CaloriePreference />
       {error && (
         <p role="alert">Não foi possível guardar a aparência neste aparelho.</p>
       )}

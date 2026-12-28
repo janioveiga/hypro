@@ -1,3 +1,4 @@
+import { useListMotion } from '@/components/movement';
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
@@ -17,6 +18,7 @@ function shortDayLabel(iso: string): string {
 }
 
 export const HydrationTab: React.FC = () => {
+  const listRef = useListMotion();
   const {
     todayIso,
     resolvedDay,
@@ -279,7 +281,7 @@ export const HydrationTab: React.FC = () => {
         {todayHydrationLogs.length === 0 ? (
           <p className="text-xs text-[#525866] py-1">Nenhum registro de água hoje.</p>
         ) : (
-          <div className="space-y-2">
+          <div ref={listRef} className="space-y-2">
             {[...todayHydrationLogs].reverse().map((entry) => {
               const timeStr = entry.logged_at.slice(11, 16);
               return (

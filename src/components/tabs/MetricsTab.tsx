@@ -1,3 +1,4 @@
+import { useSequence } from '@/components/movement';
 import { useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -148,6 +149,7 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
                     buttons.current[destination]?.focus();
                   }}
                   className="metrics-day"
+                  style={{ "--step": index % 7 } as CSSProperties}
                 >
                   <span
                     aria-hidden="true"
@@ -210,6 +212,8 @@ export function MetricsTab() {
   const hydrationLogs = useBayGymStore((state) => state.allHydrationLogs);
   const sleepLogs = useBayGymStore((state) => state.recentSleepLogs);
   const [period, setPeriod] = useState<MetricsPeriod>(7);
+  const cards = useRef<HTMLDivElement>(null);
+  useSequence(cards, '.metrics-card', period);
   const metrics = useMemo(
     () =>
       buildMetricsDashboard({
@@ -286,7 +290,7 @@ export function MetricsTab() {
         </p>
       )}
 
-      <div className="metrics-grid" data-plots={plotCount}>
+      <div ref={cards} className="metrics-grid" data-plots={plotCount}>
         <MetricCard
           title="Treinos concluídos"
           icon={Dumbbell}

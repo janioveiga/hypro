@@ -1,22 +1,23 @@
+import { levels, setMotionLevel, useMotionLevel, type Level } from "./movement";
 import { useState } from "react";
 import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
 import { motion } from "framer-motion";
 import { accountStorageName } from "@/core/storage/localAccounts";
 const key = accountStorageName("gymbay.appearance.v1");
 const colors = {
-  Azul: ["#315bf0", "#91afff"],
-  Verde: ["#087455", "#5cd9ae"],
-  Roxo: ["#7440cf", "#c5a2ff"],
-  Laranja: ["#b64300", "#ffab68"],
-  Vermelho: ["#c72142", "#ff96aa"],
+  Azul: ["#155cea", "#70b5ff", "#097aff"],
+  Verde: ["#087739", "#72e65a", "#38c421"],
+  Roxo: ["#7632d9", "#c699ff", "#9945ff"],
+  Laranja: ["#b43f00", "#ffad45", "#ff8300"],
+  Vermelho: ["#cf1640", "#ff7887", "#ff3448"],
 };
 const modes = { Claro: Sun, Escuro: Moon, Sistema: Monitor };
-type Pref = { color: keyof typeof colors; mode: keyof typeof modes };
-let pref: Pref = { color: "Azul", mode: "Sistema" };
+type Pref = { color: keyof typeof colors; mode: keyof typeof modes; movement: Level };
+let pref: Pref = { color: "Azul", mode: "Sistema", movement: "Máximo" };
 try {
   const p = JSON.parse(localStorage.getItem(key) ?? "null");
   if (p && Object.hasOwn(colors, p.color) && Object.hasOwn(modes, p.mode))
-    pref = p;
+    pref = { color: p.color, mode: p.mode, movement: levels.includes(p.movement) ? p.movement : "Máximo" };
 } catch {
   /* defaults */
 }
@@ -25,16 +26,19 @@ function apply() {
   const root = document.documentElement,
     dark =
       pref.mode === "Escuro" || (pref.mode === "Sistema" && media?.matches);
+  setMotionLevel(pref.movement);
+  root.style.setProperty("--accent", colors[pref.color][2]);
   root.dataset.scheme = dark ? "dark" : "light";
   root.style.setProperty("--brand", colors[pref.color][dark ? 1 : 0]);
   root.style.setProperty("--solid", colors[pref.color][0]);
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", dark ? "#101827" : colors[pref.color][0]);
+    ?.setAttribute("content", dark ? "#000000" : colors[pref.color][0]);
 }
 media?.addEventListener?.("change", apply);
 apply();
 export function Appearance() {
+  const effective = useMotionLevel();
   const [p, set] = useState(pref),
     [error, warn] = useState(false);
   function save(next: Pref) {
@@ -80,7 +84,7 @@ export function Appearance() {
             aria-pressed={color === p.color}
             onClick={() => save({ ...p, color })}
           >
-            <i style={{ background: colors[color][0] }}>
+            <i style={{ background: colors[color][2] }}>
               {color === p.color && (
                 <motion.span layoutId="color-choice">
                   <Check size={20} />
@@ -90,6 +94,22 @@ export function Appearance() {
           </button>
         ))}
       </div>
+      <p className="motion-label">Animações</p>
+      <div className="gb-modes" role="group" aria-label="Animações">
+        {levels.map((level) => (
+          <button key={level} type="button" aria-pressed={p.movement === level}
+            onClick={() => save({ ...p, movement: level })}>
+            {p.movement === level && <motion.i layoutId="motion-level" />}
+            {level}
+          </button>
+        ))}
+      </div>
+      <p className="motion-hint" aria-live="polite">
+        {effective !== p.movement ? "O dispositivo pediu menos movimento. As animações estão desativadas."
+          : effective === "Mínimo" ? "As telas mudam sem animações."
+          : effective === "Máximo" ? "Transições suaves entre telas e registros."
+          : "Cartões em sequência, gráficos animados e comemorações completas."}
+      </p>
       {error && (
         <p role="alert">Não foi possível guardar a aparência neste aparelho.</p>
       )}

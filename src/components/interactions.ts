@@ -1,9 +1,6 @@
-// Preserve native disclosure semantics, including keyboard activation and programmatic closing.
-const reduced = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-export const seconds = 0.36;
+import { motionMs } from "./movement";
+const reduced = () => motionMs() === 0;
 export function installInteractions() {
-  document.documentElement.style.setProperty("--motion", seconds * 1000 + "ms");
   document.addEventListener("click", (e) => {
     const target = e.target instanceof Element ? e.target : null;
     const summary = target?.closest("summary"),
@@ -35,8 +32,8 @@ export function installInteractions() {
           ]
         : [{ height: start + "px" }, { height: end + "px" }],
       {
-        duration: seconds * 1000,
-        easing: "ease-in-out",
+        duration: motionMs(),
+        easing: "cubic-bezier(.23,.82,.27,1)",
         direction: floating && closing ? "reverse" : "normal",
       },
     );
@@ -96,7 +93,7 @@ export function installInteractions() {
             },
             { transform: "none", opacity: 0 },
           ],
-          { duration: seconds * 1000, easing: "ease-in-out" },
+          { duration: motionMs(), easing: "cubic-bezier(.23,.82,.27,1)" },
         );
         action.onfinish = action.oncancel = () => marker.remove();
       });

@@ -3,9 +3,8 @@ import {
   AnimatePresence,
   MotionConfig,
   motion,
-  useReducedMotion,
 } from "framer-motion";
-import { seconds } from "@/components/interactions";
+import { motionMs, useMotionOff, useMotionLevel } from "@/components/movement";
 import { History } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
 import { DayCards } from "@/components/DayCards";
@@ -139,26 +138,29 @@ const tips = [
 ];
 
 export const App: React.FC = () => {
-  const reduced = useReducedMotion();
+  const level = useMotionLevel();
+  const reduced = level === "Mínimo";
   return (
     <MotionConfig
-      reducedMotion="user"
-      transition={{ duration: reduced ? 0 : seconds, ease: "easeInOut" }}
+      reducedMotion={reduced ? "always" : "never"}
+      transition={{ duration: motionMs() / 1000, ease: [0.23, 0.82, 0.27, 1] }}
     >
       {isSignedOut() ? <AccountPicker /> : <ActiveAccount />}
     </MotionConfig>
   );
 };
 function useMounted(open: boolean) {
+  const off = useMotionOff();
   const [keep, set] = useState(open);
   useEffect(() => {
     if (open) {
       set(true);
       return;
     }
-    const id = setTimeout(() => set(false), 400);
+    if (off) { set(false); return; }
+    const id = setTimeout(() => set(false), motionMs() + 50);
     return () => clearTimeout(id);
-  }, [open]);
+  }, [open, off]);
   return open || keep;
 }
 const ActiveAccount: React.FC = () => {

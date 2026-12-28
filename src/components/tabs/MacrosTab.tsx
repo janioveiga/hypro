@@ -1,3 +1,4 @@
+import { useListMotion } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -27,6 +28,7 @@ const ORIGIN_BADGES: Record<MealOrigin, { label: string; bg: string }> = {
 };
 
 export const MacrosTab: React.FC = () => {
+  const listRef = useListMotion();
   const {
     todayIso,
     resolvedDay,
@@ -646,7 +648,7 @@ export const MacrosTab: React.FC = () => {
             Nenhuma refeição registrada hoje.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div ref={listRef} className="space-y-2">
             {todayMeals.map((meal) => {
               const badge = ORIGIN_BADGES[meal.origem_registro] ?? ORIGIN_BADGES.manual;
               return (

@@ -1,3 +1,4 @@
+import { useMotionOff } from '@/components/movement';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import * as THREE from 'three';
@@ -58,13 +59,14 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
   onFistBump,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const reduced = useMotionOff();
   const bumpRef = useRef<number>(0);
   const [webglReady, setWebglReady] = useState<boolean>(() => canCreateWebGLContext());
   const [bumpCaption, setBumpCaption] = useState<string | null>(null);
   const tierInfo = getArmorTierForLevel(level);
 
   const handleTap = () => {
-    bumpRef.current = 1.0;
+    bumpRef.current = reduced ? 0 : 1.0;
     setBumpCaption('Ba-la-la-la!');
     onFistBump?.();
     window.setTimeout(() => {
@@ -319,7 +321,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
     let isVisible = true;
     let disposed = false;
     const clock = new THREE.Clock();
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 
     const animate = () => {
       if (disposed || !isVisible) return;
@@ -420,7 +422,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
       });
       renderer.dispose();
     };
-  }, [webglReady, level, mood, themeMode, compact, tierInfo.tier]);
+  }, [webglReady, level, mood, themeMode, compact, tierInfo.tier, reduced]);
 
   return (
     <div className="relative flex flex-col items-center select-none">
@@ -447,7 +449,7 @@ export const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
           type="button"
           onClick={handleTap}
           whileTap={{ scale: 0.94 }}
-          animate={{ y: [0, -4, 0] }}
+          animate={reduced ? { y: 0 } : { y: [0, -4, 0] }}
           transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
           aria-label={`Companheiro Baymax — ${tierInfo.name}. Toque para fazer Ba-la-la-la.`}
           className={`flex items-center justify-center bg-transparent border-0 cursor-pointer ${

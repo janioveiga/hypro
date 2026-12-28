@@ -1,7 +1,11 @@
+import {useRef} from 'react';
+import {useSequence} from './movement';
 import { Droplets, MoonStar, Utensils } from 'lucide-react';
 import { useBayGymStore } from '@/state/useBayGymStore';
 export function DayCards() {
   const s = useBayGymStore();
+  const cardsRef = useRef<HTMLDivElement>(null);
+  useSequence(cardsRef, "button", s.todayIso);
   const day = s.resolvedDay;
   if (!day) return null;
   const water = s.todayHydrationLogs.reduce((a, b) => a + b.agua_ml, 0);
@@ -35,7 +39,7 @@ export function DayCards() {
   ] as const;
   const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return (
-    <div className="day-cards">
+    <div className="day-cards" ref={cardsRef}>
       {cards.map(({ tab, label, value, goal, unit, icon: Icon }) => (
         <button
           aria-label={'Ver meta de ' + label.toLowerCase()}

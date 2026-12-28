@@ -1,3 +1,4 @@
+import { motionMs } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import {Appearance} from '@/components/Appearance';
 import {Choice} from '@/components/Choice';
@@ -126,8 +127,8 @@ export const SettingsDrawer: React.FC = () => {
         }
       }
     } else if (dialog.open) {
-      if(dialog.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-        const exit=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px)'}],{duration:360,easing:'ease-in-out'})
+      if(dialog.animate && motionMs() > 0){
+        const exit=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px)'}],{duration:motionMs(),easing:'cubic-bezier(.23,.82,.27,1)'})
         exit.onfinish=()=>dialog.close()
         return ()=>exit.cancel()
       }

@@ -1,7 +1,8 @@
+import { motionMs, useMotionOff } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowDown,
@@ -50,7 +51,7 @@ export const WorkoutTab: React.FC = () => {
     setActiveTab,
   } = useBayGymStore();
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
   const finishingRef = useRef(false);
   const summaryRef = useRef<HTMLElement | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -74,7 +75,7 @@ export const WorkoutTab: React.FC = () => {
   const closeSwap=()=>{
     const dialog=swapDialogRef.current;
     if(!dialog?.animate||reducedMotion)return setSwapTarget(null)
-    const anim=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(14px)'}],{duration:360,easing:'ease-in-out'})
+    const anim=dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(14px)'}],{duration:motionMs(),easing:'cubic-bezier(.23,.82,.27,1)'})
     anim.onfinish=()=>setSwapTarget(null)
   }
   useEffect(() => {

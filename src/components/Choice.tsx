@@ -1,3 +1,4 @@
+import { motionMs } from '@/components/movement';
 import {
   Children,
   isValidElement,
@@ -89,10 +90,7 @@ export function Choice({
         { backgroundColor: "var(--surface)" },
       ],
       {
-        duration: window.matchMedia?.("(prefers-reduced-motion: reduce)")
-          .matches
-          ? 0
-          : 360,
+        duration: motionMs(),
       },
     );
     change(o.value);

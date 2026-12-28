@@ -1,3 +1,4 @@
+import { useMotionOff } from '@/components/movement';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -68,7 +69,9 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
   const defaultCameraPosRef = useRef<THREE.Vector3>(new THREE.Vector3(2.4, 1.8, 3.2));
   const defaultTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0.9, 0));
 
-  const [isPlaying, setIsPlaying] = useState(true);
+  const off = useMotionOff();
+  const [isPlaying, setIsPlaying] = useState(!off);
+  useEffect(() => { if (off) setIsPlaying(false); }, [off]);
   const [speed, setSpeed] = useState<0.5 | 1>(1);
   const [loading, setLoading] = useState(true);
   const [fallbackToMap, setFallbackToMap] = useState<boolean>(
@@ -343,7 +346,7 @@ export const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
             onClick={() => setIsPlaying((prev) => !prev)}
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {isPlaying ? 'Pausar' : 'Play'}
+            {isPlaying ? 'Pausar' : 'Reproduzir'}
           </button>
 
           <button

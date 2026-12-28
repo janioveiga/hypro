@@ -1,3 +1,4 @@
+import { useListMotion } from '@/components/movement';
 import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -96,6 +97,7 @@ function getIsoDaysAgo(baseIso: string, daysAgo: number): string {
 }
 
 export const CardioTab: React.FC = () => {
+  const listRef = useListMotion();
   const {
     todayIso,
     activePlan,
@@ -597,7 +599,7 @@ export const CardioTab: React.FC = () => {
             Nenhum cardio registrado hoje.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div ref={listRef} className="space-y-2">
             {todayCardioLogs.map((log) => {
               const totalMin = Math.max(
                 1,

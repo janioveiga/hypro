@@ -1,5 +1,6 @@
+import { useMotionOff } from '@/components/movement';
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Droplets, Utensils, Moon, HeartPulse } from "lucide-react";
 
 type Notice = {
@@ -11,7 +12,7 @@ type Notice = {
 /** Announces only successful user-initiated logging actions, never store hydration or imports. */
 export function ActivityFeedback() {
   const [notice, setNotice] = useState<Notice | null>(null);
-  const reduced = useReducedMotion();
+  const reduced = useMotionOff();
   useEffect(() => {
     const onSuccess = (event: Event) => {
       const data = (

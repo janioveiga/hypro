@@ -1,11 +1,13 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { useMotionLevel } from '@/components/movement';
+import { motion } from 'framer-motion';
 
 export function WorkoutMedal() {
-  const reduced = useReducedMotion();
+  const level = useMotionLevel();
+  const reduced = level === "Mínimo";
   return (
     <div className="medal" aria-hidden="true">
       {!reduced &&
-        Array.from({ length: 30 }, (_, i) => (
+        Array.from({ length: level === "Ultra" ? 30 : 10 }, (_, i) => (
           <motion.i
             key={i}
             initial={{ x: 0, y: 40, rotate: 0, opacity: 0 }}

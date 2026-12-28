@@ -84,3 +84,30 @@ it('shares a separate masked history without changing personal data or catalog I
   expect(JSON.stringify(reviewForSharing(packet,true))).toBe(full);
   expect(full).toContain('Nome (Teste)');
 });
+
+it('bounds a manual summary to inclusive dates, retaining all history and an independent weight window',()=>{
+  const data=createEmptyDatabaseSnapshot();
+  const plan=createValidSamplePlan();
+  data.plan_versions.push({
+    id:'v1',version:1,schema_version:plan.schema_version,created_at:plan.data_criacao,
+    next_review_date:plan.data_proxima_revisao,trigger_event:'planejamento_inicial',
+    plan_json:JSON.stringify(plan),report_markdown:null,summary_diff_markdown:null,is_active:true,
+  });
+  for(let i=1;i<=31;i++) {
+    const date='2027-01-'+String(i).padStart(2,'0');
+    data.daily_checkins.push({
+      id:date,date,peso_jejum_kg:i===31?99:70,cintura_cm:null,creatina_tomada:false,
+      fadiga_1_5:3,nota_excecao_tipo:'nenhuma',nota_excecao_texto:null,
+    });
+  }
+  const chosen={inicio:'2027-01-29',fim:'2027-01-30'};
+  const report = createReviewPacket(data,'2027-01-31',chosen);
+  expect(report.agregados.janela).toEqual({...chosen,total_dias:2});
+  expect(report.agregados.peso).toMatchObject({peso_status:'valido',tendencia_peso_kg_sem:0,pesagens_janela_28_40d:30});
+  expect(report.resumo_logs.autoavaliacao.map(r=>r.data)).toEqual([chosen.inicio,chosen.fim]);
+  expect(report.dados_completos.daily_checkins).toHaveLength(31);
+  expect(report.plano_ativo.data_proxima_revisao).toBe(plan.data_proxima_revisao);
+  expect(createReviewPacket(data,'2027-01-31',{...chosen,inicio:chosen.fim}).agregados.janela.total_dias).toBe(1);
+  for(const period of [{...chosen,inicio:''},{...chosen,inicio:'2027-01-31'},{...chosen,fim:'2027-02-01'},{...chosen,inicio:'2026-02-30'}])
+    expect(()=>createReviewPacket(data,'2027-01-31',period)).toThrow();
+});

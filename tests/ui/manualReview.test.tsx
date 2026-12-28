@@ -93,6 +93,7 @@ it('keeps an existing schedule, changes it immediately, and persists an empty in
 });
 
 it.each(['Exportar para o agente','Exportar todos os dados','Exportar últimos 20 dias'])('requires confirmation of the exact file shown for %s', async action=>{
+  vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
   const files = await import('@/core/storage/saveJsonFile');
   const download = vi.spyOn(files,'saveJsonFile').mockResolvedValue(undefined);
   render(<App/>);

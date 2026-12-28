@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.30",
+    "code": 33,
+    "description": "F3 · Escolha as datas do resumo da revisão manual sem alterar a agenda, a janela de peso ou o histórico compartilhado."
+  },
+  {
     "version": "2.29",
     "code": 32,
     "description": "F2 · Confira período, quantidade de registros e dados pessoais antes de confirmar a exportação."

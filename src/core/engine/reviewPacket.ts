@@ -1,5 +1,5 @@
 import { planFields, snapshotFields } from '../storage/exportFields';
-import { reviewStart } from '@/core/engine/reviewSchedule';
+import { reviewPeriod, type ManualPeriod } from '@/core/engine/reviewSchedule';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
 import type { HyproDatabaseSnapshot } from '@/core/storage/types';
 import type { PlanoAtivo } from '@/core/types/protocol';
@@ -26,12 +26,11 @@ function withoutSecrets<T>(value: T): T {
   ) as T;
 }
 
-export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: string) {
+export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: string, custom?: ManualPeriod) {
   const active = snapshot.plan_versions.find((version) => version.is_active);
   if (!active) throw new Error('Nenhum plano ativo encontrado.');
   const plano = planFields(withoutSecrets(JSON.parse(active.plan_json) as PlanoAtivo));
-  const fim = day(todayIso);
-  const inicio = reviewStart(plano, fim);
+  const { inicio, fim } = reviewPeriod(plano, todayIso, custom);
   const inPeriod = <T extends { date: string }>(records: T[]) =>
     records.filter(({ date }) => day(date) >= inicio && day(date) <= fim);
 

@@ -609,3 +609,49 @@ body .cardio-screen > section:last-child .border {
   border: 0;
   border-radius: 12px;
 }
+
+body .ai-fields {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-block: 12px;
+}
+body .ai-settings > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+body .ai-settings > summary small {
+  margin-inline-start: auto;
+  color: var(--brand);
+}
+body .ai-fields label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+body .ai-fields input {
+  min-width: 0;
+  width: 100%;
+  padding: 11px 14px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 1rem;
+}
+body .ai-fields p {
+  color: var(--muted-ink);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+body .ai-fields p[role="alert"] {
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  padding: 12px;
+  border-radius: 14px;
+}

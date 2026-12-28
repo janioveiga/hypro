@@ -345,7 +345,7 @@ export const MacrosTab: React.FC = () => {
                 {pendingAiQueue.length} {pendingAiQueue.length === 1 ? 'refeição aguardando estimativa' : 'refeições aguardando estimativa'}
               </p>
               <p className="text-[11px] text-[#92400E]">
-                As estimativas precisam de internet e de uma chave do Gemini.
+                As estimativas precisam de internet e de uma chave de IA.
               </p>
             </div>
           </div>
@@ -472,7 +472,7 @@ export const MacrosTab: React.FC = () => {
           <div className="space-y-2.5 pt-1">
             <p className="text-xs text-[#525866]">
               Tire uma foto ou escolha uma da galeria.
-              {!hasGeminiKey && ' Sem uma chave do Gemini, a foto ficará guardada para estimar mais tarde.'}
+              {!hasGeminiKey && ' Sem uma chave de IA, a foto ficará guardada para estimar mais tarde.'}
             </p>
             <input
               ref={photoInputRef}

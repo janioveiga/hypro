@@ -21,7 +21,7 @@ export function ReviewActions() {
               'Próxima revisão em ' +
                 s.activePlan?.data_proxima_revisao.slice(0, 10).split('-').reverse().join('/') +
                 '. '}
-            Ao confirmar, o Gemini recebe o plano e os registros do período. Essa consulta usa sua
+            Ao confirmar, o provedor escolhido recebe o plano e os registros do período. Essa consulta usa sua
             cota.
           </p>
           <button
@@ -45,7 +45,7 @@ export function ReviewActions() {
               ? 'Analisando o período…'
               : s.hasGeminiKey
                 ? 'Gerar relatório e proposta'
-                : 'Configurar chave do Gemini'}
+                : 'Configurar chave de IA'}
           </button>
           {err && <p role="alert">{err}</p>}
         </section>

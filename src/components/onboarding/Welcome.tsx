@@ -41,7 +41,7 @@ export function Welcome({
             <Sparkles />
           </i>
           <strong>Com assistente</strong>
-          <span>Receba um plano do Gemini e ajuste o que desejar. Requer uma chave de acesso.</span>
+          <span>Receba um plano do assistente e ajuste o que desejar. Requer uma chave de acesso.</span>
           <b>
             Criar com o assistente <ArrowRight size={18} />
           </b>

@@ -1,3 +1,4 @@
+import {AiConnection} from '@/components/AiConnection';
 import {Expand} from '@/components/Expand';
 import {Choice} from '@/components/Choice';
 import { useState, lazy, Suspense } from 'react';
@@ -261,7 +262,7 @@ export function OnboardingFlow() {
           }
           if (assist && !current) {
             if (!key.trim()) {
-              fail('Informe a chave do Gemini ou escolha o modo sem assistente.');
+              fail('Informe a chave de IA ou escolha o modo sem assistente.');
               return;
             }
             return void run(() => store.completeOnboardingWithGemini(profile, key.trim()));
@@ -533,19 +534,11 @@ export function OnboardingFlow() {
             {assist && (
               <section className="bay-card p-5 space-y-3">
                 <p>
-                  Para criar um plano com o Gemini, você envia sua anamnese e usa sua cota. Depois
+                  Para criar um plano com o assistente, você envia sua anamnese e usa sua cota. Depois
                   poderá editar o plano em Perfil.
                 </p>
                 {(!current || !store.hasGeminiKey) && (
-                  <label>
-                    Chave de acesso ao Gemini
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={key}
-                      onChange={(e) => setKey(e.target.value)}
-                    />
-                  </label>
+                  <AiConnection onDraftChange={setKey}/>
                 )}
                 {current && (
                   <button

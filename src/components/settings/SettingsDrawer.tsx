@@ -1,21 +1,15 @@
 import { motionMs } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import {Appearance} from '@/components/Appearance';
-import {Choice} from '@/components/Choice';
+import {AiConnection} from '@/components/AiConnection';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import React, { useEffect, useRef, useState } from 'react';
 import { saveJsonFile } from '@/core/storage/saveJsonFile';
 import {
   Check,
-  Cpu,
   Download,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Save,
   ShieldCheck,
   Sparkles,
-  Trash2,
   Upload,
   User,
   X,
@@ -24,10 +18,6 @@ import {
   BAYMAX_AVATARS,
   BayGymAvatarBadge,
 } from '@/components/avatar/BayGymAvatars';
-import {
-  FAST_MODEL_OPTIONS,
-  PROTOCOL_MODEL_OPTIONS,
-} from '@/core/ai/geminiClient';
 import { DAYS_OF_WEEK, type DayOfWeek, type DurationPerDayMap } from '@/core/types/protocol';
 import { useBayGymStore } from '@/state/useBayGymStore';
 import { previewBackupImport, type BackupImportSummary } from '@/core/storage/backupService';
@@ -46,14 +36,10 @@ export const SettingsDrawer: React.FC = () => {
   const {
     todayIso,
     settingsOpen,
-    hasGeminiKey,
     selectedAvatarId,
     userProfile,
     setSettingsOpen,
     setSelectedAvatar,
-    testApiKey,
-    saveApiKey,
-    clearApiKey,
     updateUserProfile,
     generateProfileReplanProposal,
     exportBackup,
@@ -63,19 +49,6 @@ export const SettingsDrawer: React.FC = () => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
-  // API Key state
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [testingKey, setTestingKey] = useState(false);
-  const [keyFeedback, setKeyFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-
-  // Profile & Model state
-  const [protocolModel, setProtocolModel] = useState<string>(
-    userProfile?.modelo_agente_protocolo ?? PROTOCOL_MODEL_OPTIONS[0]
-  );
-  const [fastModel, setFastModel] = useState<string>(
-    userProfile?.modelo_assistente_rapido ?? FAST_MODEL_OPTIONS[0]
-  );
   const [objetivo, setObjetivo] = useState<string>(userProfile?.objetivo_principal ?? '');
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>(
     userProfile?.disponibilidade_dias_semana_lista ?? [
@@ -142,8 +115,6 @@ export const SettingsDrawer: React.FC = () => {
 
   useEffect(() => {
     if (!userProfile) return;
-    setProtocolModel(userProfile.modelo_agente_protocolo);
-    setFastModel(userProfile.modelo_assistente_rapido);
     setObjetivo(userProfile.objetivo_principal);
     setSelectedDays(userProfile.disponibilidade_dias_semana_lista);
     setDurationPerDay({
@@ -196,37 +167,7 @@ export const SettingsDrawer: React.FC = () => {
         .filter(Boolean),
       intervalo_revisao_dias: Math.max(7, Math.min(60, Number(intervaloRevisao) || 20)),
       data_inicio_creatina: creatineStartDate.trim() || null,
-      modelo_agente_protocolo: protocolModel,
-      modelo_assistente_rapido: fastModel,
     };
-  };
-
-  const handleSaveApiKey = async () => {
-    if (!apiKeyInput.trim()) return;
-    await saveApiKey(apiKeyInput.trim());
-    setApiKeyInput('');
-    setKeyFeedback({ ok: true, text: 'Chave Gemini salva com segurança no dispositivo!' });
-  };
-
-  const handleTestApiKey = async () => {
-    if (!apiKeyInput.trim()) {
-      setKeyFeedback({ ok: false, text: 'Digite uma chave Gemini para testar.' });
-      return;
-    }
-    setTestingKey(true);
-    setKeyFeedback(null);
-    const res = await testApiKey(apiKeyInput.trim());
-    setTestingKey(false);
-    setKeyFeedback({
-      ok: res.ok,
-      text: res.ok ? 'Conexão com Gemini validada!' : res.error ?? 'Falha na validação.',
-    });
-  };
-
-  const handleClearApiKey = async () => {
-    await clearApiKey();
-    setApiKeyInput('');
-    setKeyFeedback({ ok: true, text: 'Chave Gemini removida do dispositivo.' });
   };
 
   const handleSaveProfileOnly = async () => {
@@ -248,7 +189,7 @@ export const SettingsDrawer: React.FC = () => {
         ...patch,
       });
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Falha ao replanejar com Gemini.');
+      setStatusError(err instanceof Error ? err.message : 'Falha ao replanejar com o assistente.');
     } finally {
       setReplanning(false);
     }
@@ -345,128 +286,7 @@ export const SettingsDrawer: React.FC = () => {
             </div>
           )}
 
-          <Appearance/><AccountSwitcher/>
-          <section className="space-y-2.5" aria-label="Chave do Gemini">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4 text-[#E63946]" />
-                Chave do Gemini
-              </h2>
-              <span
-                className={`bay-pill text-[10px] ${
-                  hasGeminiKey ? 'bg-[#D1FAE5] text-[#064E3B]' : 'bg-[#EEF1F8] text-[#525866]'
-                }`}
-              >
-                {hasGeminiKey ? 'Configurada ✓' : 'Não configurada'}
-              </span>
-            </div>
-
-            <div className="relative">
-              <label htmlFor="settings-gemini-key" className="visually-hidden">
-                Nova chave do Gemini
-              </label>
-              <input
-                id="settings-gemini-key"
-                type={showApiKey ? 'text' : 'password'}
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={hasGeminiKey ? '•••••••••••••••• (digite para substituir)' : 'AIza...'}
-                className="bay-input text-sm pr-12"
-              />
-              <button
-                type="button"
-                aria-label={showApiKey ? 'Ocultar chave de acesso' : 'Mostrar chave de acesso'}
-                onClick={() => setShowApiKey((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center bg-transparent border-0 cursor-pointer"
-              >
-                {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                disabled={!apiKeyInput.trim()}
-                onClick={() => void handleSaveApiKey()}
-                className="bay-btn bay-btn-primary text-xs px-2"
-              >
-                <Save className="w-3.5 h-3.5" />
-                Salvar
-              </button>
-              <button
-                type="button"
-                disabled={testingKey || !apiKeyInput.trim()}
-                onClick={() => void handleTestApiKey()}
-                className="bay-btn bay-btn-soft text-xs px-2"
-              >
-                {testingKey ? '...' : 'Testar'}
-              </button>
-              <button
-                type="button"
-                disabled={!hasGeminiKey}
-                onClick={() => void handleClearApiKey()}
-                className="bay-btn bay-btn-soft text-xs px-2 text-[#E63946]"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Limpar
-              </button>
-            </div>
-
-            {keyFeedback && (
-              <p
-                className={`text-xs font-bold ${
-                  keyFeedback.ok ? 'text-[#059669]' : 'text-[#E63946]'
-                }`}
-              >
-                {keyFeedback.text}
-              </p>
-            )}
-          </section>
-
-          {/* 2. Gemini Models */}
-          <section className="space-y-2.5 border-t border-[#111318]/15 pt-4" aria-label="Modelos Gemini">
-            <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-[#6366F1]" />
-              Modelos Gemini
-            </h2>
-            <div className="grid grid-cols-1 gap-2.5">
-              <div className="space-y-1">
-                <label htmlFor="settings-protocol-model" className="text-xs font-bold block">
-                  Agente de Protocolo & Revisão
-                </label>
-                <Choice
-                  id="settings-protocol-model"
-                  value={protocolModel}
-                  onChange={(e) => setProtocolModel(e.target.value)}
-                  className="bay-input text-sm"
-                >
-                  {PROTOCOL_MODEL_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </Choice>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="settings-fast-model" className="text-xs font-bold block">
-                  Visão de Macros & Dicas do Avatar
-                </label>
-                <Choice
-                  id="settings-fast-model"
-                  value={fastModel}
-                  onChange={(e) => setFastModel(e.target.value)}
-                  className="bay-input text-sm"
-                >
-                  {FAST_MODEL_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </Choice>
-              </div>
-            </div>
-          </section>
-
+          <Appearance/><AccountSwitcher/><AiConnection/>
           {/* 3. Avatar Operação Big Hero Picker */}
           <section className="space-y-2.5 border-t border-[#111318]/15 pt-4" aria-label="Avatar Operação Big Hero">
             <h2 className="font-display font-bold text-sm">Avatar Operação Big Hero (7 skins)</h2>
@@ -625,7 +445,7 @@ export const SettingsDrawer: React.FC = () => {
               >
                 <Sparkles className="w-4 h-4" />
                 {replanning
-                  ? 'Replanejando com Gemini...'
+                  ? 'Replanejando com o assistente...'
                   : 'Salvar e Replanejar Agora com o Agente'}
               </button>
             </div>
@@ -638,7 +458,7 @@ export const SettingsDrawer: React.FC = () => {
               Cópia de segurança
             </h2>
             <p className="text-[11px] text-[#525866]">
-              Seus treinos, planos e histórico ficam apenas neste aparelho. Sua chave do Gemini{' '}
+              O arquivo contém o histórico deste perfil. Sua chave de IA{' '}
               <strong>NUNCA</strong> é incluída no arquivo exportado.
             </p>
 

@@ -84,3 +84,6 @@
 .energy-breakdown dd {
   font-weight: 760;
 }
+.energy-breakdown {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}

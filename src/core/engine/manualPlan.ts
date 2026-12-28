@@ -1,3 +1,4 @@
+import { restingEnergy } from './restingEnergy';
 import { createDemoPlanoAtivoV1_1 } from '@/core/catalog/demoPlan';
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import { DAYS_OF_WEEK, type PlanoAtivo, type PrescribedExercise } from '@/core/types/protocol';
@@ -213,22 +214,9 @@ export function estimateManualTargets(
   profile: UserProfile,
   activity: (typeof ACTIVITY_LEVELS)[number]
 ) {
-  const { idade: age, altura_cm: height, peso_inicial_kg: weight, sexo: sex } = profile;
-  if (
-    !Number.isFinite(age) ||
-    age < 18 ||
-    height === null ||
-    weight === null ||
-    !Number.isFinite(height) ||
-    !Number.isFinite(weight) ||
-    height <= 0 ||
-    weight <= 0 ||
-    (sex !== 'masculino' && sex !== 'feminino')
-  )
-    return null;
-
-  // Mifflin–St Jeor estimates resting energy. The activity factor estimates daily maintenance.
-  const resting = 10 * weight + 6.25 * height - 5 * age + (sex === 'masculino' ? 5 : -161);
+  const weight = profile.peso_inicial_kg;
+  const resting = restingEnergy(profile, weight);
+  if (resting === null || weight === null) return null;
   const calories = Math.round(resting * activity.factor);
   const protein = Math.round(weight * 1.6);
   const fat = Math.round((calories * 0.25) / 9);

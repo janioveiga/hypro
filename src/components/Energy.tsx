@@ -16,7 +16,7 @@ const calendar = new Intl.DateTimeFormat('pt-BR', {
 const amount = (value: number | null) =>
   value === null ? '—' : quantity.format(value);
 const explanation =
-  'Saldo dos registros em calorias. Do consumo das refeições, descontamos treino e cardio. O gasto em repouso fica de fora.';
+  'Das calorias das refeições, descontamos o gasto em repouso estimado para 24 horas e as atividades registradas.';
 
 function useEnergy(todayOnly: boolean) {
   const today = useBayGymStore((s) => s.todayIso);
@@ -27,9 +27,8 @@ function useEnergy(todayOnly: boolean) {
     todayOnly ? s.todayCardioLogs : s.allCardioLogs,
   );
   const recentCheckins = useBayGymStore((s) => s.recentCheckins);
-  const initialWeight = useBayGymStore(
-    (s) => s.userProfile?.peso_inicial_kg ?? null,
-  );
+  const profile = useBayGymStore((s) => s.userProfile);
+  const initialWeight = profile?.peso_inicial_kg ?? null;
   const meals = useBayGymStore((s) =>
     todayOnly ? s.todayMeals : s.allMealLogs,
   );
@@ -44,6 +43,7 @@ function useEnergy(todayOnly: boolean) {
           allCardioLogs,
           recentCheckins,
           initialWeight,
+          profile,
         },
         date,
       ),
@@ -54,6 +54,7 @@ function useEnergy(todayOnly: boolean) {
       allCardioLogs,
       recentCheckins,
       initialWeight,
+      profile,
       date,
     ],
   );
@@ -98,6 +99,7 @@ function EnergyRow({
             <span className="energy-line energy-caption">
               <span>Consumidas {amount(day.meals)}</span>
               <span>Gastas {amount(day.spent)}</span>
+              {day.basal === null && <span>Sem gasto basal</span>}
             </span>
           )}
         </span>
@@ -108,6 +110,10 @@ function EnergyRow({
           <div>
             <dt>Refeições</dt>
             <dd>{amount(day.meals)}</dd>
+          </div>
+          <div>
+            <dt>Gasto basal</dt>
+            <dd>{amount(day.basal)}</dd>
           </div>
           <div>
             <dt>Treino</dt>
@@ -124,6 +130,9 @@ function EnergyRow({
           Para estimar o gasto, informe o peso inicial no Perfil ou registre o
           peso na Autoavaliação.
         </p>
+      )}
+      {day && day.basal === null && (
+        <p>Saldo parcial. A estimativa basal requer idade a partir de 18 anos, altura, peso e sexo feminino ou masculino no perfil.</p>
       )}
       {today && <p>{explanation}</p>}
     </details>

@@ -1,3 +1,4 @@
+import { restingEnergy, type RestingProfile } from './restingEnergy';
 import {
   estimateHistoryCalories,
   historyCardioEstimate,
@@ -20,6 +21,7 @@ interface ActivityInput {
   allCardioLogs: readonly CardioLog[];
   recentCheckins: readonly Pick<DailyCheckinLog, 'date' | 'peso_jejum_kg'>[];
   initialWeight: number | null;
+  profile?: RestingProfile | null;
 }
 
 // Share both the duration and the weight lookup with Treinos. Never apply a
@@ -32,8 +34,8 @@ export function activityHistory(input: ActivityInput, onlyDate?: string) {
   const dates = new Set(
     [...sessions, ...cardio].map((row) => row.date.slice(0, 10)),
   );
-  const weights = new Map<string, number | null>();
-  if (dates.size) {
+  function weightsByDate(dates: Set<string>) {
+    const weights = new Map<string, number | null>();
     const readings = input.recentCheckins
       .filter((row) => row.peso_jejum_kg !== null && row.peso_jejum_kg > 0)
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -47,7 +49,9 @@ export function activityHistory(input: ActivityInput, onlyDate?: string) {
         weight = readings[index++].peso_jejum_kg;
       weights.set(date, weight && weight > 0 ? weight : null);
     }
+    return weights;
   }
+  const weights = weightsByDate(dates);
   const weightFor = (date: string) => weights.get(date.slice(0, 10)) ?? null;
 
   // Build the joins once instead of scanning all sets for every workout.
@@ -95,7 +99,8 @@ export function activityHistory(input: ActivityInput, onlyDate?: string) {
     record,
     ...historyCardioEstimate(record, weightFor(record.date)),
   }));
-  return { workouts, cardios };
+  return { workouts, cardios, weightsByDate, profile: input.profile };
+
 }
 
 interface Day {
@@ -107,7 +112,7 @@ interface Day {
   partial: boolean;
 }
 
-// This is a balance of logged meals and exercise only, not a total energy deficit.
+// Use a full day of resting energy, never the activity-adjusted maintenance target.
 export function dailyEnergy(
   activity: ReturnType<typeof activityHistory>,
   meals: readonly Pick<MealLog, 'date' | 'calorias_kcal'>[],
@@ -144,18 +149,22 @@ export function dailyEnergy(
     if (calories !== null) day.cardio = (day.cardio ?? 0) + calories;
     else day.needsWeight = true;
   }
+  const weights = activity.weightsByDate(new Set(days.keys()));
   return [...days.values()]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((day) => {
-      const spent =
+      const resting = restingEnergy(activity.profile ?? null, weights.get(day.date) ?? null);
+      const basal = resting === null ? null : Math.round(resting);
+      const exercise =
         day.workout === null && day.cardio === null
           ? null
           : (day.workout ?? 0) + (day.cardio ?? 0);
+      const spent = basal === null ? exercise : basal + (exercise ?? 0);
       const balance =
-        day.meals === null || day.needsWeight || (day.partial && spent === null)
+        day.meals === null || day.needsWeight || (day.partial && exercise === null)
           ? null
           : day.meals - (spent ?? 0);
-      return { ...day, spent, balance };
+      return { ...day, basal, spent, balance };
     });
 }
 

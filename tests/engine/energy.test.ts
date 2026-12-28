@@ -144,3 +144,16 @@ it('reuses partial session time and ignores skipped sets without double counting
     balance: 145,
   });
 });
+it('counts resting expenditure once even on meal-only days, with weight known on that date', () => {
+  const profile = { idade: 25, sexo: 'feminino' as const, altura_cm: 165 };
+  const rows = dailyEnergy(activityHistory({ ...input, profile }), [
+    { date, calorias_kcal: 1800 }, { date, calorias_kcal: 100 },
+    { date: '2027-01-02', calorias_kcal: 1500 }
+  ]);
+  expect(rows[0]).toMatchObject({basal:1345, spent:1600, balance:300});
+  expect(rows[1]).toMatchObject({basal:1245, spent:1245, balance:255});
+  for (const partial of [{...profile, sexo:'outro' as const}, {...profile, idade:17}, {...profile, altura_cm:null}]) {
+    expect(dailyEnergy(activityHistory({...input,profile:partial}), [{ date, calorias_kcal: 1800 }])[0])
+      .toMatchObject({basal:null,spent:255,balance:1545});
+  }
+});

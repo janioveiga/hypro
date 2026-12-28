@@ -137,6 +137,7 @@ export async function exportBackupJson(
         setLogs: snapshot.set_logs,
         allCardioLogs: snapshot.cardio_logs,
         recentCheckins: snapshot.daily_checkins,
+        profile: source.user_profile,
         initialWeight: source.user_profile?.peso_inicial_kg ?? null,
       }),
       snapshot.meal_logs,

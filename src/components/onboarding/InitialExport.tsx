@@ -17,6 +17,7 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
       profile,
       new Set(disabled.map((d) => d.exercicio_id)),
     ).userPrompt;
+  const content = open ? build() : null;
   async function download() {
     setBusy(true);
     setMessage('');
@@ -24,7 +25,7 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
     try {
       if (!profile.disponibilidade_dias_semana_lista.length)
         throw Error('Selecione ao menos um dia.');
-      const json = build();
+      const json = content ?? build();
       await save(profile);
       await saveJsonFile(
         'gymbay-planejamento-' + getTodayIsoLocal() + '.json',
@@ -55,14 +56,17 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
         nome do perfil fica de fora. Confira seus textos livres antes de
         compartilhar.
       </p>
-      {open && (
+      {content && <p className="text-sm font-bold">
+        Uma anamnese · {JSON.parse(content).catalogo_ativo.length} exercícios · Sem histórico diário
+      </p>}
+      {content && (
         <details className="text-sm">
           <summary>Conferir o JSON de planejamento</summary>
           <pre
             className="max-h-64 overflow-auto whitespace-pre-wrap break-words select-text"
             tabIndex={0}
           >
-            {build()}
+            {content}
           </pre>
         </details>
       )}

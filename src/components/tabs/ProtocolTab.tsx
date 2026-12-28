@@ -1,3 +1,5 @@
+import { ExportPreview, logSummary, dateRange, type PreviewFile } from '../ExportPreview';
+import { Expand } from '../Expand';
 import { reviewForSharing } from '@/core/engine/reviewPrivacy';
 import {BackupPanel} from '../BackupPanel';
 import { useRef, useState } from 'react';
@@ -18,6 +20,7 @@ export function ProtocolTab() {
     setReviewOpen,
   } = useBayGymStore();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [includeIdentity, setIncludeIdentity] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +44,22 @@ export function ProtocolTab() {
       const { data } = JSON.parse(raw) as HyproBackupEnvelope;
       const packet = createReviewPacket(data, todayIso);
       const share = reviewForSharing(packet, includeIdentity);
-      await saveJsonFile(`baygym-revisao-${includeIdentity ? 'com-perfil-' : ''}${todayIso}.json`, JSON.stringify(share));
+      const { history, details } = logSummary(data);
+      setPreview({
+        name: `baygym-revisao-${includeIdentity ? 'com-perfil-' : ''}${todayIso}.json`,
+        raw: JSON.stringify(share), title:'Revisão para o agente', details,
+        summary: 'Histórico completo · '+history+'. Resumo de '+dateRange(packet.periodo.inicio,packet.periodo.fim)+'.',
+        privacy: (includeIdentity ? 'Com nome e identificadores locais.' : 'Sem nome do perfil e com códigos locais substituídos.') +
+          ' Inclui saúde e textos livres, sem fotos ou chave de acesso.',
+      });
+    });
+  }
+
+  function confirmExport() {
+    if (!preview) return;
+    return perform(async () => {
+      await saveJsonFile(preview.name, preview.raw);
+      setPreview(null);
       setIncludeIdentity(false);
     });
   }
@@ -66,20 +84,24 @@ export function ProtocolTab() {
         </p>
         <button type="button" role="switch" aria-label="Incluir nome e identificadores locais" aria-checked={includeIdentity}
           disabled={busy} className="bay-btn bay-btn-soft w-full"
-          onClick={() => setIncludeIdentity(!includeIdentity)}>
+          onClick={() => {setPreview(null);setIncludeIdentity(!includeIdentity)}}>
           Incluir identificação · {includeIdentity ? 'Sim' : 'Não'}
         </button>
         <p className="text-sm" role="status">
           {includeIdentity ? 'O arquivo incluirá o nome do perfil e os identificadores locais.' : 'Os identificadores locais serão substituídos por códigos.'}
           {' '}O histórico contém dados de saúde. Textos livres ainda podem identificar você. Confira o arquivo antes de compartilhar.
         </p>
-        <button
+        <Expand>
+          {preview && <ExportPreview file={preview} busy={busy} confirm={confirmExport}
+            cancel={()=>{setPreview(null);setIncludeIdentity(false)}} />}
+        </Expand>
+        {!preview && <button
           disabled={busy}
           onClick={() => download()}
           className="bay-btn bay-btn-primary w-full"
         >
           <Download size={18} /> Exportar para o agente
-        </button>
+        </button>}
         <details className="text-sm">
           <summary className="cursor-pointer font-bold">O que pedir ao agente?</summary>
           <p className="mt-2 select-text">

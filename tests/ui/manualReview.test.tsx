@@ -91,3 +91,27 @@ it('keeps an existing schedule, changes it immediately, and persists an empty in
   expect(state().activePlan?.intervalo_revisao_dias).toBeNull();
   expect((await repo.getHydrationLogs())[0].agua_ml).toBe(300);
 });
+
+it.each(['Exportar para o agente','Exportar todos os dados','Exportar últimos 20 dias'])('requires confirmation of the exact file shown for %s', async action=>{
+  const files = await import('@/core/storage/saveJsonFile');
+  const download = vi.spyOn(files,'saveJsonFile').mockResolvedValue(undefined);
+  render(<App/>);
+  const click = async (name:string)=>fireEvent.click(await screen.findByRole('button',{name}));
+  await click('Protocolo');
+  await click(action);
+  await screen.findByText(/1 registro\b/);
+  expect(download).not.toHaveBeenCalled();
+  await click('Cancelar');
+  await waitFor(()=>expect(screen.queryByRole('button',{name:'Confirmar exportação'})).toBeNull());
+  expect(download).not.toHaveBeenCalled();
+  await click(action);
+  const confirm=await screen.findByRole('button',{name:'Confirmar exportação'});
+  await repo.saveHydrationLog({id:'new',agua_ml:200,modo_registro:'copos',date:state().todayIso,logged_at:new Date().toISOString()});
+  fireEvent.click(confirm);
+  await waitFor(()=>expect(download).toHaveBeenCalledTimes(1));
+  const json=JSON.parse(download.mock.calls[0][1]);
+  expect((json.dados_completos??json.data).hydration_logs).toHaveLength(1);
+  if(json.dados_completos) expect(json.dados_completos.user_profile).not.toHaveProperty('nome');
+  if(json.scope==='complete') expect(json.data.user_profile.nome).toBeTruthy();
+  if(json.scope==='simple') expect(json.data.user_profile).toBeNull();
+});

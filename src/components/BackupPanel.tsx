@@ -1,3 +1,5 @@
+import {ExportPreview, logSummary, dateRange, type PreviewFile} from "./ExportPreview";
+import type {HyproBackupEnvelope} from "@/core/storage/backupService";
 import { useRef, useState } from "react";
 import { Download, ShieldCheck, Upload } from "lucide-react";
 import {
@@ -19,6 +21,7 @@ export function BackupPanel({ id }: { id: string }) {
     summary: BackupImportSummary;
     simple: boolean;
   } | null>(null);
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [message, say] = useState("");
@@ -46,7 +49,27 @@ export function BackupPanel({ id }: { id: string }) {
         (scope === "simple" ? "gymbay-20-dias-" : "baygym-backup-") +
         getTodayIsoLocal() +
         ".json";
-      await saveJsonFile(name, await exportBackup(scope));
+      setPending(null);
+      setPreview(null);
+      const raw = await exportBackup(scope);
+      const { data, period } = JSON.parse(raw) as HyproBackupEnvelope;
+      const { history, details } = logSummary(data);
+      const photos = data.pending_ai_queue.filter(item => item.image_base64).length;
+      setPreview({
+        name, raw, details,
+        title: scope === 'simple' ? 'Cópia simples' : 'Cópia completa',
+        summary: period ? 'Recorte de '+dateRange(period.start, period.end)+'. '+history : 'Histórico completo · '+history,
+        privacy: period
+          ? 'Protocolo e dados de saúde do período. Sem perfil separado, fotos ou configurações.'
+          : 'Inclui dados pessoais, saúde, preferências e histórico de planos. Fotos pendentes ('+photos+'). Guarde em local privado.',
+      });
+    });
+  }
+  function confirmExport() {
+    if (!preview) return;
+    void work(async () => {
+      await saveJsonFile(preview.name, preview.raw);
+      setPreview(null);
       say("Arquivo preparado. Guarde a cópia em local privado.");
     });
   }
@@ -93,6 +116,10 @@ export function BackupPanel({ id }: { id: string }) {
           Exportar todos os dados
         </button>
       </div>
+      <Expand>
+        {preview && <ExportPreview file={preview} busy={busy} confirm={confirmExport}
+          cancel={()=>setPreview(null)} />}
+      </Expand>
       <input
         ref={input}
         type="file"
@@ -105,6 +132,7 @@ export function BackupPanel({ id }: { id: string }) {
           event.target.value = "";
           if (!file) return;
           setPending(null);
+          setPreview(null);
           setReplacing(false);
           void work(async () => {
             const raw = await file.text();

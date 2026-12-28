@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.29",
+    "code": 32,
+    "description": "F2 · Confira período, quantidade de registros e dados pessoais antes de confirmar a exportação."
+  },
+  {
     "version": "2.28",
     "code": 31,
     "description": "J3 · A revisão externa omite por padrão o nome do perfil e substitui identificadores locais por códigos, sem mudar a cópia pessoal."

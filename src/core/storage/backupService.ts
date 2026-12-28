@@ -1,3 +1,4 @@
+import { snapshotFields, decodeExportFields } from "./exportFields";
 import {
   recentSnapshot,
   mergeSnapshots,
@@ -151,7 +152,7 @@ export async function exportBackupJson(
     );
   }
 
-  return JSON.stringify(envelope, null, 2);
+  return JSON.stringify({ ...envelope, data: snapshotFields(envelope.data) }, null, 2);
 }
 
 function prepareBackupImport(rawJson: string): {
@@ -217,6 +218,7 @@ function prepareBackupImport(rawJson: string): {
       throw Error("Cópia simples inválida. Confira o período de 20 dias.");
   }
   const rawData = parsed.data;
+  decodeExportFields(rawData);
   validateBackupRecords(rawData);
 
   const snapshot: HyproDatabaseSnapshot = {

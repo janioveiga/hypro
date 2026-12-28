@@ -1,3 +1,4 @@
+import { planFields } from "@/core/storage/exportFields";
 import { reviewStart, reviewIsDue, schedule } from '@/core/engine/reviewSchedule';
 import {profileFromProtocol,type ExportScope,type RestoreMode} from '@/core/storage/backupScopes';
 import {keys as preferenceKeys, readSettings} from '@/core/storage/profileSettings';
@@ -691,7 +692,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         activeWorkoutSession?.sessao_id ?? selection ?? derived.resolvedDay?.session?.sessao_id ?? null;
       const proposal = preferences.proposal;
       const pendingPlanProposal = activePlan && proposal &&
-        JSON.stringify(proposal.previousPlan) === JSON.stringify(activePlan)
+        JSON.stringify(planFields(proposal.previousPlan)) === JSON.stringify(planFields(activePlan))
           ? {...proposal, previousPlan:activePlan} : null;
 
       set({

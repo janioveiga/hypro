@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.26",
+    "code": 29,
+    "description": "J1 · Os arquivos JSON identificam campos de coleta vazios com null e continuam aceitando cópias anteriores."
+  },
+  {
     "version": "2.25",
     "code": 28,
     "description": "Barra principal apenas com ícones, nomes acessíveis e identificação ao passar o mouse."

@@ -1,3 +1,4 @@
+import { planFields, snapshotFields } from '../storage/exportFields';
 import { reviewStart } from '@/core/engine/reviewSchedule';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
 import type { HyproDatabaseSnapshot } from '@/core/storage/types';
@@ -28,7 +29,7 @@ function withoutSecrets<T>(value: T): T {
 export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: string) {
   const active = snapshot.plan_versions.find((version) => version.is_active);
   if (!active) throw new Error('Nenhum plano ativo encontrado.');
-  const plano = withoutSecrets(JSON.parse(active.plan_json) as PlanoAtivo);
+  const plano = planFields(withoutSecrets(JSON.parse(active.plan_json) as PlanoAtivo));
   const fim = day(todayIso);
   const inicio = reviewStart(plano, fim);
   const inPeriod = <T extends { date: string }>(records: T[]) =>
@@ -36,7 +37,8 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
 
   const executions = groupBy(snapshot.exercise_executions, (record) => record.session_id);
   const sets = groupBy(snapshot.set_logs, (record) => record.exercise_execution_id);
-  const profile = snapshot.user_profile;
+  const fields = snapshotFields(snapshot);
+  const profile = fields.user_profile;
 
   let inicioHistorico: string | null = null;
   let fimHistorico: string | null = null;
@@ -56,8 +58,8 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
   }
 
   const dadosCompletos = withoutSecrets({
-    ...snapshot,
-    plan_versions: snapshot.plan_versions.map(({ plan_json, ...version }) => ({
+    ...fields,
+    plan_versions: fields.plan_versions.map(({ plan_json, ...version }) => ({
       ...version,
       plan_json: JSON.stringify(withoutSecrets(JSON.parse(plan_json))),
     })),
@@ -116,7 +118,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
           ordem_prescrita: exec.ordem_prescrita,
           ordem_executada: exec.ordem_executada,
           concluido_direto: exec.concluido_direto,
-          encerramento: exec.encerramento,
+          encerramento: exec.encerramento ?? null,
           series_prescritas: exec.prescribed_sets,
           reps_alvo: [exec.prescribed_reps_min, exec.prescribed_reps_max],
           rir_alvo: [exec.prescribed_rir_min, exec.prescribed_rir_max],
@@ -126,7 +128,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
                 exercicio_prescrito_id: exec.exercicio_id,
                 exercicio_executado_id: exec.substituted_exercicio_id,
               }
-            : undefined,
+            : null,
           series: (sets.get(exec.id) ?? []).map(
             ({
               set_index,
@@ -158,7 +160,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
           ),
         })),
       })),
-      cardio: inPeriod(snapshot.cardio_logs).map(
+      cardio: inPeriod(fields.cardio_logs).map(
         ({
           date,
           is_alternativo,

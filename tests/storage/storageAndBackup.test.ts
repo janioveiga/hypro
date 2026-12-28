@@ -178,6 +178,15 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       finished_at: '2027-01-06T08:27:00Z',
     };
     await repo.saveCardioLog(cardio);
+    for (const scope of ['simple', 'complete'] as const) {
+      const raw = await exportBackupJson(repo, scope, cardio.date);
+      const wire = JSON.parse(raw);
+      expect(wire.data.exercise_executions[0].encerramento).toBeNull();
+      expect(wire.data.cardio_logs[0]).toMatchObject({origem_registro:null,distancia_km:null});
+      expect(() => previewBackupImport(raw)).not.toThrow();
+      wire.data.exercise_executions[0].encerramento = {tipo:'invalid'};
+      expect(() => previewBackupImport(JSON.stringify(wire))).toThrow();
+    }
     expect(await repo.getCardioLogs('2027-01-01', '2027-01-10')).toHaveLength(1);
 
     const meal: MealLog = {
@@ -306,7 +315,11 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     const source=await repo.exportSnapshot();
     const raw=await exportBackupJson(repo);
     const parsed=JSON.parse(raw);
-    expect(parsed.data).toEqual(source);
+    expect(parsed.data).toEqual({
+      ...source,
+      user_profile: {...source.user_profile, preferencias_rotina:null},
+      active_timer: {...source.active_timer, cardio_meta:null, set_execution:null},
+    });
     expect(Object.keys(source)).toHaveLength(18);
     for(const entry of Object.values(source))expect(Array.isArray(entry)?entry.length>0:!!entry).toBe(true);
     expect(parsed.settings).toEqual(settings);
@@ -333,7 +346,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       const restored=openTestDatabase(path);
       try{
         expect(await restored.repo.exportSnapshot()).toEqual(source);
-        expect(JSON.parse(await exportBackupJson(restored.repo)).data).toEqual(source);
+        expect(JSON.parse(await exportBackupJson(restored.repo)).data).toEqual(parsed.data);
       }finally{restored.close()}
     }finally{
       vi.unstubAllGlobals();

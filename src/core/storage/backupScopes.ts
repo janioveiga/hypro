@@ -173,10 +173,18 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
           ),
           badges: [...new Set([...previous.badges, ...incoming.badges])],
         };
+  const old = a.user_profile, incomingProfile = b.user_profile;
+  const profile = old && incomingProfile ? keepMeasurements(old, incomingProfile) : incomingProfile ?? old;
+  if (old && incomingProfile && profile) {
+    if (old.meta_objetivo && incomingProfile.meta_objetivo)
+      profile.meta_objetivo = keepMeasurements(old.meta_objetivo, incomingProfile.meta_objetivo);
+    if (old.duracao_por_dia_min && incomingProfile.duracao_por_dia_min)
+      profile.duracao_por_dia_min = keepMeasurements(old.duracao_por_dia_min, incomingProfile.duracao_por_dia_min);
+    if (!incomingProfile.preferencias_rotina) profile.preferencias_rotina = old.preferencias_rotina;
+    if (!incomingProfile.equipamentos) profile.equipamentos = old.equipamentos;
+  }
   return {
-    user_profile: a.user_profile && b.user_profile
-      ? keepMeasurements(a.user_profile, b.user_profile)
-      : b.user_profile ?? a.user_profile,
+    user_profile: profile,
     plan_versions: plans,
     disabled_exercises: join(
       a.disabled_exercises,

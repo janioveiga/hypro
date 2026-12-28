@@ -1,3 +1,4 @@
+import { planFields, profileFields } from '../storage/exportFields';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
 import type { ReviewAggregates } from '@/core/engine/metricsEngine';
 import type { UserProfile } from '@/core/types/logs';
@@ -79,7 +80,7 @@ REGRAS ESTRITAS:
 function planningProfile(profile: UserProfile) {
   const { nome: _name, id: _id, created_at: _created, updated_at: _updated,
     modelo_agente_protocolo: _plan, modelo_assistente_rapido: _fast, modo: _mode,
-    ...anamnese } = profile;
+    ...anamnese } = profileFields(profile);
   return anamnese;
 }
 
@@ -137,7 +138,7 @@ export function buildPeriodicReviewPrompt(
         'Nunca prescreva exercícios em exercicios_desativados_ids ou estado_controle.exercicios_bloqueados.',
         'Valide somas exatas por grupo e totais semanais e suporte chave composta <sessao_id>:<exercicio_id> quando houver repetição de exercício entre sessões.',
       ],
-      plano_ativo_atual: currentPlan,
+      plano_ativo_atual: planFields(currentPlan),
       agregados_deterministico: aggregates,
       resumo_logs: logsSummary,
       exercicios_desativados_ids: Array.from(disabledIds),
@@ -173,7 +174,7 @@ export function buildProfileReplanPrompt(
         'Nunca prescreva exercícios em exercicios_desativados_ids ou estado_controle.exercicios_bloqueados.',
         'Garanta 100% de exatidão nas somas de volume base e semanal e use apenas exercicio_id do catalogo_ativo.',
       ],
-      plano_ativo_atual: currentPlan,
+      plano_ativo_atual: planFields(currentPlan),
       perfil_atualizado: planningProfile(updatedProfile),
       exercicios_desativados_ids: Array.from(disabledIds),
       catalogo_ativo: activeCatalog,

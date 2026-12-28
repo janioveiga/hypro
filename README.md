@@ -30,7 +30,7 @@ Confira as políticas do provedor antes de enviar dados de saúde. A geração e
 
 ## Como revisar seu plano na aba Protocolo
 
-1. **Guarde uma cópia pessoal.** Toque em **Exportar todos os dados**. O arquivo `baygym-backup-AAAA-MM-DD.json` preserva todas as tabelas locais, inclusive versões anteriores, perfil e eventuais fotos pendentes. Guarde-o em um lugar privado. Para restaurar o histórico inteiro em outro aparelho, use as configurações. A restauração substitui o banco local após confirmação.
+1. **Guarde uma cópia pessoal.** Toque em **Exportar todos os dados**. O arquivo `baygym-backup-AAAA-MM-DD.json` preserva todas as tabelas locais, inclusive versões anteriores, perfil e eventuais fotos pendentes. Guarde-o em um lugar privado. Em Configurações ou Protocolo, use **Importar cópia** e **Mesclar registros** para preservar registros locais ausentes do arquivo. A opção **Exportar últimos 20 dias** inclui o protocolo ativo e o período até hoje. Só a cópia completa pode substituir o histórico e exige confirmação separada. Consulte a [auditoria de armazenamento](docs/auditoria-gymbay-2.11.md).
 2. **Prepare a revisão.** Toque em **Exportar para o agente**. O arquivo `baygym-revisao-AAAA-MM-DD.json` contém o plano atual, campos do perfil, o catálogo de exercícios, bloqueios, cálculos locais e registros resumidos do período configurado. O campo `dados_completos` inclui o histórico inteiro do perfil, inclusive planos anteriores. Fotos pendentes ficam de fora. O arquivo ainda contém dados de saúde. Confira o conteúdo antes de compartilhá-lo com o agente que você escolheu.
 3. **Peça uma nova versão.** Use a skill `revisao_20_dias` do repositório de protocolo com o resumo exportado. Na aba há uma sugestão de pedido. Salve o plano completo devolvido como `plano_ativo.json`, no esquema 1.1.0, com a versão atual acrescida de uma unidade. O aplicativo também aceita um objeto com o campo `plano_ativo` e, opcionalmente, `relatorio_tecnico_markdown` e `resumo_diferencas_markdown`.
 4. **Confira as mudanças.** Toque em **Importar plano atualizado**, escolha o arquivo e compare a proposta. Encerre o treino e os cronômetros antes de confirmar. O aplicativo guarda os planos anteriores e mantém os registros. Se faltarem pesagens suficientes, a meta de calorias precisa permanecer igual.
@@ -56,7 +56,7 @@ A exportação e a importação são locais. A chave de IA fica fora dos dois ar
   8. **Protocolo** permite exportar uma cópia completa, gerar o resumo do período para o agente e aplicar uma atualização manual após conferência.
   9. **Perfil** reúne a anamnese, as metas e a troca de conta.
 - **Gemini opcional** com `@google/genai` e `store: false`. O modelo para criação ou replanejamento sob demanda é `gemini-4-neon` por padrão. Para estimar refeições por foto ou texto, o padrão é `gemini-helium`.
-- **Backup Local 100% Portátil:** Exportar e Importar `baygym-backup-YYYY-MM-DD.json` em 1 toque (no Android, a chave de IA fica isolada no Keystore e **nunca** é exportada).
+- **Cópias pessoais em JSON** — Exportar e Importar `baygym-backup-YYYY-MM-DD.json` por perfil (no Android, a chave de IA fica isolada no Keystore e **nunca** é exportada).
 
 ---
 

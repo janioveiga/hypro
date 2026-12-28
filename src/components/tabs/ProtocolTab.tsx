@@ -1,5 +1,6 @@
+import {BackupPanel} from '../BackupPanel';
 import { useRef, useState } from 'react';
-import { Download, FileUp, ShieldCheck } from 'lucide-react';
+import { Download, FileUp } from 'lucide-react';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import type { HyproBackupEnvelope } from '@/core/storage/backupService';
 import { saveJsonFile } from '@/core/storage/saveJsonFile';
@@ -32,10 +33,9 @@ export function ProtocolTab() {
     }
   }
 
-  function download(complete: boolean) {
+  function download() {
     return perform(async () => {
       const raw = await exportBackup();
-      if (complete) return saveJsonFile(`baygym-backup-${todayIso}.json`, raw);
       const { data } = JSON.parse(raw) as HyproBackupEnvelope;
       const packet = createReviewPacket(data, todayIso);
       await saveJsonFile(`baygym-revisao-${todayIso}.json`, JSON.stringify(packet));
@@ -60,7 +60,7 @@ export function ProtocolTab() {
         </p>
         <button
           disabled={busy}
-          onClick={() => download(false)}
+          onClick={() => download()}
           className="bay-btn bay-btn-primary w-full"
         >
           <Download size={18} /> Exportar para o agente
@@ -113,22 +113,7 @@ export function ProtocolTab() {
           {error}
         </p>
       )}
-      <div className="bay-card p-4 space-y-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-          <ShieldCheck size={20} /> Cópia pessoal
-        </h2>
-        <p className="text-sm">
-          Guarde todo o histórico, incluindo os planos anteriores e as fotos pendentes. A chave de
-          acesso fica no aparelho.
-        </p>
-        <button
-          disabled={busy}
-          onClick={() => download(true)}
-          className="bay-btn bay-btn-soft w-full"
-        >
-          <Download size={18} /> Exportar todos os dados
-        </button>
-      </div>
+      <BackupPanel id="protocol-backup-import"/>
     </section>
   );
 }

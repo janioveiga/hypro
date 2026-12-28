@@ -508,6 +508,8 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     expect(await repo.getHydrationLogs()).toEqual([hydration]);
 
     await validateAndImportBackupJson(repo, backup);
+    expect(await repo.getHydrationLogs()).toEqual([hydration,restored]);
+    await validateAndImportBackupJson(repo, backup,'replace');
     expect(await repo.getHydrationLogs()).toEqual([restored]);
   });
 

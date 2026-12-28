@@ -1,18 +1,14 @@
+import {BackupPanel} from '../BackupPanel';
 import { startSettingsDrag } from './settingsScroll';
 import releases from '@/releases.json';
 import { motionMs } from '@/components/movement';
-import {Expand} from '@/components/Expand';
 import {Appearance} from '@/components/Appearance';
 import {AiConnection} from '@/components/AiConnection';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import React, { useEffect, useRef, useState } from 'react';
-import { saveJsonFile } from '@/core/storage/saveJsonFile';
 import {
   Check,
-  Download,
-  ShieldCheck,
   Sparkles,
-  Upload,
   User,
   X,
 } from 'lucide-react';
@@ -22,7 +18,6 @@ import {
 } from '@/components/avatar/BayGymAvatars';
 import { DAYS_OF_WEEK, type DayOfWeek, type DurationPerDayMap } from '@/core/types/protocol';
 import { useBayGymStore } from '@/state/useBayGymStore';
-import { previewBackupImport, type BackupImportSummary } from '@/core/storage/backupService';
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   segunda: 'Seg',
@@ -36,7 +31,6 @@ const DAY_LABELS: Record<DayOfWeek, string> = {
 
 export const SettingsDrawer: React.FC = () => {
   const {
-    todayIso,
     settingsOpen,
     selectedAvatarId,
     userProfile,
@@ -44,12 +38,9 @@ export const SettingsDrawer: React.FC = () => {
     setSelectedAvatar,
     updateUserProfile,
     generateProfileReplanProposal,
-    exportBackup,
-    importBackup,
   } = useBayGymStore();
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   const [objetivo, setObjetivo] = useState<string>(userProfile?.objetivo_principal ?? '');
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>(
@@ -81,12 +72,6 @@ export const SettingsDrawer: React.FC = () => {
   );
 
   const [replanning, setReplanning] = useState(false);
-  const [pendingBackup, setPendingBackup] = useState<{
-    raw: string;
-    name: string;
-    summary: BackupImportSummary;
-  } | null>(null);
-  const [importingBackup, setImportingBackup] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -197,60 +182,12 @@ export const SettingsDrawer: React.FC = () => {
     }
   };
 
-  const handleExportBackup = async () => {
-    setStatusError(null);
-    try {
-      const jsonStr = await exportBackup();
-      const fileName = `baygym-backup-${todayIso}.json`;
-
-      await saveJsonFile(fileName, jsonStr);
-
-      setStatusFeedback(`Backup ${fileName} exportado (sua chave de acesso nunca é exportada).`);
-    } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Erro ao exportar backup JSON.');
-    }
-  };
-
-  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setStatusError(null);
-    setStatusFeedback(null);
-    setPendingBackup(null);
-    try {
-      const raw = await file.text();
-      const summary = previewBackupImport(raw);
-      if (dialogRef.current?.open) setPendingBackup({ raw, name: file.name, summary });
-    } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Arquivo de backup inválido.');
-    }
-  };
-
-  const handleConfirmBackup = async () => {
-    if (!pendingBackup || importingBackup) return;
-    setImportingBackup(true);
-    setStatusError(null);
-    try {
-      const summary = await importBackup(pendingBackup.raw);
-      setPendingBackup(null);
-      setStatusFeedback(
-        `Backup restaurado: ${summary.planVersionsCount} versão(ões), ${summary.workoutsCount} treino(s)!`
-      );
-    } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Erro ao restaurar backup.');
-    } finally {
-      setImportingBackup(false);
-    }
-  };
-
   return (
     <dialog
       onCancel={event=>{event.preventDefault();setSettingsOpen(false)}}
       ref={dialogRef}
       aria-labelledby="settings-drawer-title"
       onClose={() => {
-        setPendingBackup(null);
         setSettingsOpen(false);
       }}
       className="p-0"
@@ -453,74 +390,7 @@ export const SettingsDrawer: React.FC = () => {
             </div>
           </section>
 
-          {/* 5. 100% Local Backup Export / Import */}
-          <section className="space-y-2.5 border-t border-[#111318]/15 pt-4" aria-label="Backup local JSON">
-            <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#0EA5E9]" />
-              Cópia de segurança
-            </h2>
-            <p className="text-[11px] text-[#525866]">
-              O arquivo contém o histórico deste perfil. Sua chave de IA{' '}
-              <strong>NUNCA</strong> é incluída no arquivo exportado.
-            </p>
-
-            <input
-              ref={backupInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleImportBackupFile}
-              className="visually-hidden"
-              id="settings-backup-import"
-            />
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => void handleExportBackup()}
-                className="bay-btn bay-btn-soft text-xs"
-              >
-                <Download className="w-4 h-4" />
-                Exportar cópia
-              </button>
-              <button
-                type="button"
-                onClick={() => backupInputRef.current?.click()}
-                disabled={importingBackup}
-                className="bay-btn bay-btn-ink text-xs"
-              >
-                <Upload className="w-4 h-4" />
-                Importar cópia
-              </button>
-            </div>
-
-            <Expand>{pendingBackup && (
-              <div className="space-y-2 rounded-lg border border-[#111318]/15 p-3">
-                <p role="status" className="text-sm">
-                  O arquivo {pendingBackup.name} contém {pendingBackup.summary.planVersionsCount} versão(ões) do plano,{' '}
-                  {pendingBackup.summary.workoutsCount} treino(s) e registros de {pendingBackup.summary.daysCount} dia(s).
-                  Restaurar o backup substituirá os dados locais.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="bay-btn bay-btn-primary text-xs"
-                    onClick={() => void handleConfirmBackup()}
-                    disabled={importingBackup}
-                  >
-                    {importingBackup ? 'Restaurando…' : 'Confirmar restauração'}
-                  </button>
-                  <button
-                    type="button"
-                    className="bay-btn bay-btn-soft text-xs"
-                    onClick={() => setPendingBackup(null)}
-                    disabled={importingBackup}
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            )}</Expand>
-          </section>
+          <BackupPanel id="settings-backup-import"/>
           <details className="text-sm">
             <summary>GymBay {releases[0].version} · O que mudou</summary>
             {releases.map(r=><p className="mt-3" key={r.code}><strong>{r.version}</strong> · {r.description}</p>)}

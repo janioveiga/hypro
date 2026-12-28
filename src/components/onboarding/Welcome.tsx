@@ -74,7 +74,7 @@ export function Welcome({
                 !confirm(
                   'Restaurar ' +
                     summary.workoutsCount +
-                    ' treinos e substituir os dados desta conta?'
+                    ' treinos e mesclar com esta conta? Registros coincidentes serão atualizados.'
                 )
               )
                 return;

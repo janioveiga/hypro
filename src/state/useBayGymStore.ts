@@ -1,3 +1,4 @@
+import {profileFromProtocol,type ExportScope,type RestoreMode} from '@/core/storage/backupScopes';
 import {keys as preferenceKeys, readSettings} from '@/core/storage/profileSettings';
 import { switchPage } from "@/components/pageTransition";
 import {clientFor, decodeConnection, testConnection} from '@/core/ai/provider';
@@ -536,8 +537,8 @@ export interface BayGymState {
     summaryDiffMarkdown: string;
   }>;
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
-  exportBackup: () => Promise<string>;
-  importBackup: (rawJson: string) => Promise<BackupImportSummary>;
+  exportBackup: (scope?:ExportScope) => Promise<string>;
+  importBackup: (rawJson: string,mode?:RestoreMode) => Promise<BackupImportSummary>;
 }
 
 export const useBayGymStore = create<BayGymState>((set, get) => ({
@@ -959,33 +960,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       const nowIso = new Date().toISOString();
       const existingProfile = await repo.getUserProfile();
       if (!existingProfile) {
-        const pr = check.plan.perfil_resumo;
-        await repo.saveUserProfile({
-          id: 'default',
-          nome: 'Atleta GymBay',
-          idade: 0,
-          sexo: pr.sexo ?? 'outro',
-          altura_cm: pr.altura_cm ?? null,
-          peso_inicial_kg: pr.peso_referencia_kg ?? null,
-          gordura_corporal_estimada_pct: pr.gordura_corporal_estimada_pct ?? null,
-          objetivo_principal: pr.objetivo_principal,
-          meta_objetivo: pr.meta_objetivo ?? null,
-          nivel_experiencia: pr.nivel_experiencia,
-          disponibilidade_dias_semana_lista: pr.disponibilidade_dias_semana_lista,
-          duracao_sessao_min: pr.duracao_sessao_min,
-          duracao_por_dia_min: pr.duracao_por_dia_min ?? null,
-          janela_horario_preferencial: pr.janela_horario_preferencial ?? null,
-          equipamentos: pr.equipamentos ?? '',
-          restricoes_movimento: pr.restricoes_movimento ?? [],
-          preferencias_rotina: '',
-          intervalo_revisao_dias: check.plan.intervalo_revisao_dias || 20,
-          data_inicio_creatina: check.plan.estado_controle.data_inicio_creatina ?? null,
-          usa_creatina: check.plan.mesociclo_ativo.metas_diarias_e_por_serie.suplementacao_diaria.length > 0,
-          modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
-          modelo_assistente_rapido: DEFAULT_FAST_MODEL,
-          created_at: nowIso,
-          updated_at: nowIso,
-        });
+        await repo.saveUserProfile(profileFromProtocol(check.plan,nowIso));
       }
 
       await repo.savePlanVersion({
@@ -2206,12 +2181,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     set({ userProfile: updated });
   },
 
-  exportBackup: async () => {
-    return exportBackupJson(getRepo());
+  exportBackup: async (scope) => {
+    return exportBackupJson(getRepo(),scope,getTodayIsoLocal());
   },
 
-  importBackup: async (rawJson) => {
-    const summary = await validateAndImportBackupJson(getRepo(), rawJson);
+  importBackup: async (rawJson,mode) => {
+    const summary = await validateAndImportBackupJson(getRepo(), rawJson,mode);
     await get().init();
     return summary;
   },

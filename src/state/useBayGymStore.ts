@@ -1,3 +1,4 @@
+import {clientFor, decodeConnection, testConnection} from '@/core/ai/provider';
 import type { HistoryEdit } from '@/core/engine/history';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import { accountStorageName } from '@/core/storage/localAccounts';
@@ -8,7 +9,6 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { BayGymAvatarId } from '@/components/avatar/BayGymAvatars';
 import {
-  createGeminiClient,
   DEFAULT_FAST_MODEL,
   DEFAULT_PROTOCOL_MODEL,
   estimateMealFromPhotoOrText,
@@ -17,7 +17,6 @@ import {
   queueOfflineMealEstimation,
   replanFromProfile,
   runPeriodicReview,
-  testGeminiApiKey,
   type MealEstimationResult,
 } from '@/core/ai';
 import { createDemoPlanoAtivoV1_1 } from '@/core/catalog/demoPlan';
@@ -738,11 +737,16 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   clearError: () => set({ error: null }),
 
   testApiKey: async (apiKey) => {
-    return testGeminiApiKey(apiKey);
+    return testConnection(apiKey, get().userProfile);
   },
 
   saveApiKey: async (apiKey) => {
+    const {config} = decodeConnection(apiKey, get().userProfile);
     await secureKeyStore.setGeminiApiKey(apiKey);
+    await get().updateUserProfile({
+      modelo_agente_protocolo: config.protocolModel,
+      modelo_assistente_rapido: config.fastModel,
+    });
     const has = await secureKeyStore.hasGeminiApiKey();
     set({ hasGeminiKey: has });
   },
@@ -862,24 +866,25 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     try {
       const repo = getRepo();
       const nowIso = new Date().toISOString();
-      await secureKeyStore.setGeminiApiKey(apiKey);
+      const {config} = decodeConnection(apiKey);
 
       const profile: UserProfile = {
         ...profileInput,
         id: 'default',
-        modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
-        modelo_assistente_rapido: DEFAULT_FAST_MODEL,
+        modelo_agente_protocolo: config.protocolModel,
+        modelo_assistente_rapido: config.fastModel,
         created_at: nowIso,
         updated_at: nowIso,
       };
 
-      const transport = createGeminiClient(apiKey);
+      const transport = clientFor(apiKey, 'plan', get().userProfile);
       const result = await generateInitialProtocol({
         profile,
         transport,
         model: profile.modelo_agente_protocolo,
       });
 
+      await secureKeyStore.setGeminiApiKey(apiKey);
       await repo.saveUserProfile(profile);
       await repo.savePlanVersion({
         id: genId('plan_v1'),
@@ -890,7 +895,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         trigger_event: 'planejamento_inicial',
         plan_json: JSON.stringify(result.plan),
         report_markdown: result.summaryMarkdown,
-        summary_diff_markdown: 'Protocolo v1 gerado pelo Agente Científico Gemini.',
+        summary_diff_markdown: 'Protocolo v1 gerado pelo assistente.',
         is_active: true,
       });
 
@@ -898,7 +903,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     } catch (err) {
       set({
         loading: false,
-        error: err instanceof Error ? err.message : 'Falha ao gerar protocolo com Gemini.',
+        error: err instanceof Error ? err.message : 'Falha ao gerar protocolo com o assistente.',
       });
       throw err;
     }
@@ -1613,7 +1618,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       return { queuedOffline: true, item };
     }
 
-    const transport = createGeminiClient(apiKey);
+    const transport = clientFor(apiKey, 'fast', get().userProfile);
     const model = get().userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL;
     return estimateMealFromPhotoOrText({
       imageBase64,
@@ -1668,10 +1673,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   syncPendingAiQueue: async () => {
     const apiKey = await secureKeyStore.getGeminiApiKey();
     if (!apiKey) {
-      throw new Error('Configure sua Gemini API Key nas configurações para sincronizar a fila.');
+      throw new Error('Configure sua chave de IA nas configurações para sincronizar a fila.');
     }
     const repo = getRepo();
-    const transport = createGeminiClient(apiKey);
+    const transport = clientFor(apiKey, 'fast', get().userProfile);
     const model = get().userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL;
     const res = await processPendingMealQueue({ repo, transport, model });
     const [pendingAiQueue, allMealLogs] = await Promise.all([
@@ -1922,7 +1927,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
     const apiKey = await secureKeyStore.getGeminiApiKey();
     if (!apiKey) {
-      throw new Error('Configure sua Gemini API Key nas configurações para executar a revisão IA.');
+      throw new Error('Configure sua chave de IA nas configurações para executar a revisão IA.');
     }
 
     const repo = getRepo();
@@ -1967,7 +1972,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     );
 
     const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
-    const transport = createGeminiClient(apiKey);
+    const transport = clientFor(apiKey, 'plan', get().userProfile);
     const result = await runPeriodicReview({
       currentPlan: state.activePlan,
       aggregates,
@@ -1999,7 +2004,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
     const apiKey = await secureKeyStore.getGeminiApiKey();
     if (!apiKey) {
-      throw new Error('Configure sua Gemini API Key nas configurações para replanejar com IA.');
+      throw new Error('Configure sua chave de IA nas configurações para replanejar com IA.');
     }
 
     const repo = getRepo();
@@ -2011,7 +2016,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     set({ userProfile: savedProfile });
 
     const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
-    const transport = createGeminiClient(apiKey);
+    const transport = clientFor(apiKey, 'plan', get().userProfile);
     const result = await replanFromProfile({
       currentPlan: state.activePlan,
       updatedProfile: savedProfile,

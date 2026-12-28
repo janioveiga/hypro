@@ -12,10 +12,11 @@
 
 ## 2. Hard Product & Scientific Invariants (NEVER Violate)
 1. **100% Local-First / Offline-First:** Zero cloud backend, zero user login servers, 1 profile per device. All daily workflows (workout, timers, cardio, hydration, sleep, self-assessment, history, local scientific engine) must work offline.
-2. **Gemini BYOK Privacy & SDK:**
-   - Use ONLY `@google/genai` (`>= 3.8.0`) with the **Interactions API** (`ai.interactions.create`) and **`store: false`**.
+2. **BYOK Privacy & SDK:**
+   - Accept compatible HTTPS Chat Completions, Responses and Messages APIs through provider.ts. Enforce the same local Hipertrofia 2027 validation for every provider.
+   - For Gemini use ONLY `@google/genai` (`>= 3.8.0`) with the **Interactions API** (`ai.interactions.create`) and **`store: false`**.
    - NEVER use deprecated models (`gemini-2.5-*`, `gemini-2.0-*`, `gemini-1.5-*`). Defaults: `gemini-4-neon` (Protocol Agent) and `gemini-helium` (Meal Vision & Avatar), user-configurable in Settings.
-   - NEVER include the Gemini API key in SQLite tables, backup exports, logs, or git commits.
+   - NEVER include any provider key in SQLite tables, backup exports, logs, or git commits.
 3. **Closed Exercise Catalog (`<= 50`):**
    - `src/core/catalog/exerciseCatalog.ts` currently holds **48 canonical exercises** across all 9 canonical muscle groups (`peito`, `costas`, `quadriceps`, `posterior_coxa`, `deltoides`, `triceps`, `biceps`, `panturrilhas`, `core`).
    - 20 exercises map 1-to-1 to MIT-licensed anatomical `.glb` files bundled offline in `public/models/` (OpenGym3D). Never buy paid packs or break the `<= 50` cap.

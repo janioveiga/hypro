@@ -75,6 +75,14 @@ REGRAS ESTRITAS:
 - Se houver alerta de dor (amarelo ou vermelho), priorize segurança e orientação calma sem alarmismo.
 - Retorne EXCLUSIVAMENTE JSON válido com { "mood", "message" }.`;
 
+// Keep identifiers and connection metadata local.
+function planningProfile(profile: UserProfile) {
+  const { nome: _name, id: _id, created_at: _created, updated_at: _updated,
+    modelo_agente_protocolo: _plan, modelo_assistente_rapido: _fast, modo: _mode,
+    ...anamnese } = profile;
+  return anamnese;
+}
+
 export function buildInitialPlanningPrompt(
   profile: UserProfile,
   disabledIds: Set<string> = new Set()
@@ -93,7 +101,7 @@ export function buildInitialPlanningPrompt(
         'Preencha cardio_prescricao.dias_sugeridos respeitando não-interferência com pernas.',
         'Verifique todas as somas exatas de volume_semanal_base_por_grupo, volume_semanal_por_grupo e volume_semanal_total_series_validas antes de responder.',
       ],
-      perfil_usuario: profile,
+      perfil_usuario: planningProfile(profile),
       exercicios_desativados_ids: Array.from(disabledIds),
       catalogo_ativo: activeCatalog,
     },
@@ -163,7 +171,7 @@ export function buildProfileReplanPrompt(
         'Garanta 100% de exatidão nas somas de volume base e semanal e use apenas exercicio_id do catalogo_ativo.',
       ],
       plano_ativo_atual: currentPlan,
-      perfil_atualizado: updatedProfile,
+      perfil_atualizado: planningProfile(updatedProfile),
       exercicios_desativados_ids: Array.from(disabledIds),
       catalogo_ativo: activeCatalog,
     },

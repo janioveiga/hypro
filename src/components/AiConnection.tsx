@@ -19,17 +19,17 @@ export function AiConnection({
 }: {
   onDraftChange?: (key: string) => void;
 }) {
-  const { userProfile, hasGeminiKey, saveApiKey, clearApiKey, testApiKey } =
+  const { userProfile, hasAiKey, saveApiKey, clearApiKey, testApiKey } =
     useBayGymStore();
   const [config, setConfig] = useState(() =>
-    preset("gemini", hasGeminiKey ? userProfile : null),
+    preset("gemini", hasAiKey ? userProfile : null),
   );
   const [key, setKey] = useState("");
   const [visible, show] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, say] = useState("");
   const [error, fail] = useState("");
-  const [loading, load] = useState(hasGeminiKey && !onDraftChange);
+  const [loading, load] = useState(hasAiKey && !onDraftChange);
   useEffect(() => {
     if (!loading) return;
     let live = true;
@@ -174,7 +174,7 @@ export function AiConnection({
             autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
-            placeholder={hasGeminiKey ? "Digite para trocar a chave" : ""}
+            placeholder={hasAiKey ? "Digite para trocar a chave" : ""}
             value={key}
             onChange={(e) => {
               setKey(e.target.value);
@@ -224,7 +224,7 @@ export function AiConnection({
             "O teste usa sua cota e envia apenas um exemplo fictício."}
       </p>
       {error && <p role="alert">{error}</p>}
-      {!onDraftChange && hasGeminiKey && (
+      {!onDraftChange && hasAiKey && (
         <button
           className="bay-btn bay-btn-soft w-full"
           type="button"
@@ -242,7 +242,7 @@ export function AiConnection({
       <details className="ai-settings">
         <summary>
           <KeyRound size={18} /> Assistente de IA{" "}
-          <small>{hasGeminiKey ? "Configurado" : "Configurar"}</small>
+          <small>{hasAiKey ? "Configurado" : "Configurar"}</small>
         </summary>
         {fields}
       </details>

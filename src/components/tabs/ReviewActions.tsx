@@ -28,7 +28,7 @@ export function ReviewActions() {
             className="bay-btn bay-btn-primary w-full"
             disabled={busy}
             onClick={async () => {
-              if (!s.hasGeminiKey) return s.setSettingsOpen(true);
+              if (!s.hasAiKey) return s.setSettingsOpen(true);
               setBusy(true);
               setErr('');
               try {
@@ -43,7 +43,7 @@ export function ReviewActions() {
             <Sparkles size={18} />
             {busy
               ? 'Analisando o período…'
-              : s.hasGeminiKey
+              : s.hasAiKey
                 ? 'Gerar relatório e proposta'
                 : 'Configurar chave de IA'}
           </button>

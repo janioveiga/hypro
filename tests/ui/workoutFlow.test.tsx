@@ -22,7 +22,7 @@ function resetStoreWithFreshRepo(): WebHyproRepository {
     error: null,
     activeTab: 'treino',
     selectedAvatarId: 'care',
-    hasGeminiKey: false,
+    hasAiKey: false,
     userProfile: null,
     activePlan: null,
     planVersions: [],

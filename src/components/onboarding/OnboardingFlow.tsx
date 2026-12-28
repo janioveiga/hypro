@@ -265,7 +265,7 @@ export function OnboardingFlow() {
               fail('Informe a chave de IA ou escolha o modo sem assistente.');
               return;
             }
-            return void run(() => store.completeOnboardingWithGemini(profile, key.trim()));
+            return void run(() => store.completeOnboardingWithAi(profile, key.trim()));
           }
           jump(4);
         }}
@@ -537,7 +537,7 @@ export function OnboardingFlow() {
                   Para criar um plano com o assistente, você envia sua anamnese e usa sua cota. Depois
                   poderá editar o plano em Perfil.
                 </p>
-                {(!current || !store.hasGeminiKey) && (
+                {(!current || !store.hasAiKey) && (
                   <AiConnection onDraftChange={setKey}/>
                 )}
                 {current && (

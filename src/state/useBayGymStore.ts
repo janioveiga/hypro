@@ -391,7 +391,7 @@ export interface BayGymState {
   todayIso: string;
   activeTab: BayGymTabId;
   selectedAvatarId: BayGymAvatarId;
-  hasGeminiKey: boolean;
+  hasAiKey: boolean;
 
   userProfile: UserProfile | null;
   activePlan: PlanoAtivo | null;
@@ -448,7 +448,7 @@ export interface BayGymState {
   clearApiKey: () => Promise<void>;
   saveCustomPlan: (profile:UserProfile, draft:PlanoAtivo)=>Promise<void>;
   completeOnboardingWithDemo: (profileInput: OnboardingProfileInput) => Promise<void>;
-  completeOnboardingWithGemini: (
+  completeOnboardingWithAi: (
     profileInput: OnboardingProfileInput,
     apiKey: string
   ) => Promise<void>;
@@ -543,7 +543,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   todayIso: getTodayIsoLocal(),
   activeTab: 'treino',
   selectedAvatarId: readStoredAvatar(),
-  hasGeminiKey: false,
+  hasAiKey: false,
 
   userProfile: null,
   activePlan: null,
@@ -594,7 +594,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       const yesterdayIso = addDaysIso(todayIso, -1);
 
       const [
-        hasGeminiKey,
+        hasAiKey,
         userProfile,
         planVersions,
         activePlanRec,
@@ -683,7 +683,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         initialized: true,
         loading: false,
         todayIso,
-        hasGeminiKey,
+        hasAiKey,
         userProfile,
         activePlan,
         planVersions,
@@ -749,12 +749,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       modelo_assistente_rapido: config.fastModel,
     });
     const has = await secureKeyStore.hasGeminiApiKey();
-    set({ hasGeminiKey: has });
+    set({ hasAiKey: has });
   },
 
   clearApiKey: async () => {
     await secureKeyStore.clearGeminiApiKey();
-    set({ hasGeminiKey: false });
+    set({ hasAiKey: false });
   },
 
   saveCustomPlan: async (profile, draft) => {
@@ -779,7 +779,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const checked = validatePlanoAtivo(plan,{ disabledExerciseIds:new Set(state.disabledExercises.map(item=>item.exercicio_id)) });
     if (!checked.valid) throw new Error(checked.errors.slice(0,2).join(' '));
     const repo = getRepo();
-    await repo.saveUserProfile({...profile,updated_at:now});
+    await repo.saveUserProfile({
+      ...profile,
+      modelo_agente_protocolo: state.userProfile?.modelo_agente_protocolo ?? profile.modelo_agente_protocolo,
+      modelo_assistente_rapido: state.userProfile?.modelo_assistente_rapido ?? profile.modelo_assistente_rapido,
+      updated_at:now
+    });
     try {
       await repo.savePlanVersion({
         id:genId('manual'),version:plan.versao,schema_version:plan.schema_version,
@@ -862,7 +867,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
   },
 
-  completeOnboardingWithGemini: async (profileInput, apiKey) => {
+  completeOnboardingWithAi: async (profileInput, apiKey) => {
     set({ loading: true, error: null });
     try {
       const repo = getRepo();
@@ -2009,8 +2014,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
 
     const repo = getRepo();
+    const {config} = decodeConnection(apiKey, state.userProfile);
     const savedProfile: UserProfile = {
       ...updatedProfile,
+      modelo_agente_protocolo: config.protocolModel,
+      modelo_assistente_rapido: config.fastModel,
       updated_at: new Date().toISOString(),
     };
     await repo.saveUserProfile(savedProfile);

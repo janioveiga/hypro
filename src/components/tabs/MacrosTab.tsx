@@ -22,6 +22,8 @@ type EntryMode = 'manual' | 'texto' | 'foto';
 
 const ORIGIN_BADGES: Record<MealOrigin, { label: string; bg: string }> = {
   manual: { label: 'Manual', bg: 'bg-[#EEF1F8] text-[#111318]' },
+  foto_ia: { label: 'Foto', bg: 'bg-[#DBEAFE] text-[#1E3A8A]' },
+  texto_ia: { label: 'Descrição', bg: 'bg-[#EDE9FE] text-[#4C1D95]' },
   foto_gemini: { label: 'Foto', bg: 'bg-[#DBEAFE] text-[#1E3A8A]' },
   texto_gemini: { label: 'Descrição', bg: 'bg-[#EDE9FE] text-[#4C1D95]' },
   favorito: { label: 'Favorito', bg: 'bg-[#FEF3C7] text-[#78350F]' },
@@ -32,7 +34,7 @@ export const MacrosTab: React.FC = () => {
   const {
     todayIso,
     resolvedDay,
-    hasGeminiKey,
+    hasAiKey,
     todayMeals,
     yesterdayMeals,
     mealFavorites,
@@ -131,7 +133,7 @@ export const MacrosTab: React.FC = () => {
       if ('queuedOffline' in result) {
         setFeedback('Foto salva para estimar mais tarde.');
       } else {
-        populateFormFromEstimation(result, 'foto_gemini');
+        populateFormFromEstimation(result, result.origin);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Falha ao analisar foto da refeição.');
@@ -153,7 +155,7 @@ export const MacrosTab: React.FC = () => {
         setFeedback('Descrição salva para estimar mais tarde.');
         setNaturalText('');
       } else {
-        populateFormFromEstimation(result, 'texto_gemini');
+        populateFormFromEstimation(result, result.origin);
         setNaturalText('');
       }
     } catch (err) {
@@ -472,7 +474,7 @@ export const MacrosTab: React.FC = () => {
           <div className="space-y-2.5 pt-1">
             <p className="text-xs text-[#525866]">
               Tire uma foto ou escolha uma da galeria.
-              {!hasGeminiKey && ' Sem uma chave de IA, a foto ficará guardada para estimar mais tarde.'}
+              {!hasAiKey && ' Sem uma chave de IA, a foto ficará guardada para estimar mais tarde.'}
             </p>
             <input
               ref={photoInputRef}

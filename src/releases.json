@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.16",
+    "code": 19,
+    "description": "Objetivos com rótulos e campos alinhados por par e ajuda em linha própria."
+  },
+  {
     "version": "2.15",
     "code": 18,
     "description": "Visual aprovado de Hoje nas demais telas. Espaçamento e contraste revisados, alvos de toque de 48 pixels, menu Rotina centralizado em telas baixas, gráficos com datas navegáveis e controles maiores durante a série."

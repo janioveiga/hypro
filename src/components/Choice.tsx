@@ -16,6 +16,7 @@ type Props = Pick<
   | "id"
   | "aria-label"
   | "aria-labelledby"
+  | "aria-describedby"
   | "className"
   | "disabled"
   | "name"

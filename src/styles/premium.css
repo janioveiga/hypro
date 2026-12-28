@@ -360,3 +360,39 @@ body #root .metrics-grid .metrics-card {container:metric-card / inline-size}
   body #root .flow .week {display:flex;flex-wrap:wrap}
   body #root .flow .week button {flex:1 1 5rem}
 }
+
+/* Share label and control tracks, including when either column wraps. */
+body #root .flow .goal-fields {
+  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.goal-fields > .goal-wide { grid-column: 1 / -1; }
+.goal-fields > :is(label, .goal-date) {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  row-gap: 6px;
+  min-width: 0;
+}
+@supports (grid-template-rows: subgrid) {
+  .goal-fields > :is(label, .goal-date) {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+}
+body #root .goal-fields :is(.gb-choice, input) { margin-top: 0; }
+.goal-fields .gb-trigger { height: 100%; }
+.goal-fields .goal-date { font-weight: 650; line-height: 1.4; }
+.goal-date output {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: 13px;
+  background: var(--tint);
+  color: var(--ink);
+  padding: 10px 12px;
+  font-weight: 500;
+}
+.goal-fields small { color: var(--muted-ink); line-height: 1.5; }
+@media (max-width: 550px) {
+  body #root .flow .goal-fields { grid-template-columns: minmax(0, 1fr); }
+}

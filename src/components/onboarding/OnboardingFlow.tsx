@@ -374,10 +374,11 @@ export function OnboardingFlow() {
         {step === 2 && (
           <>
             <h1>O que você quer alcançar?</h1>
-            <section className="fields bay-card">
+            <section className="fields goal-fields bay-card">
               <label>
-                Objetivo principal
+                <span>Objetivo principal</span>
                 <Choice
+                  aria-describedby="goal-help"
                   required
                   value={GOALS.includes(p.objetivo_principal) ? p.objetivo_principal : 'Outro'}
                   onChange={(e) => patch({ objetivo_principal: e.target.value === 'Outro' ? '' : e.target.value })}
@@ -385,15 +386,9 @@ export function OnboardingFlow() {
                   {GOALS.map((goal) => <option key={goal}>{goal}</option>)}
                   <option>Outro</option>
                 </Choice>
-                <small>Escolha o foco principal. Você pode registrar uma meta mais específica abaixo.</small>
               </label>
-              {!GOALS.includes(p.objetivo_principal) && (
-                <label>Qual é seu objetivo?
-                  <input required value={p.objetivo_principal} onChange={(e) => patch({ objetivo_principal: e.target.value })} />
-                </label>
-              )}
               <label>
-                Experiência
+                <span>Experiência</span>
                 <Choice
                   value={p.nivel_experiencia}
                   onChange={(e) =>
@@ -412,15 +407,21 @@ export function OnboardingFlow() {
                   ))}
                 </Choice>
               </label>
+              <small id="goal-help" className="goal-wide">Escolha o foco principal. Você pode registrar uma meta mais específica abaixo.</small>
+              {!GOALS.includes(p.objetivo_principal) && (
+                <label className="goal-wide"><span>Qual é seu objetivo?</span>
+                  <input required value={p.objetivo_principal} onChange={(e) => patch({ objetivo_principal: e.target.value })} />
+                </label>
+              )}
               <label>
-                Minha meta
+                <span>Minha meta</span>
                 <Choice value={p.meta_objetivo?.descricao??''} onChange={e=>meta({descricao:e.target.value})}>
                 <option value="">Escolha uma meta</option>
                 {Array.from(new Set(['Treinar com regularidade','Aumentar a massa muscular','Reduzir a gordura corporal','Aumentar a força','Manter o peso','Melhorar a resistência',p.meta_objetivo?.descricao].filter((v):v is string=>!!v))).map(v=><option key={v} value={v}>{v}</option>)}
                 </Choice>
               </label>
               <label>
-                Prazo da meta (opcional)
+                <span>Prazo da meta (opcional)</span>
                 <Choice value={p.meta_objetivo?.prazo_semanas ?? ''} onChange={(e) => {
                   const weeks = Number(e.target.value) || null;
                   meta({ prazo_semanas: weeks, data_alvo: weeks ? dateAfterWeeks(getTodayIsoLocal(), weeks) : null });
@@ -433,7 +434,7 @@ export function OnboardingFlow() {
                 </Choice>
               </label>
               <label>
-                Valor desejado
+                <span>Valor desejado</span>
                 <input
                   type="number"
                   step="any"
@@ -442,7 +443,7 @@ export function OnboardingFlow() {
                 />
               </label>
               <label>
-                Unidade
+                <span>Unidade</span>
                 <input
                   placeholder="Exemplo: treinos por semana"
                   value={p.meta_objetivo?.unidade ?? ''}
@@ -450,11 +451,14 @@ export function OnboardingFlow() {
                 />
               </label>
               {p.meta_objetivo?.data_alvo && (
-                <p>Data prevista: {new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' })
-                  .format(new Date(`${p.meta_objetivo.data_alvo}T12:00:00Z`))}</p>
+                <div className="goal-date">
+                  <span>Data prevista</span>
+                  <output>{new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' })
+                  .format(new Date(`${p.meta_objetivo.data_alvo}T12:00:00Z`))}</output>
+                </div>
               )}
               <label>
-                Intervalo entre revisões em dias
+                <span>Intervalo entre revisões em dias</span>
                 <input
                   type="number"
                   min={7}

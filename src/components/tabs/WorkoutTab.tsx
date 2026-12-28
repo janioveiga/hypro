@@ -1,4 +1,4 @@
-import { Choice } from '@/components/Choice';
+import { useExerciseDrag } from './useExerciseDrag';
 import { motionMs, useMotionOff } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
@@ -13,7 +13,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
-  MoreHorizontal,
+
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -184,22 +184,6 @@ export const WorkoutTab: React.FC = () => {
     );
   }, [swapTarget, disabledSet]);
 
-  // If ActiveExerciseRunner is open, render it full-focus!
-  if (activeExerciseExecutionId) {
-    const exec = exerciseExecutions.find((e) => e.id === activeExerciseExecutionId);
-    const prescribed = exec ? prescribedById.get(exec.exercicio_id) : undefined;
-    if (exec && prescribed) {
-      return (
-        <ActiveExerciseRunner
-          execution={exec}
-          prescribed={prescribed}
-          incluirCalibracaoRir={Boolean(resolvedDay?.incluirCalibracaoRir)}
-          onClose={() => openExerciseRunner(null)}
-        />
-      );
-    }
-  }
-
   const handleOpenRunner = async (
     prescribed: ResolvedExercise,
     existingExec?: ExerciseExecutionLog
@@ -266,7 +250,7 @@ export const WorkoutTab: React.FC = () => {
 
   const handleReorder = async (
     prescribed: ResolvedExercise,
-    direction: 'up' | 'down',
+    direction: number,
     existingExec?: ExerciseExecutionLog
   ) => {
     let targetExec = existingExec;
@@ -283,6 +267,27 @@ export const WorkoutTab: React.FC = () => {
       await reorderExercise(targetExec.id, direction);
     }
   };
+
+  const drag = useExerciseDrag(orderedCards.length, async (from, to) => {
+    const card = orderedCards[from];
+    await handleReorder(card.prescribed, to, card.exec);
+  });
+
+  // If ActiveExerciseRunner is open, render it full-focus!
+  if (activeExerciseExecutionId) {
+    const exec = exerciseExecutions.find((e) => e.id === activeExerciseExecutionId);
+    const prescribed = exec ? prescribedById.get(exec.exercicio_id) : undefined;
+    if (exec && prescribed) {
+      return (
+        <ActiveExerciseRunner
+          execution={exec}
+          prescribed={prescribed}
+          incluirCalibracaoRir={Boolean(resolvedDay?.incluirCalibracaoRir)}
+          onClose={() => openExerciseRunner(null)}
+        />
+      );
+    }
+  }
 
   const done = activeWorkoutSession?.status === 'completed' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
   return (
@@ -304,7 +309,7 @@ export const WorkoutTab: React.FC = () => {
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="eyebrow">Semana {resolvedDay?.weekNumber ?? 1}</span>
-          <details className="plans">
+          {allSessions.length > 0 && <details className="plans">
             <summary>{effectiveSession ? 'Trocar treino' : 'Escolher treino'}</summary>
             <div className="bay-card">
               {allSessions.map((s) => (
@@ -321,7 +326,7 @@ export const WorkoutTab: React.FC = () => {
                 </button>
               ))}
             </div>
-          </details>
+          </details>}
         </div>
         <h1>{effectiveSession?.nome.split('—').at(-1)?.trim() || 'Dia de descanso'}</h1>
         {done ? null : effectiveSession ? (
@@ -333,7 +338,7 @@ export const WorkoutTab: React.FC = () => {
           <p>
             {resolvedDay?.cardioPrescribedToday
               ? 'Você tem uma atividade leve na aba Cardio.'
-              : 'Não há treino programado para hoje. Você pode escolher outra sessão acima.'}
+              : !allSessions.length ? 'Acompanhe suas metas de alimentação, água e sono.' : 'Não há treino programado para hoje. Você pode escolher outra sessão acima.'}
           </p>
         )}
         {resolvedDay?.overrideActive && <p>Semana de recuperação com carga reduzida.</p>}
@@ -406,7 +411,8 @@ export const WorkoutTab: React.FC = () => {
       {effectiveSession && !showSummary && (
         <>
           {/* Exercise Cards */}
-          <div className="exercise-list">
+          <p role="status" className={drag.error ? "text-sm" : "sr-only"}>{drag.error || drag.message}</p>
+          <div className="exercise-list" ref={drag.ref}>
             {orderedCards.map(({ exec, prescribed }, idx) => {
               const executedId = exec?.substituted_exercicio_id ?? prescribed.exercicio_id;
               const catEx = getCatalogExercise(executedId);
@@ -433,6 +439,7 @@ export const WorkoutTab: React.FC = () => {
               return (
                 <motion.article
                   key={prescribed.exercicio_id}
+                  {...drag.props(idx,displayName)}
                   layout
                   transition={{ type: 'spring', stiffness: 360, damping: 28 }}
                   className={`bay-card exercise p-4 space-y-2 ${isDisabled ? 'opacity-65 bg-slate-100' : ''}`}
@@ -511,7 +518,7 @@ export const WorkoutTab: React.FC = () => {
 
                   <details className="exercise-tools">
                     <summary>
-                      <MoreHorizontal size={17} /> Técnica e opções
+                      Técnica e opções
                     </summary>
                     <div className="flex items-center gap-2 text-sm">
                       <p className="flex-1">
@@ -519,20 +526,7 @@ export const WorkoutTab: React.FC = () => {
                         reserva. Descanse {prescribed.descanso_alvo_seg} segundos entre as séries.
                       </p>
                     </div>
-                    {orderedCards.length > 1 && (
-                      <Choice
-                        aria-label={`Alterar ordem de ${displayName}`}
-                        value=""
-                        onChange={({ target }) => {
-                          if (target.value === 'up' || target.value === 'down')
-                            void handleReorder(prescribed, target.value, exec);
-                        }}
-                      >
-                        <option value="" disabled>Alterar ordem</option>
-                        <option value="up" disabled={idx === 0}>Mover para cima</option>
-                        <option value="down" disabled={idx === orderedCards.length - 1}>Mover para baixo</option>
-                      </Choice>
-                    )}
+
                     {/* Technical Biomechanics Note + Toggle Objective 3D Viewer */}
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <p className="text-xs text-[#525866]  flex-1">

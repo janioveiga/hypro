@@ -55,6 +55,7 @@ export interface PlanVersionRecord {
   next_review_date: string | null;
   trigger_event: string;
   plan_json: string;
+  original_json?: string;
   report_markdown: string | null;
   summary_diff_markdown: string | null;
   is_active: boolean;

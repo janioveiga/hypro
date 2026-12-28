@@ -218,9 +218,7 @@ export function ProtocolTab() {
             Use a skill de revisão periódica e mantenha o intervalo escolhido,
             inclusive se for nulo. Use os agregados e o resumo para avaliar a
             janela de revisão e consulte o histórico completo quando precisar.
-            Respeite os exercícios bloqueados e mantenha a meta de calorias se
-            faltarem pesagens. Entregue o plano completo na versão{' '}
-            {activePlan.versao + 1} como arquivo plano_ativo.json, seguindo o
+            Respeite os exercícios bloqueados. Se faltarem pesagens, não estime uma nova meta calórica. Entregue o plano completo como arquivo plano_ativo.json, seguindo o
             esquema 1.1.0.
           </p>
         </details>

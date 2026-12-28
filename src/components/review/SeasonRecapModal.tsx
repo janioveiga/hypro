@@ -272,7 +272,7 @@ export const SeasonRecapModal: React.FC = () => {
                   Peso Corporal (Opcional):{' '}
                   {aggregates.peso.peso_status === 'valido'
                     ? `Válido (${aggregates.peso.tendencia_peso_kg_sem ?? 0} quilos por semana)`
-                    : 'Insuficiente — calorias serão mantidas congeladas'}
+                    : 'Estimativa automática indisponível por falta de pesagens. Você pode ajustar ou importar a meta.'}
                 </p>
                 {aggregates.recuperacao.congelar_revisao_por_excecao && (
                   <p className="text-[11px] font-bold text-amber-800 mt-1">

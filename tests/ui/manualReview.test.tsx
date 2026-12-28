@@ -46,15 +46,16 @@ it('keeps tips local and applies a reviewed plan only after confirmation, preser
   expect(network).not.toHaveBeenCalled();
 });
 
-it('rejects backups, stale versions, blocked exercises and unfounded calorie changes', async () => {
+it('rejects backups and blocked exercises but accepts repeated versions and explicit calories', async () => {
   const next = { ...createValidSamplePlan(), versao: 2 };
   const stage = (value: unknown) => state().previewManualPlan(JSON.stringify(value));
   expect(() => stage(JSON.parse('{}'))).toThrow();
   expect(() => stage({ backup_version: '1.0.0', data: {} })).toThrow();
-  expect(() => stage({ ...next, versao: 1 })).toThrow();
+  stage({ ...next, versao: 1 });
+  expect(state().pendingPlanProposal?.proposedPlan.versao).toBe(2);
   const altered = structuredClone(next);
   altered.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal++;
-  expect(() => stage(altered)).toThrow(/calorias/i);
+  expect(() => stage(altered)).not.toThrow();
   await state().toggleExerciseDisabled('supino_inclinado_halter', true);
   expect(() => stage(next)).toThrow();
   expect(state().activePlan?.versao).toBe(1);
@@ -115,4 +116,39 @@ it.each(['Exportar para o agente','Exportar todos os dados','Exportar últimos 2
   if(json.dados_completos) expect(json.dados_completos.user_profile).not.toHaveProperty('nome');
   if(json.scope==='complete') expect(json.data.user_profile.nome).toBeTruthy();
   if(json.scope==='simple') expect(json.data.user_profile).toBeNull();
+});
+
+it.each([0,2,32])('activates successive manual imports at %i weigh-ins without rewriting source files',async count=>{
+  for(let i=0;i<count;i++){
+    const date=new Date(Date.parse(state().todayIso)-i*86400000).toISOString().slice(0,10);
+    await repo.saveDailyCheckin({date,id:date,peso_jejum_kg:70,cintura_cm:null,fadiga_1_5:null,
+      nota_excecao_tipo:'nenhuma',nota_excecao_texto:null,creatina_tomada:null});
+  }
+  await repo.saveWorkoutSession({id:'old',date:state().todayIso,plan_version:1,sessao_id:'anterior',
+    started_at:new Date().toISOString(),finished_at:new Date().toISOString(),tempo_total_treino_min:10,
+    override_type_applied:null,status:'completed'});
+  await state().init();
+  expect(state().computeLocalReviewAggregates()?.peso.peso_status).toBe(count===32?'valido':'insuficiente_congelar_calorias');
+  for (const [i,declared] of [1,1,14,2].entries()){
+    const source={...createValidSamplePlan(),versao:declared};
+    const goals=source.mesociclo_ativo.metas_diarias_e_por_serie;
+    goals.nutricao_diaria.calorias_kcal=2400+i;
+    goals.hidratacao_meta_ml=2700+i;
+    goals.sessoes_treino[0].nome='Nova sessão '+i;
+    const raw=JSON.stringify(source,null,2);
+    state().previewManualPlan(raw);
+    await state().installPendingPlanProposal();
+    expect(state().activeWorkoutSession).toBeNull();
+    expect(state().resolvedDay?.nutrition.calorias_kcal).toBe(2400+i);
+    expect(state().resolvedDay?.hydrationMetaMl).toBe(2700+i);
+    expect(state().activePlan?.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino[0].nome).toBe('Nova sessão '+i);
+    const rows=await repo.getPlanVersions();
+    expect(rows.filter(r=>r.is_active)).toHaveLength(1);
+    expect(rows[0]).toMatchObject({version:i+2,original_json:raw,schema_version:'1.1.0',is_active:true});
+    await state().init();
+    expect(state().activePlan?.versao).toBe(i+2);
+  }
+  expect((await repo.getPlanVersions()).map(r=>r.version)).toEqual([5,4,3,2,1]);
+  expect(await repo.getDailyCheckins()).toHaveLength(count);
+  expect(await repo.getWorkoutSessions()).toHaveLength(1);
 });

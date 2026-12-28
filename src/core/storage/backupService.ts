@@ -225,6 +225,10 @@ function prepareBackupImport(rawJson: string): {
     ...createEmptyDatabaseSnapshot(),
     ...rawData,
     plan_versions: rawData.plan_versions.map((pv) => {
+      if (pv.original_json !== undefined) {
+        if (typeof pv.original_json !== 'string' || findForbiddenSecretKey(JSON.parse(pv.original_json.replace(/^\uFEFF/, ''))))
+          throw Error('Arquivo original inválido ou com credenciais.');
+      }
       let planObj: unknown;
       try {
         planObj = JSON.parse(pv.plan_json);

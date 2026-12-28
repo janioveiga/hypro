@@ -257,7 +257,7 @@ export function OnboardingFlow() {
             fail('Preencha sua idade e seu objetivo.');
             return;
           }
-          if (!days.length) {
+          if (!days.length && assist && !current) {
             fail('Selecione ao menos um dia.');
             return;
           }

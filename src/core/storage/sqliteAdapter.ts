@@ -325,6 +325,14 @@ export class SqliteHyproRepository implements HyproRepository {
     return parseRows<WorkoutSessionLog>(res.values)[0] ?? null;
   }
 
+  async saveExerciseOrder(rows: ExerciseExecutionLog[]) {
+    const db = await this.getDb();
+    await db.executeSet(rows.map(row => ({
+      statement: 'UPDATE exercise_executions SET ordem_executada = ?, payload_json = ? WHERE id = ?',
+      values: [row.ordem_executada, JSON.stringify(row), row.id],
+    })), true);
+  }
+
   async saveExerciseExecution(execution: ExerciseExecutionLog): Promise<void> {
     const db = await this.getDb();
     await db.run(

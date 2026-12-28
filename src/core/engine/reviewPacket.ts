@@ -58,7 +58,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
 
   const dadosCompletos = withoutSecrets({
     ...fields,
-    plan_versions: fields.plan_versions.map(({ plan_json, ...version }) => ({
+    plan_versions: fields.plan_versions.map(({ plan_json, original_json: _original, ...version }) => ({
       ...version,
       plan_json: JSON.stringify(withoutSecrets(JSON.parse(plan_json))),
     })),

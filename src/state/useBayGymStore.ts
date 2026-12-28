@@ -197,7 +197,11 @@ export type OnboardingProfileInput = Omit<
   'id' | 'modelo_agente_protocolo' | 'modelo_assistente_rapido' | 'created_at' | 'updated_at'
 >;
 
+const nextRevision = (versions: PlanVersionRecord[]) =>
+  versions.reduce((max, row) => Math.max(max, row.version), 0) + 1;
+
 export interface PendingPlanProposal {
+  originalJson?: string;
   triggerEvent: 'revisao_periodica' | 'replanejamento_perfil';
   previousPlan: PlanoAtivo;
   proposedPlan: PlanoAtivo;
@@ -465,7 +469,7 @@ export interface BayGymState {
   getEffectiveSessionForToday: () => ResolvedSession | null;
   ensureActiveWorkoutSession: (sessaoId?: string) => Promise<WorkoutSessionLog | null>;
   openExerciseRunner: (executionId: string | null) => void;
-  reorderExercise: (executionId: string, direction: 'up' | 'down') => Promise<void>;
+  reorderExercise: (executionId: string, direction: 'up' | 'down' | number) => Promise<void>;
   swapExerciseForToday: (
     executionId: string,
     newExercicioId: string,
@@ -663,10 +667,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       // Resume any in-progress session from today
       const activeWorkoutSession =
         workoutSessions.find(
-          (ws) => ws.date.slice(0, 10) === todayIso && ws.status === 'in_progress'
+          (ws) => ws.plan_version === activePlan?.versao && ws.date.slice(0, 10) === todayIso && ws.status === 'in_progress'
         ) ??
         workoutSessions.find(
-          (ws) => ws.date.slice(0, 10) === todayIso && ws.status === 'completed'
+          (ws) => ws.plan_version === activePlan?.versao && ws.date.slice(0, 10) === todayIso && ws.status === 'completed'
         ) ??
         null;
 
@@ -797,7 +801,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const plan = structuredClone(draft);
     const today = getTodayIsoLocal();
     const now = new Date().toISOString();
-    plan.versao = (current?.versao ?? 0) + 1;
+    plan.versao = nextRevision(state.planVersions);
     if (!current || current.intervalo_revisao_dias !== profile.intervalo_revisao_dias)
       Object.assign(plan, schedule(profile.intervalo_revisao_dias, today));
     const trigger = current ? 'replanejamento_perfil' : 'planejamento_inicial';
@@ -951,7 +955,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const repo = getRepo();
-      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const parsed = JSON.parse(rawJson.replace(/^\uFEFF/, '')) as Record<string, unknown>;
 
       if (parsed && typeof parsed === 'object' && 'backup_version' in parsed && 'data' in parsed) {
         const summary = await validateAndImportBackupJson(repo, rawJson);
@@ -962,6 +966,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         };
       }
 
+      if (findForbiddenSecretKey(parsed)) throw Error('Remova as chaves de acesso do arquivo.');
       const upgraded =
         parsed && parsed.schema_version === '1.0.0' ? upgradeV1ToV1_1(parsed) : parsed;
       const check = validatePlanoAtivo(upgraded, { enforceCatalog: false });
@@ -970,11 +975,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       }
 
       const nowIso = new Date().toISOString();
+      check.plan.versao = nextRevision(await repo.getPlanVersions());
       const existingProfile = await repo.getUserProfile();
       if (existingProfile) Object.assign(check.plan, schedule(existingProfile.intervalo_revisao_dias, getTodayIsoLocal()));
-      else {
-        await repo.saveUserProfile(profileFromProtocol(check.plan,nowIso));
-      }
 
       await repo.savePlanVersion({
         id: genId(`plan_v${check.plan.versao}`),
@@ -983,11 +986,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         created_at: nowIso,
         next_review_date: check.plan.data_proxima_revisao,
         trigger_event: 'planejamento_inicial',
+        original_json: rawJson,
         plan_json: JSON.stringify(check.plan),
         report_markdown: 'Plano importado manualmente via JSON.',
         summary_diff_markdown: `Versão v${check.plan.versao} importada.`,
         is_active: true,
-      });
+      }, existingProfile ?? profileFromProtocol(check.plan,nowIso));
 
       await get().init();
       return {
@@ -1123,35 +1127,15 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const idx = sessionExecs.findIndex((e) => e.id === executionId);
     if (idx === -1) return;
 
-    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= sessionExecs.length) return;
-
-    const current = sessionExecs[idx];
-    const neighbor = sessionExecs[swapIdx];
-
-    const updatedCurrent: ExerciseExecutionLog = {
-      ...current,
-      ordem_executada: neighbor.ordem_executada,
-    };
-    const updatedNeighbor: ExerciseExecutionLog = {
-      ...neighbor,
-      ordem_executada: current.ordem_executada,
-    };
-
-    const repo = getRepo();
-    await Promise.all([
-      repo.saveExerciseExecution(updatedCurrent),
-      repo.saveExerciseExecution(updatedNeighbor),
-    ]);
-
-    const nextAll = state.exerciseExecutions.map((e) => {
-      if (e.id === updatedCurrent.id) return updatedCurrent;
-      if (e.id === updatedNeighbor.id) return updatedNeighbor;
-      return e;
-    });
-
+    const target = typeof direction === 'number' ? direction : idx + (direction === 'up' ? -1 : 1);
+    if (target < 0 || target >= sessionExecs.length || target === idx) return;
+    const [moved] = sessionExecs.splice(idx, 1);
+    sessionExecs.splice(target, 0, moved);
+    const rows = sessionExecs.map((e,i) => ({...e, ordem_executada:i+1}));
+    await getRepo().saveExerciseOrder(rows);
+    const byId = new Map(rows.map(e=>[e.id,e]));
+    set(s=>({exerciseExecutions:s.exerciseExecutions.map(e=>byId.get(e.id) ?? e)}));
     await triggerBayHaptic('light');
-    set({ exerciseExecutions: nextAll });
   },
 
   swapExerciseForToday: async (executionId, newExercicioId, reason = 'Troca pontual no dia') => {
@@ -1955,19 +1939,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       disabledExerciseIds: new Set(state.disabledExercises.map(item => item.exercicio_id)),
     });
     if (!check.valid || !check.plan) throw new Error('Plano inválido. ' + check.errors.slice(0, 3).join(' '));
-    const next = { ...check.plan, ...schedule(current.intervalo_revisao_dias, getTodayIsoLocal()) };
-    if (next.versao !== current.versao + 1) {
-      throw new Error(`O plano atual está na versão ${current.versao}. Importe a versão ${current.versao + 1}.`);
-    }
-    const calories = (plan: PlanoAtivo) =>
-      plan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal;
-    if (calories(next) !== calories(current) &&
-        state.computeLocalReviewAggregates()?.peso.peso_status !== 'valido') {
-      throw new Error('Ainda não há pesagens suficientes para alterar a meta de calorias.');
-    }
-    const history = next.historico_ajustes.find(entry => entry.versao === next.versao);
+    const history = check.plan.historico_ajustes.find(entry => entry.versao === check.plan!.versao);
+    const next = { ...check.plan, versao: nextRevision(state.planVersions),
+      ...schedule(current.intervalo_revisao_dias, getTodayIsoLocal()) };
     const proposal: PendingPlanProposal = {
-      previousPlan: current, proposedPlan: next,
+      previousPlan: current, proposedPlan: next, originalJson: text,
       triggerEvent: history?.tipo_evento === 'replanejamento_perfil' ? 'replanejamento_perfil' : 'revisao_periodica',
       reportMarkdown: typeof input.relatorio_tecnico_markdown === 'string' ? input.relatorio_tecnico_markdown : 'Plano importado manualmente.',
       summaryDiffMarkdown: typeof input.resumo_diferencas_markdown === 'string' ? input.resumo_diferencas_markdown : history?.resumo_alteracoes.join('\n') ?? '',
@@ -2130,17 +2106,24 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       throw new Error('O plano mudou. Confira a proposta novamente.');
     }
     const kcal = (p:PlanoAtivo) => p.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal;
-    if (proposal.triggerEvent === 'revisao_periodica' &&
+    if (!proposal.originalJson && proposal.triggerEvent === 'revisao_periodica' &&
         kcal(proposal.previousPlan)!==kcal(proposal.proposedPlan) &&
         get().computeLocalReviewAggregates()?.peso.peso_status !== 'valido')
-      throw new Error('Ainda não há pesagens suficientes para alterar a meta de calorias.');
+      throw new Error('Estimativa automática indisponível por falta de pesagens. Ajuste a meta manualmente ou importe seu plano.');
     const check = validatePlanoAtivo(proposal.proposedPlan, {
       disabledExerciseIds: new Set(get().disabledExercises.map(item => item.exercicio_id)),
     });
     if (!check.valid) throw new Error('Revise a proposta antes de continuar. ' + check.errors[0]);
     const repo = getRepo();
     const nowIso = new Date().toISOString();
+    const saved = await repo.getPlanVersions();
+    if (proposal.originalJson) {
+      if (saved.find(row => row.is_active)?.id !== get().planVersions.find(row => row.is_active)?.id)
+        throw Error('O plano mudou. Confira a proposta novamente.');
+      proposal.proposedPlan.versao = nextRevision(saved);
+    }
     await repo.savePlanVersion({
+      ...(proposal.originalJson ? {original_json:proposal.originalJson} : {}),
       id: genId(`plan_v${proposal.proposedPlan.versao}`),
       version: proposal.proposedPlan.versao,
       schema_version: proposal.proposedPlan.schema_version,
@@ -2153,9 +2136,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       is_active: true,
     });
     localStorage.removeItem(preferenceKeys.proposal);
-    set({ pendingPlanProposal: null, reviewOpen: false });
-    await triggerBayHaptic('heavy');
+    localStorage.removeItem(preferenceKeys.session);
+    set({ pendingPlanProposal: null, reviewOpen: false, activeExerciseExecutionId:null, selectedSessionId:null });
     await get().init();
+    await triggerBayHaptic('heavy');
   },
 
   discardPendingPlanProposal: () => {

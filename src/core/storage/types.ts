@@ -108,6 +108,7 @@ export interface HyproRepository {
   getWorkoutSessionById(id: string): Promise<WorkoutSessionLog | null>;
 
   // 6. Exercise Executions
+  saveExerciseOrder(rows: ExerciseExecutionLog[]): Promise<void>;
   saveExerciseExecution(execution: ExerciseExecutionLog): Promise<void>;
   getExerciseExecutionsBySession(sessionId: string): Promise<ExerciseExecutionLog[]>;
   getAllExerciseExecutions(): Promise<ExerciseExecutionLog[]>;

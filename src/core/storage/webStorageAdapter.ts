@@ -292,6 +292,16 @@ export class WebHyproRepository implements HyproRepository {
     return found ? structuredClone(found) : null;
   }
 
+  async saveExerciseOrder(rows: ExerciseExecutionLog[]) {
+    await this.ensureLoaded();
+    await this.queueWrite(async () => {
+      const byId = new Map(rows.map(row => [row.id, structuredClone(row)]));
+      const next = this.memorySnapshot.exercise_executions.map(row => byId.get(row.id) ?? row);
+      await this.writeSnapshot({...this.memorySnapshot, exercise_executions: next});
+      this.memorySnapshot.exercise_executions = next;
+    });
+  }
+
   async saveExerciseExecution(execution: ExerciseExecutionLog): Promise<void> {
     await this.ensureLoaded();
     this.memorySnapshot.exercise_executions = upsertByKey(

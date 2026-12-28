@@ -111,10 +111,6 @@ export function PlanEditor({
       );
       return;
     }
-    if (!daily.sessoes_treino.length && !daily.cardio_prescricao.frequencia_semanal) {
-      setError('Adicione um treino ou defina a frequência de cardio para começar.');
-      return;
-    }
     if (
       plan &&
       plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.some(
@@ -138,7 +134,7 @@ export function PlanEditor({
 
   return (
     <form
-      className="space-y-4"
+      className="plan-editor space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         void save();

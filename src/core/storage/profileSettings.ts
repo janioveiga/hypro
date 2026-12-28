@@ -103,7 +103,9 @@ export function validateSettings(value: unknown): PersonalSettings {
       typeof p.summaryDiffMarkdown !== "string" ||
       !validatePlanoAtivo(p.previousPlan, { enforceCatalog: false }).valid ||
       !validatePlanoAtivo(p.proposedPlan).valid ||
-      p.previousPlan.versao + 1 !== p.proposedPlan.versao)
+      (p.originalJson !== undefined
+        ? typeof p.originalJson !== "string" || p.previousPlan.versao >= p.proposedPlan.versao
+        : p.previousPlan.versao + 1 !== p.proposedPlan.versao))
   )
     throw invalid;
   return settings;

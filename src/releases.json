@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.31",
+    "code": 34,
+    "description": "Etapa 1 · Ativa a revisão importada, numera versões locais e preserva o JSON original. Permite metas sem treino ou cardio e calorias manuais sem pesagens. Inclui arraste, ajustes em paisagem e seletores sem sinais extras."
+  },
+  {
     "version": "2.30",
     "code": 33,
     "description": "F3 · Escolha as datas do resumo da revisão manual sem alterar a agenda, a janela de peso ou o histórico compartilhado."

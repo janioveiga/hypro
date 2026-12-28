@@ -492,3 +492,34 @@ body #root .shell .rail > button > svg { display: block; width: 20px; height: 20
   body #root .shell .rail { display: flex; flex-wrap: nowrap; gap: 0; padding-inline: 4px; }
   body #root .shell .rail > button { flex: 1 1 0; }
 }
+
+body #root :is(.gb-week button,button.gb-trigger,button[aria-haspopup])::after {content:none}
+.exercise-list > article {user-select:none;-webkit-touch-callout:none}
+.exercise-list > article.drag-source {opacity:.22!important}
+body .drag-copy {opacity:.94!important;box-shadow:0 14px 36px #0003!important}
+.exercise-list > article[data-drop] {position:relative}
+.exercise-list > article[data-drop]::before {
+ content:"";position:absolute;left:0;right:0;height:5px;background:var(--brand);
+ border-radius:8px;top:-10px;z-index:4;
+}
+.exercise-list > article[data-drop=after]::before {top:auto;bottom:-10px}
+@media (orientation: landscape) {
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;
+ }
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] > * {
+  margin-block:0;min-width:0;grid-column:1/-1;
+ }
+ body #root .flow .plan-editor :is(.grid,label,.gb-choice,input,section,details) {min-width:0;max-width:100%}
+ body #root .flow .plan-editor .grid:has(input) {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));align-items:end}
+ body #root .flow .plan-editor .grid-cols-2:has(input) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ body #root .flow .plan-editor input {scroll-margin-block:80px}
+}
+@media (orientation:landscape) and (min-width:900px) {
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] {grid-template-columns:repeat(2,minmax(0,1fr))}
+ body #root .shell main[data-view=protocolo] > section[aria-label=Protocolo] > div.bay-card {grid-column:auto}
+ body #root .shell main[data-view=perfil] > main.flow {max-width:74rem}
+ body #root .flow .plan-editor {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+ body #root .flow .plan-editor > * {margin-block:0;min-width:0}
+ body #root .flow .plan-editor > :not(section) {grid-column:1/-1}
+}

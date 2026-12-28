@@ -105,3 +105,21 @@ it.each(['Sem assistente', 'Com assistente'])('exports a private planning file o
   expect(s().userProfile).toMatchObject({nome:'Pessoa de teste',idade:25});
   expect(s().activePlan?.data_proxima_revisao).toBeNull();
 });
+
+it('saves a goals-only plan with no available days, then edits the calorie goal',async()=>{
+  render(<App/>);
+  fireEvent.click(screen.getByRole('button',{name:/Sem assistente/}));
+  fill('Idade em anos','27');
+  click('Continuar');click('Continuar');
+  for(const day of ['Segunda','Quarta','Sexta']) click(day);
+  click('Montar meu treino');
+  fireEvent.click(await screen.findByRole('button',{name:'Salvar plano'}));
+  await waitFor(()=>expect(s().activePlan?.versao).toBe(1));
+  expect(s().resolvedDay?.session).toBeNull();
+  expect(s().resolvedDay?.cardioPrescribedToday).toBe(false);
+  const plan=structuredClone(s().activePlan!);
+  plan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria.calorias_kcal=2235;
+  cleanup();
+  await s().saveCustomPlan(s().userProfile!,plan);
+  expect(s().resolvedDay?.nutrition.calorias_kcal).toBe(2235);
+});

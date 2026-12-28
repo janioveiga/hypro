@@ -51,7 +51,7 @@ export function recentSnapshot(source: Snapshot, end: string): Snapshot {
   const recent = createEmptyDatabaseSnapshot();
   // The protocol contains its own profile summary. Don't attach the separate
   // personal profile, previous plan documents, settings or queued photos.
-  recent.plan_versions = source.plan_versions.filter((v) => v.is_active);
+  recent.plan_versions = source.plan_versions.filter((v) => v.is_active).map(({original_json: _original, ...v}) => v);
   recent.disabled_exercises = source.disabled_exercises;
   recent.clinical_flags = source.clinical_flags.filter((row) =>
     inside(row.updated_at),

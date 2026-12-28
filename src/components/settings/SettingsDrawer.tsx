@@ -1,3 +1,5 @@
+import { startSettingsDrag } from './settingsScroll';
+import releases from '@/releases.json';
 import { motionMs } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import {Appearance} from '@/components/Appearance';
@@ -254,7 +256,7 @@ export const SettingsDrawer: React.FC = () => {
       className="p-0"
     >
       {(
-        <div className="preferences p-4 space-y-5 max-h-[88dvh] overflow-y-auto">
+        <div onPointerDown={startSettingsDrag} tabIndex={0} role="region" aria-label="Opções do aplicativo" className="preferences p-4 space-y-5 overflow-y-auto">
           {/* Drawer Header */}
           <div className="flex items-center justify-between gap-2 border-b-2 border-[#111318] pb-3">
             <div>
@@ -519,6 +521,10 @@ export const SettingsDrawer: React.FC = () => {
               </div>
             )}</Expand>
           </section>
+          <details className="text-sm">
+            <summary>GymBay {releases[0].version} · O que mudou</summary>
+            {releases.map(r=><p className="mt-3" key={r.code}><strong>{r.version}</strong> · {r.description}</p>)}
+          </details>
         </div>
       )}
     </dialog>

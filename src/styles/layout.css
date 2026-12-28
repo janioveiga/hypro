@@ -745,3 +745,20 @@ body .day-cards button i,
   background: var(--solid);
   color: white;
 }
+
+/* One scroll owner, even when the keyboard resizes the visual viewport. */
+html:has(dialog[open] .preferences) { overflow: hidden; }
+body dialog[open]:has(.preferences) { overflow: hidden; }
+body dialog[open] .preferences {
+  max-height: 88vh;
+  max-height: 88dvh;
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 14px;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+  scrollbar-color: var(--muted-ink) transparent;
+}
+body .preferences.dragging { user-select: none; cursor: grabbing; }
+body .preferences .gb-options { overscroll-behavior: contain; }
+body .preferences input { min-width: 0; max-width: 100%; }

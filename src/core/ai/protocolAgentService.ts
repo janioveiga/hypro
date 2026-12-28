@@ -281,7 +281,7 @@ export async function generateInitialProtocol(
 }
 
 /**
- * Runs the closed-loop periodic review (default 20 days), enforcing `versao === currentPlan.versao + 1`,
+ * Runs the closed-loop periodic review, enforcing `versao === currentPlan.versao + 1`,
  * closed catalog compliance, disabled exercises, exact volume sums, and up to 2 auto-repair retries.
  */
 export async function runPeriodicReview(

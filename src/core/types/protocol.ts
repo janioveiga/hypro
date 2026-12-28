@@ -217,9 +217,9 @@ export interface AdjustmentHistoryEntry {
 export interface PlanoAtivo {
   schema_version: '1.1.0';
   versao: number;
-  intervalo_revisao_dias: number;
+  intervalo_revisao_dias: number | null;
   data_criacao: string;
-  data_proxima_revisao: string;
+  data_proxima_revisao: string | null;
   perfil_resumo: PerfilResumo;
   macrociclo_anual: {
     duracao_semanas: number;

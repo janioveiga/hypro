@@ -65,7 +65,7 @@ export const SettingsDrawer: React.FC = () => {
     (userProfile?.restricoes_movimento ?? []).join(', ')
   );
   const [intervaloRevisao, setIntervaloRevisao] = useState<string>(
-    String(userProfile?.intervalo_revisao_dias ?? 20)
+    String(userProfile?.intervalo_revisao_dias ?? '')
   );
   const [creatineStartDate, setCreatineStartDate] = useState<string>(
     userProfile?.data_inicio_creatina ?? ''
@@ -114,7 +114,7 @@ export const SettingsDrawer: React.FC = () => {
       domingo: userProfile.duracao_por_dia_min?.domingo ?? 45,
     });
     setRestricoes(userProfile.restricoes_movimento.join(', '));
-    setIntervaloRevisao(String(userProfile.intervalo_revisao_dias || 20));
+    setIntervaloRevisao(String(userProfile.intervalo_revisao_dias ?? ''));
     setCreatineStartDate(userProfile.data_inicio_creatina ?? '');
   }, [userProfile, settingsOpen]);
 
@@ -152,16 +152,20 @@ export const SettingsDrawer: React.FC = () => {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
-      intervalo_revisao_dias: Math.max(7, Math.min(60, Number(intervaloRevisao) || 20)),
+      intervalo_revisao_dias: intervaloRevisao ? Number(intervaloRevisao) : null,
       data_inicio_creatina: creatineStartDate.trim() || null,
     };
   };
 
   const handleSaveProfileOnly = async () => {
     setStatusError(null);
-    const patch = buildUpdatedProfilePatch();
-    await updateUserProfile(patch);
-    setStatusFeedback('Alterações salvas localmente! Valem na próxima revisão.');
+    setStatusFeedback(null);
+    try {
+      await updateUserProfile(buildUpdatedProfilePatch());
+      setStatusFeedback(intervaloRevisao ? 'Alterações salvas. Intervalo atualizado.' : 'Alterações salvas. Sem revisão agendada.');
+    } catch (error) {
+      setStatusError(error instanceof Error ? error.message : 'Não foi possível salvar.');
+    }
   };
 
   const handleSaveAndReplan = async () => {
@@ -339,13 +343,13 @@ export const SettingsDrawer: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <label htmlFor="settings-review-days" className="text-xs font-bold block">
-                  Intervalo revisão (dias)
+                  Intervalo entre revisões em dias (opcional)
                 </label>
                 <input
                   id="settings-review-days"
                   type="number"
                   min={7}
-                  max={60}
+                  placeholder="Sem agendamento"
                   value={intervaloRevisao}
                   onChange={(e) => setIntervaloRevisao(e.target.value)}
                   className="bay-input text-sm font-mono-num"

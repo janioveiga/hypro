@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.22",
+    "code": 25,
+    "description": "Revisões opcionais. Escolha ou apague o intervalo em Objetivos ou Configurações. Sem intervalo, a revisão é manual."
+  },
+  {
     "version": "2.21",
     "code": 24,
     "description": "Transição compartilhada entre Perfil, Objetivos, Rotina, modalidades de cardio e demais seletores, com respeito ao movimento reduzido."

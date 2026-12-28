@@ -224,7 +224,7 @@ export function profileFromProtocol(
     equipamentos: pr.equipamentos ?? "",
     restricoes_movimento: pr.restricoes_movimento ?? [],
     preferencias_rotina: "",
-    intervalo_revisao_dias: plan.intervalo_revisao_dias || 20,
+    intervalo_revisao_dias: plan.intervalo_revisao_dias ?? null,
     data_inicio_creatina: plan.estado_controle.data_inicio_creatina ?? null,
     usa_creatina:
       plan.mesociclo_ativo.metas_diarias_e_por_serie.suplementacao_diaria

@@ -176,7 +176,7 @@ export const SeasonRecapModal: React.FC = () => {
                   ? `Proposta para a versão ${pendingPlanProposal.proposedPlan.versao}`
                   : reviewDue
                     ? 'Revisão Científica Disponível!'
-                    : `Revisão a cada ${activePlan.intervalo_revisao_dias} dias`}
+                    : activePlan.intervalo_revisao_dias ? `Revisão a cada ${activePlan.intervalo_revisao_dias} dias` : 'Revisão manual'}
               </span>
               <h1 id="season-recap-title" className="font-display font-bold text-lg mt-1">
                 {pendingPlanProposal ? 'O que muda no seu plano' : 'Revisão do seu plano'}
@@ -334,12 +334,9 @@ export const SeasonRecapModal: React.FC = () => {
                   <ArrowRight className="w-4 h-4" />
                   <span>{pendingPlanProposal.proposedPlan.versao}</span>
                   <span className="bay-pill bg-white text-[#111318] ml-auto">
-                    Revisão em{' '}
                     {pendingPlanProposal.proposedPlan.data_proxima_revisao
-                      .slice(0, 10)
-                      .split('-')
-                      .reverse()
-                      .join('/')}
+                      ? 'Revisão em ' + pendingPlanProposal.proposedPlan.data_proxima_revisao.slice(0, 10).split('-').reverse().join('/')
+                      : 'Sem revisão agendada'}
                   </span>
                 </div>
                 <p className="text-xs font-semibold text-[#065F46]">

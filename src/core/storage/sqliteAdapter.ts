@@ -234,9 +234,13 @@ export class SqliteHyproRepository implements HyproRepository {
     return active ? { ...active, is_active: true } : null;
   }
 
-  async savePlanVersion(record: PlanVersionRecord): Promise<void> {
+  async savePlanVersion(record: PlanVersionRecord, profile?: UserProfile): Promise<void> {
     const db = await this.getDb();
     const statements: capSQLiteSet[] = [];
+    if (profile) statements.push({
+      statement: 'INSERT OR REPLACE INTO user_profile (id, payload_json) VALUES (?, ?)',
+      values: ['default', JSON.stringify(profile)],
+    });
     if (record.is_active) {
       statements.push({
         statement: 'UPDATE plan_versions SET is_active = 0 WHERE is_active = 1',

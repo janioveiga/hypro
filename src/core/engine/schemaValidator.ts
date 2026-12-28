@@ -35,7 +35,8 @@ export function upgradeV1ToV1_1(raw: unknown): PlanoAtivo {
   const clone = structuredClone(raw) as Record<string, unknown>;
   clone.schema_version = '1.1.0';
   if (typeof clone.intervalo_revisao_dias !== 'number') {
-    clone.intervalo_revisao_dias = 20;
+    clone.intervalo_revisao_dias = null;
+    clone.data_proxima_revisao = null;
   }
 
   const perfil = isPlainObject(clone.perfil_resumo) ? clone.perfil_resumo : {};
@@ -161,6 +162,9 @@ export function validatePlanoAtivo(raw: unknown, options: ValidatePlanoOptions =
   }
 
   const plan = raw as unknown as PlanoAtivo;
+  if ((plan.intervalo_revisao_dias === null) !== (plan.data_proxima_revisao === null)) {
+    errors.push('O intervalo e a data da próxima revisão devem estar preenchidos ou ambos nulos.');
+  }
   const params = plan.mesociclo_ativo.parametros_fixos_ciclo;
   const metasDiarias = plan.mesociclo_ativo.metas_diarias_e_por_serie;
   const semanas = plan.mesociclo_ativo.metas_semanais_dinamicas;

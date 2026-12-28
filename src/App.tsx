@@ -380,12 +380,9 @@ const ActiveAccount: React.FC = () => {
                   <p className="px-4 pb-4 text-sm">
                     {getArmorTierForLevel(level).name} · {gamification.total_xp}{" "}
                     pontos de experiência · {gamification.current_streak_days}{" "}
-                    dias seguidos. Próxima revisão em{" "}
-                    {new Date(
-                      activePlan.data_proxima_revisao.slice(0, 10) +
-                        "T12:00:00",
-                    ).toLocaleDateString("pt-BR")}
-                    .
+                    dias seguidos. {activePlan.data_proxima_revisao
+                      ? 'Próxima revisão em ' + activePlan.data_proxima_revisao.slice(0, 10).split('-').reverse().join('/') + '.'
+                      : 'Sem revisão agendada.'}
                   </p>
                 )}
               </motion.section>

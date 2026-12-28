@@ -74,7 +74,6 @@ function makeExercise(
  */
 export function createDemoPlanoAtivoV1_1(todayIso: string): PlanoAtivo {
   const creationDate = todayIso.slice(0, 10);
-  const nextReviewDate = addDaysIso(creationDate, 20);
   const goalDate = addDaysIso(creationDate, 168);
 
   const sessoes: PrescribedWorkoutSession[] = [
@@ -389,7 +388,7 @@ export function createDemoPlanoAtivoV1_1(todayIso: string): PlanoAtivo {
     },
     {
       semana: 4,
-      foco: 'Pico do mesociclo antes da revisão científica de 20 dias',
+      foco: 'Pico do mesociclo',
       rirCompostos: '1-2',
       rirIsoladores: '0-1',
       ajustes: {
@@ -439,9 +438,9 @@ export function createDemoPlanoAtivoV1_1(todayIso: string): PlanoAtivo {
   return {
     schema_version: '1.1.0',
     versao: 1,
-    intervalo_revisao_dias: 20,
+    intervalo_revisao_dias: null,
     data_criacao: creationDate,
-    data_proxima_revisao: nextReviewDate,
+    data_proxima_revisao: null,
     perfil_resumo: {
       objetivo_principal: 'Hipertrofia muscular com progressão sustentável',
       meta_objetivo: {

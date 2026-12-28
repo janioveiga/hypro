@@ -348,7 +348,7 @@ function isDoubleProgressionReady(exec: ExerciseExecutionLog, sets: SetLog[]): b
 }
 
 /**
- * Computes all deterministic scientific aggregates for Periodic Review (default 20 days)
+ * Computes all deterministic scientific aggregates for Periodic Review
  * and Profile Replanning. Never coerces missing data (`null`) into `0`.
  */
 export function computeReviewAggregates(

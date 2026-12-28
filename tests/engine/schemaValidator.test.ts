@@ -34,7 +34,8 @@ describe('schemaValidator — v1.1.0 validation, mathematical invariants & v1.0.
     const upgraded = upgradeV1ToV1_1(v1Raw);
 
     expect(upgraded.schema_version).toBe('1.1.0');
-    expect(upgraded.intervalo_revisao_dias).toBe(20);
+    expect(upgraded.intervalo_revisao_dias).toBeNull();
+    expect(upgraded.data_proxima_revisao).toBeNull();
     expect(upgraded.perfil_resumo.disponibilidade_dias_semana_lista).toEqual([
       'segunda',
       'terca',

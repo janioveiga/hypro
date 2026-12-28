@@ -105,7 +105,7 @@ function fresh(): UserProfile {
     equipamentos: 'Academia completa',
     restricoes_movimento: [],
     preferencias_rotina: '',
-    intervalo_revisao_dias: 20,
+    intervalo_revisao_dias: null,
     data_inicio_creatina: null,
     usa_creatina: false,
     modelo_agente_protocolo: DEFAULT_PROTOCOL_MODEL,
@@ -458,13 +458,13 @@ export function OnboardingFlow() {
                 </div>
               )}
               <label>
-                <span>Intervalo entre revisões em dias</span>
+                <span>Intervalo entre revisões em dias (opcional)</span>
                 <input
                   type="number"
                   min={7}
-                  required
-                  value={p.intervalo_revisao_dias || ''}
-                  onChange={(e) => patch({ intervalo_revisao_dias: +e.target.value })}
+                  placeholder="Sem agendamento"
+                  value={p.intervalo_revisao_dias ?? ''}
+                  onChange={(e) => patch({ intervalo_revisao_dias: e.target.value ? Number(e.target.value) : null })}
                 />
               </label>
             </section>

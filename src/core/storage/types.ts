@@ -91,7 +91,7 @@ export interface HyproRepository {
   // 2. Plan Versions
   getPlanVersions(): Promise<PlanVersionRecord[]>;
   getActivePlanVersion(): Promise<PlanVersionRecord | null>;
-  savePlanVersion(record: PlanVersionRecord): Promise<void>;
+  savePlanVersion(record: PlanVersionRecord, profile?: UserProfile): Promise<void>;
   setActivePlanVersion(versionId: string): Promise<void>;
 
   // 3. Disabled Exercises (synced with exercicios_bloqueados on review/replan)

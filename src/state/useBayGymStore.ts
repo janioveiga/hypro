@@ -1,3 +1,4 @@
+import { reviewStart, reviewIsDue, schedule } from '@/core/engine/reviewSchedule';
 import {profileFromProtocol,type ExportScope,type RestoreMode} from '@/core/storage/backupScopes';
 import {keys as preferenceKeys, readSettings} from '@/core/storage/profileSettings';
 import { switchPage } from "@/components/pageTransition";
@@ -375,7 +376,7 @@ function computeDerived(params: {
     hasDoubleProgressionReady: hasDoubleProgression,
   });
 
-  const reviewDue = params.todayIso >= params.plan.data_proxima_revisao.slice(0, 10);
+  const reviewDue = reviewIsDue(params.plan, params.todayIso);
 
   return {
     resolvedDay,
@@ -785,9 +786,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const today = getTodayIsoLocal();
     const now = new Date().toISOString();
     plan.versao = (current?.versao ?? 0) + 1;
-    plan.intervalo_revisao_dias = profile.intervalo_revisao_dias;
-    if (!current || current.intervalo_revisao_dias !== plan.intervalo_revisao_dias)
-      plan.data_proxima_revisao = addDaysIso(today, plan.intervalo_revisao_dias);
+    if (!current || current.intervalo_revisao_dias !== profile.intervalo_revisao_dias)
+      Object.assign(plan, schedule(profile.intervalo_revisao_dias, today));
     const trigger = current ? 'replanejamento_perfil' : 'planejamento_inicial';
     const summary = current ? 'Perfil, metas e divisão conferidos pelo usuário.' : 'Plano montado pelo usuário.';
     plan.historico_ajustes = [...(current?.historico_ajustes ?? []), {
@@ -835,8 +835,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       };
 
       const demoPlan = createDemoPlanoAtivoV1_1(todayIso);
-      demoPlan.intervalo_revisao_dias = Math.max(7, profile.intervalo_revisao_dias || 20);
-      demoPlan.data_proxima_revisao = addDaysIso(todayIso, demoPlan.intervalo_revisao_dias);
+      Object.assign(demoPlan, schedule(profile.intervalo_revisao_dias, todayIso));
       demoPlan.perfil_resumo.objetivo_principal =
         profile.objetivo_principal || demoPlan.perfil_resumo.objetivo_principal;
       demoPlan.perfil_resumo.meta_objetivo = profile.meta_objetivo;
@@ -909,6 +908,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         model: profile.modelo_agente_protocolo,
       });
 
+      Object.assign(result.plan, schedule(profile.intervalo_revisao_dias, getTodayIsoLocal()));
       await secureKeyStore.setGeminiApiKey(apiKey);
       localStorage.setItem(preferenceKeys.provider,config.provider);
       await repo.saveUserProfile(profile);
@@ -959,7 +959,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
       const nowIso = new Date().toISOString();
       const existingProfile = await repo.getUserProfile();
-      if (!existingProfile) {
+      if (existingProfile) Object.assign(check.plan, schedule(existingProfile.intervalo_revisao_dias, getTodayIsoLocal()));
+      else {
         await repo.saveUserProfile(profileFromProtocol(check.plan,nowIso));
       }
 
@@ -1942,7 +1943,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       disabledExerciseIds: new Set(state.disabledExercises.map(item => item.exercicio_id)),
     });
     if (!check.valid || !check.plan) throw new Error('Plano inválido. ' + check.errors.slice(0, 3).join(' '));
-    const next = check.plan;
+    const next = { ...check.plan, ...schedule(current.intervalo_revisao_dias, getTodayIsoLocal()) };
     if (next.versao !== current.versao + 1) {
       throw new Error(`O plano atual está na versão ${current.versao}. Importe a versão ${current.versao + 1}.`);
     }
@@ -1967,8 +1968,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const state = get();
     if (!state.activePlan) return null;
     const endIso = state.todayIso;
-    const interval = state.activePlan.intervalo_revisao_dias || 20;
-    const startIso = addDaysIso(endIso, -(interval - 1));
+    const startIso = reviewStart(state.activePlan, endIso);
     return computeReviewAggregates(
       state.activePlan,
       {
@@ -1998,8 +1998,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
     const repo = getRepo();
     const endIso = state.todayIso;
-    const interval = state.activePlan.intervalo_revisao_dias || 20;
-    const startIso = addDaysIso(endIso, -(interval - 1));
+    const startIso = reviewStart(state.activePlan, endIso);
 
     const [
       workoutSessions,
@@ -2055,7 +2054,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const proposal: PendingPlanProposal = {
       triggerEvent: 'revisao_periodica',
       previousPlan: state.activePlan,
-      proposedPlan: result.plan,
+      proposedPlan: { ...result.plan, ...schedule(state.activePlan.intervalo_revisao_dias, getTodayIsoLocal()) },
       reportMarkdown: result.reportMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
@@ -2074,7 +2073,6 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       throw new Error('Configure sua chave de IA nas configurações para replanejar com IA.');
     }
 
-    const repo = getRepo();
     const {config} = decodeConnection(apiKey, state.userProfile);
     const savedProfile: UserProfile = {
       ...updatedProfile,
@@ -2082,13 +2080,13 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       modelo_assistente_rapido: config.fastModel,
       updated_at: new Date().toISOString(),
     };
-    await repo.saveUserProfile(savedProfile);
-    set({ userProfile: savedProfile });
+    await state.updateUserProfile(savedProfile);
+    const active = get().activePlan!;
 
     const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
     const transport = clientFor(apiKey, 'plan', get().userProfile);
     const result = await replanFromProfile({
-      currentPlan: state.activePlan,
+      currentPlan: active,
       updatedProfile: savedProfile,
       transport,
       model: savedProfile.modelo_agente_protocolo ?? DEFAULT_PROTOCOL_MODEL,
@@ -2097,8 +2095,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
     const proposal: PendingPlanProposal = {
       triggerEvent: 'replanejamento_perfil',
-      previousPlan: state.activePlan,
-      proposedPlan: result.plan,
+      previousPlan: active,
+      proposedPlan: { ...result.plan, ...schedule(active.intervalo_revisao_dias, getTodayIsoLocal()) },
       reportMarkdown: result.summaryDiffMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
@@ -2108,8 +2106,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   installPendingPlanProposal: async () => {
-    const proposal = get().pendingPlanProposal;
-    if (!proposal) return;
+    const pending = get().pendingPlanProposal;
+    if (!pending) return;
+    const proposal = { ...pending, proposedPlan: {
+      ...pending.proposedPlan, ...schedule(pending.previousPlan.intervalo_revisao_dias, getTodayIsoLocal()),
+    }};
     if (get().activeWorkoutSession?.status === 'in_progress' || get().activeTimer) {
       throw new Error('Finalize o treino ou o cronômetro antes de mudar o plano.');
     }
@@ -2177,6 +2178,26 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       ...patch,
       updated_at: new Date().toISOString(),
     };
+    const { activePlan, planVersions, pendingPlanProposal } = get();
+    const interval = updated.intervalo_revisao_dias;
+    if (activePlan && 'intervalo_revisao_dias' in patch && activePlan.intervalo_revisao_dias !== interval) {
+      const today = getTodayIsoLocal();
+      const dates = schedule(interval, today);
+      const next = { ...activePlan, ...dates };
+      const record = planVersions.find(row => row.is_active);
+      if (!record) throw new Error('Plano ativo indisponível.');
+      const snapshot = { ...record, plan_json: JSON.stringify(next), next_review_date: next.data_proxima_revisao };
+      await getRepo().savePlanVersion(snapshot, updated);
+      const pending = pendingPlanProposal && {
+        ...pendingPlanProposal, previousPlan: next,
+        proposedPlan: { ...pendingPlanProposal.proposedPlan, ...dates },
+      };
+      set({ userProfile: updated, activePlan: next, reviewDue: reviewIsDue(next, today),
+        planVersions: planVersions.map(row => row.id === record.id ? snapshot : row),
+        pendingPlanProposal: pending });
+      if (pending) localStorage.setItem(preferenceKeys.proposal, JSON.stringify(pending));
+      return;
+    }
     await getRepo().saveUserProfile(updated);
     set({ userProfile: updated });
   },

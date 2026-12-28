@@ -55,7 +55,9 @@ export function ProtocolTab() {
         <h2 className="font-display text-lg font-bold">1. Envie os dados ao agente</h2>
         <p className="text-sm">
           O arquivo inclui seus registros desde o primeiro dia e os planos anteriores. O resumo e os
-          cálculos da revisão cobrem os últimos {activePlan.intervalo_revisao_dias || 20} dias. As
+          cálculos da revisão {activePlan.intervalo_revisao_dias
+            ? `cobrem os últimos ${activePlan.intervalo_revisao_dias} dias.`
+            : 'cobrem o período desde a criação do plano. Sem revisão agendada.'} As
           fotos pendentes e a chave de acesso ficam no aparelho.
         </p>
         <button
@@ -68,7 +70,7 @@ export function ProtocolTab() {
         <details className="text-sm">
           <summary className="cursor-pointer font-bold">O que pedir ao agente?</summary>
           <p className="mt-2 select-text">
-            Use a skill revisao_20_dias. Use os agregados e o resumo para avaliar a janela de
+            Use a skill de revisão periódica e mantenha o intervalo escolhido, inclusive se for nulo. Use os agregados e o resumo para avaliar a janela de
             revisão e consulte o histórico completo quando precisar. Respeite os exercícios
             bloqueados e mantenha a meta de calorias se faltarem pesagens. Entregue o plano completo
             na versão {activePlan.versao + 1} como arquivo plano_ativo.json, seguindo o esquema

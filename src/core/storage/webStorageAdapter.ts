@@ -198,23 +198,25 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   private async updatePlanVersions(
-    update: (versions: PlanVersionRecord[]) => PlanVersionRecord[]
+    update: (versions: PlanVersionRecord[]) => PlanVersionRecord[], profile?: UserProfile
   ): Promise<void> {
     await this.ensureLoaded();
     await this.queueWrite(async () => {
       const versions = update(this.memorySnapshot.plan_versions);
-      await this.writeSnapshot(this.memorySnapshot, versions);
+      const snapshot = profile ? { ...this.memorySnapshot, user_profile: profile } : this.memorySnapshot;
+      await this.writeSnapshot(snapshot, versions);
+      if (profile) this.memorySnapshot.user_profile = profile;
       this.memorySnapshot.plan_versions = versions;
     });
   }
 
-  async savePlanVersion(record: PlanVersionRecord): Promise<void> {
+  async savePlanVersion(record: PlanVersionRecord, profile?: UserProfile): Promise<void> {
     const cloned = structuredClone(record);
     await this.updatePlanVersions((versions) => upsertByKey(
       cloned.is_active ? versions.map((plan) => ({ ...plan, is_active: false })) : versions,
       cloned,
       (plan) => plan.id
-    ));
+    ), profile && structuredClone(profile));
   }
 
   async setActivePlanVersion(versionId: string): Promise<void> {

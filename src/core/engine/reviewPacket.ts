@@ -1,3 +1,4 @@
+import { reviewStart } from '@/core/engine/reviewSchedule';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
 import type { HyproDatabaseSnapshot } from '@/core/storage/types';
 import type { PlanoAtivo } from '@/core/types/protocol';
@@ -29,10 +30,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
   if (!active) throw new Error('Nenhum plano ativo encontrado.');
   const plano = withoutSecrets(JSON.parse(active.plan_json) as PlanoAtivo);
   const fim = day(todayIso);
-  const interval = plano.intervalo_revisao_dias || 20;
-  const firstDay = new Date(`${fim}T00:00:00Z`);
-  firstDay.setUTCDate(firstDay.getUTCDate() - interval + 1);
-  const inicio = day(firstDay.toISOString());
+  const inicio = reviewStart(plano, fim);
   const inPeriod = <T extends { date: string }>(records: T[]) =>
     records.filter(({ date }) => day(date) >= inicio && day(date) <= fim);
 

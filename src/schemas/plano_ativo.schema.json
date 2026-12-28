@@ -21,13 +21,12 @@
     "schema_version": { "type": "string", "const": "1.1.0" },
     "versao": { "type": "integer", "minimum": 1 },
     "intervalo_revisao_dias": {
-      "type": "integer",
+      "type": ["integer", "null"],
       "minimum": 7,
-      "default": 20,
-      "description": "Intervalo configurável entre revisões periódicas (em dias, mínimo 7, padrão 20) utilizado para calcular data_proxima_revisao. Não reduz a janela móvel estatística de 28–40 dias do filtro dietético anti-ruído."
+      "description": "Intervalo configurável entre revisões periódicas (em dias, mínimo 7, null para não agendar) utilizado para calcular data_proxima_revisao. Não reduz a janela móvel estatística de 28–40 dias do filtro dietético anti-ruído."
     },
     "data_criacao": { "type": "string", "format": "date" },
-    "data_proxima_revisao": { "type": "string", "format": "date" },
+    "data_proxima_revisao": { "type": ["string", "null"], "format": "date" },
     "perfil_resumo": {
       "type": "object",
       "required": [

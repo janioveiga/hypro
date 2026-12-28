@@ -67,3 +67,27 @@ it('checks for exercises disabled between preview and approval', async () => {
   await expect(state().installPendingPlanProposal()).rejects.toThrow(/desativado/);
   expect(await repo.getPlanVersions()).toHaveLength(1);
 });
+
+it('keeps an existing schedule, changes it immediately, and persists an empty interval across review and backup', async () => {
+  expect(state().activePlan?.intervalo_revisao_dias).toBe(20);
+  const versions = state().planVersions.length;
+  await state().updateUserProfile({intervalo_revisao_dias: 35});
+  const expected = new Date(state().todayIso + 'T12:00:00Z');
+  expected.setUTCDate(expected.getUTCDate() + 35);
+  await state().init();
+  expect(state().activePlan?.data_proxima_revisao).toBe(expected.toISOString().slice(0, 10));
+  expect(state().planVersions).toHaveLength(versions);
+  await state().updateUserProfile({intervalo_revisao_dias: null});
+  await state().init();
+  expect(state().reviewDue).toBe(false);
+  expect(state().activePlan?.data_proxima_revisao).toBeNull();
+  expect((await repo.getActivePlanVersion())?.next_review_date).toBeNull();
+  const backup = await state().exportBackup();
+  await state().importBackup(backup, 'replace');
+  expect(state().userProfile?.intervalo_revisao_dias).toBeNull();
+  state().previewManualPlan(JSON.stringify({ ...createValidSamplePlan(), versao: 2 }));
+  expect(state().pendingPlanProposal?.proposedPlan.data_proxima_revisao).toBeNull();
+  await state().installPendingPlanProposal();
+  expect(state().activePlan?.intervalo_revisao_dias).toBeNull();
+  expect((await repo.getHydrationLogs())[0].agua_ml).toBe(300);
+});

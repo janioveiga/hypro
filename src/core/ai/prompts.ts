@@ -93,6 +93,7 @@ export function buildInitialPlanningPrompt(
     {
       tarefa: 'planejamento_inicial',
       instrucoes_especificas: [
+        'Respeite o intervalo de revisão escolhido no perfil ou plano. Sem intervalo, mantenha intervalo_revisao_dias e data_proxima_revisao como null.',
         'Gere o plano_ativo.json inicial com schema_version "1.1.0" e versao = 1.',
         'Inclua tipo_evento = "planejamento_inicial" em historico_ajustes.',
         'Respeite rigorosamente disponibilidade_dias_semana_lista e duracao_por_dia_min.',
@@ -129,8 +130,9 @@ export function buildPeriodicReviewPrompt(
       tarefa: 'revisao_periodica',
       versao_obrigatoria: nextVersion,
       instrucoes_especificas: [
+        'Respeite o intervalo de revisão escolhido no perfil ou plano. Sem intervalo, mantenha intervalo_revisao_dias e data_proxima_revisao como null.',
         `Gere o novo plano_ativo.json com schema_version "1.1.0" e versao = ${nextVersion} (exatamente versao atual + 1).`,
-        'Registre a entrada correspondente em historico_ajustes com tipo_evento "revisao_20_dias" ou "revisao_periodica".',
+        'Registre a entrada correspondente em historico_ajustes com tipo_evento "revisao_periodica".',
         'Aplique as regras de exceção (>= 30% dias), ramo prévio de sono (< 6,5 h), deload reativo, gate clínico de dor (Zona Vermelha = STOP sem troca automática), troca_pontual, volume_nao_verificado_series e peso opcional (congelar calorias se peso_status === "insuficiente_congelar_calorias").',
         'Nunca prescreva exercícios em exercicios_desativados_ids ou estado_controle.exercicios_bloqueados.',
         'Valide somas exatas por grupo e totais semanais e suporte chave composta <sessao_id>:<exercicio_id> quando houver repetição de exercício entre sessões.',
@@ -164,6 +166,7 @@ export function buildProfileReplanPrompt(
       tarefa: 'replanejamento_perfil',
       versao_obrigatoria: nextVersion,
       instrucoes_especificas: [
+        'Respeite o intervalo de revisão escolhido no perfil ou plano. Sem intervalo, mantenha intervalo_revisao_dias e data_proxima_revisao como null.',
         `Replaneje o plano_ativo.json preservando o histórico e incrementando versao para ${nextVersion} (versao atual + 1).`,
         'Registre a entrada em historico_ajustes com tipo_evento = "replanejamento_perfil".',
         'Adapte divisão de treino, dias disponíveis, duração por dia, restrições de movimento, equipamentos, metas calóricas/hidratação/fibras e creatina conforme perfil_atualizado.',

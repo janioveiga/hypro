@@ -1,3 +1,4 @@
+import { schedule } from '@/core/engine/reviewSchedule';
 import { restingEnergy } from './restingEnergy';
 import { createDemoPlanoAtivoV1_1 } from '@/core/catalog/demoPlan';
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
@@ -61,10 +62,7 @@ export function createManualPlanDraft(
   if (!profile.usa_creatina) daily.suplementacao_diaria = [];
   else if(!daily.suplementacao_diaria.length)daily.suplementacao_diaria=[{nome:'Creatina Monohidratada',dose:'Conforme uso informado',frequencia:'Diária',observacao:'Registro de uso informado no perfil.'}];
   if (!existing) {
-    draft.intervalo_revisao_dias = profile.intervalo_revisao_dias;
-    const reviewDate = new Date(`${today}T12:00:00Z`);
-    reviewDate.setUTCDate(reviewDate.getUTCDate() + draft.intervalo_revisao_dias);
-    draft.data_proxima_revisao = reviewDate.toISOString().slice(0, 10);
+    Object.assign(draft, schedule(profile.intervalo_revisao_dias, today));
     cycle.id = 'mesociclo_manual';
     cycle.nome = 'Treino manual';
     draft.macrociclo_anual.fases = [];

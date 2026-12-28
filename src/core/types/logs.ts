@@ -38,7 +38,7 @@ export interface UserProfile {
   equipamentos: string;
   restricoes_movimento: string[];
   preferencias_rotina: string;
-  intervalo_revisao_dias: number;
+  intervalo_revisao_dias: number | null;
   data_inicio_creatina: string | null;
   usa_creatina: boolean;
   modelo_agente_protocolo: string;
@@ -52,7 +52,7 @@ export interface PlanVersionRecord {
   version: number;
   schema_version: string;
   created_at: string;
-  next_review_date: string;
+  next_review_date: string | null;
   trigger_event: string;
   plan_json: string;
   report_markdown: string | null;

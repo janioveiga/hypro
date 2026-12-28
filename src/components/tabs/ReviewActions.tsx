@@ -17,7 +17,7 @@ export function ReviewActions() {
             {s.reviewDue ? 'Já está na hora de revisar seu plano' : 'Revisão com o assistente'}
           </h2>
           <p className="text-sm">
-            {!s.reviewDue &&
+            {!s.activePlan?.data_proxima_revisao ? 'Sem revisão agendada. ' : !s.reviewDue &&
               'Próxima revisão em ' +
                 s.activePlan?.data_proxima_revisao.slice(0, 10).split('-').reverse().join('/') +
                 '. '}

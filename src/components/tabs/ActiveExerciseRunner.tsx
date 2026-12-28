@@ -624,6 +624,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 key={slot.setIndex}
                 type="button"
                 disabled={phase !== 'idle'}
+                aria-pressed={active} data-set-slot
                 onClick={() => setSelectedSetIndex(slot.setIndex)}
                 className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left transition-all ${
                   active
@@ -944,7 +945,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                           <button
                             key={rf.id}
                             type="button"
-                            data-risk="high" aria-pressed={checked}
+                            data-risk="high" data-independent aria-pressed={checked}
                             onClick={() => toggleRedFlag(rf.id)}
                             className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
                               checked

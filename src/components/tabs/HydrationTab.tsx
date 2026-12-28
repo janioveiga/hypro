@@ -132,6 +132,7 @@ export const HydrationTab: React.FC = () => {
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            aria-pressed={inputMode === 'copos'}
             onClick={() => setInputMode('copos')}
             className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold flex items-center justify-center gap-1.5 ${
               inputMode === 'copos' ? 'bg-[#0EA5E9] text-white' : 'bg-white text-[#111318]'
@@ -142,6 +143,7 @@ export const HydrationTab: React.FC = () => {
           </button>
           <button
             type="button"
+            aria-pressed={inputMode === 'estimativa_fim_dia'}
             onClick={() => setInputMode('estimativa_fim_dia')}
             className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold flex items-center justify-center gap-1.5 ${
               inputMode === 'estimativa_fim_dia'

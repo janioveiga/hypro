@@ -317,7 +317,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
           <button
             type="button"
             className="clinical-btn"
-            aria-pressed={!isPlaying}
+            data-independent aria-pressed={!isPlaying}
             onClick={() => setIsPlaying((prev) => !prev)}
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}

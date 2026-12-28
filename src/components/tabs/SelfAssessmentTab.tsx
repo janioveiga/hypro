@@ -353,6 +353,7 @@ export const SelfAssessmentTab: React.FC = () => {
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={exceptionType === opt.value}
                   onClick={() => setExceptionType(opt.value)}
                   className={`min-h-[40px] px-3 py-1 rounded-xl border-2 border-[#111318] text-xs font-bold ${
                     exceptionType === opt.value
@@ -476,6 +477,7 @@ export const SelfAssessmentTab: React.FC = () => {
               <button
                 key={days}
                 type="button"
+                aria-pressed={timelineDays === days}
                 onClick={() => setTimelineDays(days)}
                 className={`min-h-[36px] px-2.5 rounded-lg border-2 border-[#111318] text-xs font-bold ${
                   timelineDays === days ? 'bg-[#111318] text-white' : 'bg-white text-[#111318]'

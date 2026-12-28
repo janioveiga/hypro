@@ -277,7 +277,7 @@ export const SettingsDrawer: React.FC = () => {
 
             <div className="space-y-1.5">
               <p className="text-xs font-bold">Dias disponíveis na semana</p>
-              <div className="grid grid-cols-7 gap-1">
+              <div data-multiple className="grid grid-cols-7 gap-1">
                 {DAYS_OF_WEEK.map((day) => {
                   const active = selectedDays.includes(day);
                   return (

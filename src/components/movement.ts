@@ -7,7 +7,7 @@ export type Level = (typeof levels)[number];
 const system = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const observers = new Set<() => void>();
 let selected: Level = "Máximo";
-const easing = "cubic-bezier(.23,.82,.27,1)";
+export const easing = "cubic-bezier(.23,.82,.27,1)";
 export const motionLevel = () => (system?.matches ? "Mínimo" : selected);
 export const motionMs = () =>
   ({ Mínimo: 0, Máximo: 350, Ultra: 430 })[motionLevel()];

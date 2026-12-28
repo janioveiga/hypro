@@ -1,4 +1,4 @@
-import { motionMs } from "./movement";
+import { easing, motionMs } from "./movement";
 const reduced = () => motionMs() === 0;
 export function installInteractions() {
   document.addEventListener("click", (e) => {
@@ -33,7 +33,7 @@ export function installInteractions() {
         : [{ height: start + "px" }, { height: end + "px" }],
       {
         duration: motionMs(),
-        easing: "cubic-bezier(.23,.82,.27,1)",
+        easing,
         direction: floating && closing ? "reverse" : "normal",
       },
     );
@@ -43,60 +43,56 @@ export function installInteractions() {
       box.style.removeProperty("overflow");
     };
   });
-  // Move the selection between siblings without changing layout.
-  document.addEventListener(
-    "click",
-    (e) => {
-      const item =
-        e.target instanceof Element
-          ? e.target.closest<HTMLElement>(
-              'button[aria-pressed="false"],button[role="radio"]',
-            )
-          : null;
-      if (!item || reduced() || !item.animate || item.closest(".gb-appearance, .metrics-chart, .gb-week, .clinical-studio"))
-        return;
-      const last = item.parentElement?.querySelector<HTMLElement>(
-        ':scope > button:is([aria-pressed="true"],[aria-checked="true"])',
-      );
-      if (
-        !last ||
-        last === item ||
-        item.parentElement?.querySelectorAll(':scope > [aria-pressed="true"]')
-          .length !== 1
-      )
-        return;
-      const a = last.getBoundingClientRect(),
-        b = item.getBoundingClientRect();
-      requestAnimationFrame(() => {
-        if (
-          !item.isConnected ||
-          last.getAttribute("aria-pressed") === "true" ||
-          item.getAttribute("aria-pressed") !== "true"
-        )
-          return;
-        const marker = document.createElement("span");
-        marker.className = "gb-slide";
-        marker.setAttribute("aria-hidden", "true");
-        item.append(marker);
-        const action = marker.animate(
-          [
-            {
-              transform:
-                "translate(" +
-                (a.x - b.x) +
-                "px," +
-                (a.y - b.y) +
-                "px) scaleX(" +
-                a.width / b.width +
-                ")",
-            },
-            { transform: "none" },
-          ],
-          { duration: motionMs(), easing: "cubic-bezier(.23,.82,.27,1)" },
-        );
-        action.onfinish = action.oncancel = () => marker.remove();
-      });
-    },
-    true,
+  document.addEventListener("click", moveSelection, true);
+}
+
+// Capture the old position before React changes the selection. Measure relative
+// to the group so jumping to the top of a form never offsets the slide.
+const active = '[aria-pressed="true"],[aria-current="step"]';
+const moving = new WeakMap<HTMLElement, Animation>();
+
+function moveSelection(event: MouseEvent) {
+  if (reduced() || !(event.target instanceof Element)) return;
+  const item = event.target.closest<HTMLElement>(
+    '.steps > button, button[aria-pressed]',
   );
+  const group = item?.parentElement;
+  // Appearance already has shared Framer markers. A multi-select or a chart
+  // does not have a single selection to move.
+  if (!item || !group || !item.animate || item.matches(active) ||
+      item.closest('.gb-appearance,.metrics-chart,.week,[data-multiple]')) return;
+  const siblings = Array.from(group.children).filter((el) =>
+    el.matches(active) && !el.matches('[data-independent]'));
+  if (siblings.length !== 1 || item.hasAttribute("data-independent")) return;
+  const last = siblings[0];
+  const old = group.querySelector(".gb-slide") ?? last;
+  const a = old.getBoundingClientRect();
+  const origin = group.getBoundingClientRect();
+  const color = getComputedStyle(old).backgroundColor;
+
+  requestAnimationFrame(() => {
+    if (reduced() || !item.isConnected || !item.matches(active) || last.matches(active)) return;
+    const b = item.getBoundingClientRect();
+    if (!a.width || !a.height || !b.width || !b.height) return;
+    const frame = group.getBoundingClientRect();
+    const dx = a.left - origin.left - b.left + frame.left;
+    const dy = a.top - origin.top - b.top + frame.top;
+    moving.get(group)?.cancel();
+    const marker = document.createElement("span");
+    marker.className = "gb-slide";
+    marker.setAttribute("aria-hidden", "true");
+    item.append(marker);
+    const animation = marker.animate(
+      [
+        { transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width},${a.height / b.height})`, backgroundColor: color },
+        { transform: "none" },
+      ],
+      { duration: motionMs(), easing },
+    );
+    moving.set(group, animation);
+    animation.oncancel = animation.onfinish = () => {
+      marker.remove();
+      if (moving.get(group) === animation) moving.delete(group);
+    };
+  });
 }

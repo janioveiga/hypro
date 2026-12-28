@@ -1,4 +1,4 @@
-import { motionMs } from '@/components/movement';
+import { easing, motionMs } from '@/components/movement';
 import {
   Children,
   isValidElement,
@@ -91,7 +91,7 @@ export function Choice({
         { backgroundColor: "var(--surface)" },
       ],
       {
-        duration: motionMs(),
+        duration: motionMs(), easing,
       },
     );
     change(o.value);
@@ -183,6 +183,7 @@ export function Choice({
                   pick(i);
                 }}
               >
+                {i === index && <motion.i aria-hidden="true" layoutId={id + "-focus"} className="option-focus" />}
                 {o.title}
                 {i === current && <Check size={18} />}
               </div>

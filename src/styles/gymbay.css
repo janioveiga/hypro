@@ -281,7 +281,13 @@ body .gb-options.above {
   font-size: 15px;
   font-weight: 550;
 }
-.gb-options [role="option"]:is(:hover, [data-focus="true"]) {
+.gb-options [role="option"] { position: relative; isolation: isolate; }
+.gb-options .option-focus {
+  position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--tint);
+}
+.gb-options [aria-selected="true"] .option-focus { opacity: 0; }
+.gb-options [role="option"]:not([aria-selected="true"]):hover {
   background: var(--tint);
 }
 .gb-options [aria-selected="true"] {
@@ -292,8 +298,9 @@ body .gb-options.above {
   opacity: 0.6;
   cursor: default;
 }
-button[aria-pressed] {
+.steps > button, button[aria-pressed] {
   position: relative;
+  isolation: isolate;
 }
 .gb-slide {
   position: absolute;
@@ -301,7 +308,8 @@ button[aria-pressed] {
   background: var(--brand);
   pointer-events: none;
   border-radius: inherit;
-  z-index: 2;
+  z-index: -1;
+  transform-origin: top left;
   transition: none;
 }
 body dialog[open] {

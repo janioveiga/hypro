@@ -456,3 +456,11 @@ body :is(.gb-week button, .rail .routine)::after {
   font-size: .75rem;
 }
 body .gb-week button[aria-expanded]::after { top: auto; bottom: 0; }
+
+/* Keep the text stationary. During a slide only the moving layer is filled. */
+body #root button[data-set-slot] { --selection: #e63946; }
+body #root button:has(> .gb-slide) {
+  background: transparent !important;
+  transition-property: color, box-shadow, transform;
+}
+body #root button > .gb-slide { background: var(--selection, var(--solid)); }

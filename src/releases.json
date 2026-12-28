@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.21",
+    "code": 24,
+    "description": "Transição compartilhada entre Perfil, Objetivos, Rotina, modalidades de cardio e demais seletores, com respeito ao movimento reduzido."
+  },
+  {
     "version": "2.20",
     "code": 23,
     "description": "Valores por dia sem a barra sobre os números, com rolagem por toque, mouse ou teclado."

@@ -41,6 +41,7 @@ export interface GeminiInteractionResponse {
  * Production uses `createGeminiClient(apiKey)`; tests inject deterministic offline fakes.
  */
 export interface GeminiInteractionsTransport {
+  readonly provider?: string;
   createInteraction(request: GeminiInteractionRequest): Promise<GeminiInteractionResponse>;
 }
 

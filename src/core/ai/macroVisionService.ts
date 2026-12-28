@@ -1,3 +1,4 @@
+import Ajv2020 from 'ajv/dist/2020';
 import type { HyproRepository } from '@/core/storage/types';
 import type { MealFoodItem, MealLog, PendingAiQueueItem } from '@/core/types/logs';
 import {
@@ -9,6 +10,7 @@ import {
 import { buildMealVisionPrompt } from './prompts';
 
 export interface MealEstimationResult {
+  origin: 'foto_gemini' | 'texto_gemini' | 'foto_ia' | 'texto_ia';
   nome_refeicao: string;
   itens: MealFoodItem[];
   carboidrato_g: number;
@@ -82,6 +84,8 @@ const MEAL_ESTIMATION_SCHEMA: Record<string, unknown> = {
     observacao_curta: { type: 'string' },
   },
 };
+
+const validMeal = new Ajv2020().compile(MEAL_ESTIMATION_SCHEMA);
 
 function generateId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -173,7 +177,7 @@ export async function estimateMealFromPhotoOrText(
   });
 
   const parsed = extractJsonFromOutput(response.output_text);
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+  if (!validMeal(parsed)) {
     throw new Error('Resposta de estimativa nutricional inválida.');
   }
   const obj = parsed as Record<string, unknown>;
@@ -186,7 +190,9 @@ export async function estimateMealFromPhotoOrText(
   const calorias_kcal =
     rawKcal > 0 ? rawKcal : Math.round(carboidrato_g * 4 + proteina_g * 4 + gordura_g * 9);
 
+  const google = !params.transport.provider || params.transport.provider === 'gemini';
   return {
+    origin: hasImage ? (google ? 'foto_gemini' : 'foto_ia') : (google ? 'texto_gemini' : 'texto_ia'),
     nome_refeicao:
       typeof obj.nome_refeicao === 'string' && obj.nome_refeicao.trim()
         ? obj.nome_refeicao.trim()
@@ -309,8 +315,8 @@ export async function queueOfflineMealEstimation(
 }
 
 /**
- * Processes pending/failed offline meal queue items via Gemini, persists resulting `MealLog`
- * entries (`foto_gemini` or `texto_gemini`), and clears processed items from the queue.
+ * Processes pending/failed offline meal queue items via the active provider, persists resulting `MealLog`
+ * entries, and clears processed items from the queue.
  */
 export function processPendingMealQueue(params: ProcessPendingMealQueueParams) {
   const running = activeQueues.get(params.repo);
@@ -363,7 +369,7 @@ async function drainQueue(
         proteina_g: estimation.proteina_g,
         gordura_g: estimation.gordura_g,
         calorias_kcal: estimation.calorias_kcal,
-        origem_registro: item.type === 'meal_photo' ? 'foto_gemini' : 'texto_gemini',
+        origem_registro: estimation.origin,
         confianca_ia: estimation.confianca,
         itens: estimation.itens,
       };

@@ -88,6 +88,10 @@ export function decodeConnection(value: string, profile?: UserProfile | null) {
   }
   const protocolModel: string = data.protocolModel.trim();
   const fastModel: string = data.fastModel.trim() || protocolModel;
+  if ([protocolModel, fastModel].some((model) => model === key))
+    throw new Error(
+      "Informe o identificador do modelo em um campo separado da chave.",
+    );
   if (!protocolModel) throw new Error("Informe o modelo de planejamento.");
   if (
     provider === "gemini" &&
@@ -191,6 +195,7 @@ export function clientFor(
   const model = purpose === "plan" ? config.protocolModel : config.fastModel;
   const google = config.provider === "gemini" ? createGeminiClient(key) : null;
   return {
+    provider: config.provider,
     async createInteraction(input) {
       const request = { ...input, model, store: false };
       if (google) {

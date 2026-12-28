@@ -121,3 +121,40 @@ for (const provider of ["chat", "responses", "anthropic"] as const) {
     },
   );
 }
+
+it("rejects malformed nutrition and tracks the source of a non-Google meal", async () => {
+  const { estimateMealFromPhotoOrText } = await import(
+    "@/core/ai/macroVisionService"
+  );
+  const transport = clientFor(
+    encodeConnection({ ...preset("chat"), protocolModel: "model" }, key),
+    "fast",
+  );
+  const meal = {
+    nome_refeicao: "Teste",
+    itens: [],
+    proteina_g: 10,
+    fibras_g: 2,
+    carboidrato_g: 5,
+    gordura_g: 2,
+    calorias_kcal: 78,
+    confianca: "media",
+    observacao_curta: "",
+  };
+  const reply = (data: unknown) =>
+    Response.json({
+      choices: [{ message: { content: JSON.stringify(data) } }],
+    });
+  const network = vi
+    .fn(async () => reply(meal))
+    .mockResolvedValueOnce(reply({ ok: true }));
+  vi.stubGlobal("fetch", network);
+  await expect(
+    estimateMealFromPhotoOrText({ textDescription: "teste", transport }),
+  ).rejects.toThrow();
+  const result = await estimateMealFromPhotoOrText({
+    textDescription: "teste",
+    transport,
+  });
+  expect(result.origin).toBe("texto_ia");
+});

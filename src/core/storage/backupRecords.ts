@@ -122,7 +122,7 @@ const tables = {
     logged_at: timestamp,
     nome_refeicao: string,
     ...macros,
-    origem_registro: choices('manual', 'foto_gemini', 'texto_gemini', 'favorito'),
+    origem_registro: choices('manual', 'foto_gemini', 'texto_gemini', 'foto_ia', 'texto_ia', 'favorito'),
     confianca_ia: nullable(choices('baixa', 'media', 'alta')),
     itens: mealItems,
   }),

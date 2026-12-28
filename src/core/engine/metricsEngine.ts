@@ -615,7 +615,7 @@ export function computeReviewAggregates(
       d.kcal <= nutTarget.calorias_kcal * 1.1 &&
       d.prot >= nutTarget.proteina_g * 0.9
   ).length;
-  const fotoMeals = mealsInWindow.filter((m) => m.origem_registro === 'foto_gemini').length;
+  const fotoMeals = mealsInWindow.filter((m) => m.origem_registro === 'foto_gemini' || m.origem_registro === 'foto_ia').length;
 
   // Hydration (grouped by date)
   const hydrationInWindow = input.hydrationLogs.filter((h) => inWindow(h.date));

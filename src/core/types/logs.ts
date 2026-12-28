@@ -15,7 +15,7 @@ export type CardioIntensity = 'Z2' | 'moderada' | 'alta';
 export type CardioImpact = 'baixo' | 'moderado' | 'alto';
 export type CardioTrainingRelation = 'antes' | 'pos' | 'separado_3h+' | 'descanso';
 
-export type MealOrigin = 'manual' | 'foto_gemini' | 'texto_gemini' | 'favorito';
+export type MealOrigin = 'manual' | 'foto_gemini' | 'texto_gemini' | 'foto_ia' | 'texto_ia' | 'favorito';
 export type HydrationMode = 'copos' | 'estimativa_fim_dia';
 export type ExceptionType = 'nenhuma' | 'doenca' | 'viagem' | 'semana_atipica' | 'outra';
 

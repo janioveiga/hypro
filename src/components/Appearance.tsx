@@ -6,10 +6,10 @@ import { accountStorageName } from "@/core/storage/localAccounts";
 const key = accountStorageName("gymbay.appearance.v1");
 const colors = {
   Azul: ["#155cea", "#70b5ff", "#097aff"],
-  Verde: ["#087739", "#72e65a", "#38c421"],
-  Roxo: ["#7632d9", "#c699ff", "#9945ff"],
-  Laranja: ["#b43f00", "#ffad45", "#ff8300"],
-  Vermelho: ["#cf1640", "#ff7887", "#ff3448"],
+  Verde: ["#008236", "#72e65a", "#38c421"],
+  Roxo: ["#7629ed", "#c699ff", "#9945ff"],
+  Laranja: ["#c44500", "#ffad45", "#ff8300"],
+  Vermelho: ["#dc0b3b", "#ff7887", "#ff3448"],
 };
 const modes = { Claro: Sun, Escuro: Moon, Sistema: Monitor };
 type Pref = {

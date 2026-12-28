@@ -23,37 +23,31 @@ const FATIGUE_ANCHORS: Array<{
   score: 1 | 2 | 3 | 4 | 5;
   title: string;
   desc: string;
-  bg: string;
 }> = [
   {
     score: 1,
     title: 'Energia máxima',
     desc: 'Recuperei toda a energia',
-    bg: '#D1FAE5',
   },
   {
     score: 2,
     title: 'Disposto / normal',
     desc: 'Rotina tranquila, boa disposição',
-    bg: '#DBEAFE',
   },
   {
     score: 3,
     title: 'Cansaço moderado',
     desc: 'Controlável durante a sessão',
-    bg: '#FEF3C7',
   },
   {
     score: 4,
     title: 'Fadiga alta',
     desc: 'Corpo pesado / recuperação lenta',
-    bg: '#FFEDD5',
   },
   {
     score: 5,
     title: 'Exaustão severa',
     desc: 'Sinal forte de sobrecarga',
-    bg: '#FEE2E2',
   },
 ];
 
@@ -298,10 +292,9 @@ export const SelfAssessmentTab: React.FC = () => {
                     className={`w-full min-h-[48px] px-3 py-2 rounded-xl border-2 border-[#111318] flex items-center justify-between gap-2 text-left transition-all ${
                       selected ? 'shadow-[0_3px_0_#111318] -translate-y-0.5' : 'bg-white'
                     }`}
-                    style={selected ? { backgroundColor: item.bg } : undefined}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand)] text-sm font-bold text-white">{item.score}</span>
+                      <span className="score-mark flex h-8 w-8 items-center justify-center rounded-full bg-[var(--solid)] text-sm font-bold text-white">{item.score}</span>
                       <div>
                         <p className="text-xs font-bold text-[#111318]">
                           {item.title}

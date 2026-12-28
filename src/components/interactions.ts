@@ -53,7 +53,7 @@ export function installInteractions() {
               'button[aria-pressed="false"],button[role="radio"]',
             )
           : null;
-      if (!item || reduced() || !item.animate || item.closest(".gb-appearance"))
+      if (!item || reduced() || !item.animate || item.closest(".gb-appearance, .metrics-chart, .gb-week, .clinical-studio"))
         return;
       const last = item.parentElement?.querySelector<HTMLElement>(
         ':scope > button:is([aria-pressed="true"],[aria-checked="true"])',
@@ -89,9 +89,8 @@ export function installInteractions() {
                 "px) scaleX(" +
                 a.width / b.width +
                 ")",
-              opacity: 0.65,
             },
-            { transform: "none", opacity: 0 },
+            { transform: "none" },
           ],
           { duration: motionMs(), easing: "cubic-bezier(.23,.82,.27,1)" },
         );

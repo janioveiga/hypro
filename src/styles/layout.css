@@ -688,3 +688,55 @@ body .ai-fields p[role="alert"] {
 @keyframes page-in {
   from { opacity: 0; translate: var(--page-shift) 0; }
 }
+
+/* Shared solid selections. The moving layer must stay behind the label. */
+body .preferences .gb-modes i,
+body .gb-slide {
+  background: var(--solid);
+  z-index: -1;
+  opacity: 1;
+}
+body .gb-modes button[aria-pressed="true"],
+body .preferences .gb-modes button[aria-pressed="true"],
+body .shell .rail button:is([aria-current], [data-selected="true"]),
+body .shell .rail button:is([aria-current], [data-selected="true"]) svg {
+  color: white;
+}
+body button[data-risk="high"] { --selection: #c7133d; }
+body button[data-risk="medium"] { --selection: #a65300; }
+body button[data-risk="low"] { --selection: #00753d; }
+body button[aria-pressed]:not(.metrics-day) {
+  isolation: isolate;
+}
+body button[aria-pressed="true"]:not(:where(.metrics-day,.gb-appearance *, .gb-week *, .clinical-studio *)),
+body button[role="switch"][aria-checked="true"],
+body .gb-options [role="option"][aria-selected="true"],
+body .gb-week button[aria-pressed="true"] span {
+  background: var(--selection, var(--solid)) !important;
+  color: #fff !important;
+  border-color: var(--selection, var(--solid));
+  opacity: 1;
+}
+body button[aria-pressed="true"]:not(:where(.metrics-day,.gb-colors *, .gb-week *, .clinical-studio *)) :is(p,span,svg),
+body button[role="switch"][aria-checked="true"] :is(span,svg),
+body .gb-options [aria-selected="true"] svg {
+  color: white !important;
+}
+body button[aria-pressed="true"] .score-mark {
+  outline: 2px solid white;
+}
+body .metrics-chart .metrics-day .metrics-bar:not(.metrics-bar-missing) {
+  opacity: 1;
+}
+body .metrics-chart button.metrics-day[aria-pressed="true"] {
+  outline: 2px solid var(--brand);
+  outline-offset: -1px;
+  background: var(--surface);
+}
+body .metrics-grid .metrics-icon,
+body .day-cards button i,
+:root[data-motion] body .metrics-grid .metrics-icon,
+:root[data-motion] body .day-cards button i {
+  background: var(--solid);
+  color: white;
+}

@@ -893,6 +893,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                       <button
                         key={n}
                         type="button"
+                        data-risk={n >= 5 ? 'high' : n >= 3 ? 'medium' : 'low'}
                         aria-pressed={dorScore === n}
                         onClick={() => setDorScore(dorScore === n ? null : n)}
                         className={`min-h-[38px] rounded-lg border text-xs font-mono-num font-bold ${
@@ -919,7 +920,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                           <button
                             key={rf.id}
                             type="button"
-                            aria-pressed={checked}
+                            data-risk="high" aria-pressed={checked}
                             onClick={() => toggleRedFlag(rf.id)}
                             className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
                               checked

@@ -8,13 +8,12 @@ const SLEEP_QUALITY_META: Array<{
   score: 1 | 2 | 3 | 4 | 5;
 
   label: string;
-  bg: string;
 }> = [
-  { score: 1, label: 'Péssimo', bg: '#FEE2E2' },
-  { score: 2, label: 'Ruim', bg: '#FFEDD5' },
-  { score: 3, label: 'Regular', bg: '#FEF3C7' },
-  { score: 4, label: 'Bom', bg: '#DBEAFE' },
-  { score: 5, label: 'Recarga 100%', bg: '#D1FAE5' },
+  { score: 1, label: 'Péssimo' },
+  { score: 2, label: 'Ruim' },
+  { score: 3, label: 'Regular' },
+  { score: 4, label: 'Bom' },
+  { score: 5, label: 'Recarga 100%' },
 ];
 
 function shiftIsoDays(baseIso: string, delta: number): string {
@@ -152,11 +151,10 @@ export const SleepTab: React.FC = () => {
                     aria-pressed={active}
                     onClick={() => setQuality(item.score)}
                     className={`min-h-[64px] rounded-xl border-2 border-[#111318] p-1.5 flex flex-col items-center justify-center gap-0.5 transition-all ${
-                      active ? 'shadow-[0_3px_0_#111318] -translate-y-0.5' : 'bg-white opacity-80'
+                      active ? 'shadow-[0_3px_0_#111318] -translate-y-0.5' : 'bg-white'
                     }`}
-                    style={active ? { backgroundColor: item.bg } : undefined}
                   >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand)] text-sm font-bold text-white">{item.score}</span>
+                    <span className="score-mark flex h-8 w-8 items-center justify-center rounded-full bg-[var(--solid)] text-sm font-bold text-white">{item.score}</span>
 
                     <span className="text-[9px] font-bold leading-tight text-center">
                       {item.label}

@@ -41,6 +41,7 @@ import {
 import {
   createDefaultGamificationState,
   createHyproRepository,
+  computeLastWorkingLoads,
   exportBackupJson,
   secureKeyStore,
   validateAndImportBackupJson,
@@ -597,9 +598,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         hasAiKey,
         userProfile,
         planVersions,
-        activePlanRec,
         disabledExercises,
-        lastWorkingLoads,
         workoutSessions,
         exerciseExecutions,
         setLogs,
@@ -618,9 +617,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         secureKeyStore.hasGeminiApiKey(),
         repo.getUserProfile(),
         repo.getPlanVersions(),
-        repo.getActivePlanVersion(),
         repo.getDisabledExercises(),
-        repo.getLastWorkingLoadsByExercise(),
         repo.getWorkoutSessions(),
         repo.getAllExerciseExecutions(),
         repo.getAllSetLogs(),
@@ -637,6 +634,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         repo.getActiveTimer(),
       ]);
 
+      const activePlanRec = planVersions.find(p => p.is_active);
+      const lastWorkingLoads = computeLastWorkingLoads(workoutSessions, exerciseExecutions, setLogs);
       let activePlan: PlanoAtivo | null = null;
       if (activePlanRec) {
         try {

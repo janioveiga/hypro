@@ -159,7 +159,8 @@ export class WebHyproRepository implements HyproRepository {
     if (!this.useIndexedDb) return;
     if (this.loadError) throw this.loadError;
     const db = await this.openDb();
-    const payload = structuredClone({ ...snapshot, plan_versions: planVersions });
+    // IndexedDB clones the payload synchronously when put is called.
+    const payload = { ...snapshot, plan_versions: planVersions };
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
       tx.oncomplete = () => resolve();

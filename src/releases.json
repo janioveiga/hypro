@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.5",
+    "code": 8,
+    "description": "Cenas 3D carregadas sob demanda, pausa de quadros inativos e menos leituras repetidas do histórico nos três modos."
+  },
+  {
     "version": "2.4",
     "code": 7,
     "description": "Configurações com arraste por mouse e rolagem isolada por toque, roda ou teclado."

@@ -1,3 +1,4 @@
+import {useShallow} from 'zustand/react/shallow';
 import { WeeklyFocus } from "@/components/WeeklyFocus";
 import {
   AnimatePresence,
@@ -164,7 +165,14 @@ function useMounted(open: boolean) {
   return open || keep;
 }
 const ActiveAccount: React.FC = () => {
-  const state = useBayGymStore();
+  const state = useBayGymStore(useShallow((s) => ({
+    initialized:s.initialized, init:s.init, activeTab:s.activeTab, activePlan:s.activePlan,
+    themeMode:s.themeMode, activeExerciseExecutionId:s.activeExerciseExecutionId,
+    gamification:s.gamification, settingsOpen:s.settingsOpen, reviewOpen:s.reviewOpen,
+    setActiveTab:s.setActiveTab, selectedAvatarId:s.selectedAvatarId, reviewDue:s.reviewDue,
+    setReviewOpen:s.setReviewOpen, setSettingsOpen:s.setSettingsOpen, error:s.error,
+    clearError:s.clearError, activeWorkoutSession:s.activeWorkoutSession,
+  })));
   const {
     initialized,
     init,

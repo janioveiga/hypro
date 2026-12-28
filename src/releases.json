@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.9",
+    "code": 12,
+    "description": "Sombreados inferiores no lugar das bordas, com elevação clara no escuro e escura no claro."
+  },
+  {
     "version": "2.8",
     "code": 11,
     "description": "Saldo estimado em Hoje e histórico em Métricas com consumo, treino e cardio detalhados."

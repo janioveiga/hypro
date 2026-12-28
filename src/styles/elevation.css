@@ -1,0 +1,53 @@
+/* Preserve the border box dimensions. Elevation supplies the visible separation. */
+:root {
+  --lift: 0 5px 10px -4px rgb(22 39 74 / 16%), 0 2px 4px -2px rgb(22 39 74 / 10%);
+  --lift-small: 0 4px 6px -3px rgb(22 39 74 / 20%);
+}
+:root[data-scheme="dark"] {
+  --lift: 0 5px 10px -5px rgb(226 236 255 / 22%), 0 3px 5px -3px rgb(255 255 255 / 14%);
+  --lift-small: 0 4px 7px -4px rgb(235 242 255 / 28%);
+}
+html body *,
+html body *::before, html body *::after {
+  border-color: transparent !important;
+  border-image: none !important;
+}
+html body :is(.bay-card, .bay-card-sm, .bay-card-accent, .fields, .exercise, .metrics-card,
+.history-card, .session, .clinical-studio, .day-cards button, .preferences section,
+.gb-options, .plans > div, .modes button, .rail, .flyout, .hangar, dialog[open],
+[class~="border"], [class~="border-2"], [class~="border-dashed"], [class~="border-t"],
+[class~="border-b"], [class~="border-t-2"], [class~="border-b-2"]) {
+  box-shadow: var(--lift) !important;
+}
+html body :is(button, input:not([type="hidden"]), textarea, .bay-pill, .gb-modes, .gb-colors i,
+.metrics-bar, .metrics-range, .metrics-chart, .energy-row, .history-set,
+.nav-marker, .gb-modes i, .gb-week button span, [role="progressbar"], [class~="rounded-full"]) {
+  box-shadow: var(--lift-small) !important;
+}
+html body :is(.rail > button, .gb-week button, .gb-colors button, .gb-modes button, .metrics-day,
+.visually-hidden, .profile, .shade, .gb-slide, .preferences > div:first-child) {
+  box-shadow: none !important;
+}
+html body :is(.gb-colors button i, .gb-week button span, .metrics-day, .score-mark):not(:focus-visible) {
+  outline: none !important;
+}
+html body :is(.metrics-legend > span, .metrics-bar-missing) {
+  background: radial-gradient(circle, var(--muted-ink) 1.2px, transparent 1.4px) center / 5px 5px repeat-x !important;
+  box-shadow: none !important;
+}
+html body .metrics-day[aria-pressed=true] {box-shadow: var(--lift) !important}
+html body .metrics-day[aria-pressed=true] .metrics-bar { filter: brightness(1.12); }
+html body .gb-week button[aria-expanded=true] span,
+html body button[aria-pressed=true] .score-mark,
+html body .gb-colors button[aria-pressed=true] i {
+  box-shadow: 0 4px 9px -2px var(--brand) !important;
+}
+html body :is(button,summary,input,textarea,[tabindex],a):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 6px 2px var(--brand), var(--lift) !important;
+}
+@media (forced-colors:active) {
+  html body :is(button,summary,input,textarea,[tabindex],a):focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}

@@ -8,6 +8,7 @@ import '@/styles/theme.css';
 import '@/styles/gymbay.css';
 import '@/styles/contrast.css';
 import '@/styles/layout.css';
+import '@/styles/elevation.css';
 import { installInteractions } from '@/components/interactions';
 import { App } from './App';
 

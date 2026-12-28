@@ -275,7 +275,7 @@ export const CardioTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="cardio-screen pb-6" data-running={isCardioRunning} data-adding={showAltForm} data-plan={Boolean(prescription)}>
       {/* Weekly Cardio Progress Card */}
       <section className="bay-card p-4 space-y-3" aria-label="Progresso semanal de cardio">
         <div className="flex items-center justify-between gap-2">
@@ -318,9 +318,6 @@ export const CardioTab: React.FC = () => {
                 <Timer className="w-3.5 h-3.5 text-[#FF6B00]" />
                 {activeMeta?.isAlternativo ? 'Cardio extra' : 'Cardio do plano'}
               </span>
-              <h3 className="font-display font-bold text-base mt-1">
-                {activeMeta?.modalidade ?? selectedModality}
-              </h3>
             </div>
             <span className="bay-pill bg-[#111318] text-white font-mono-num">
               Meta {Math.round(activeTimer.target_sec / 60)} minutos
@@ -329,11 +326,11 @@ export const CardioTab: React.FC = () => {
 
           <ActivityTimerRing label={activeMeta?.modalidade ?? selectedModality} time={formatMmSs(timerMetrics.elapsedSec)} progress={timerMetrics.elapsedSec / activeTimer.target_sec} caption={activeTimer.paused_at ? 'Pausado' : targetReached ? 'Meta atingida' : `Restam ${formatMmSs(timerMetrics.remainingSec)} · previsão ${new Date(Date.now() + timerMetrics.remainingSec * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`} />
 
-          {/* Completion prompt with explicit Prolongar (+) */}
+          {/* Completion prompt with explicit Prolongar */}
           {targetReached && !activeMeta?.prolonging && (
             <div className="p-3 rounded-xl bg-white border-2 border-[#111318] flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-[#064E3B]">
-                Meta concluída! Deseja prolongar o cardio?
+                Quer continuar?
               </p>
               <button
                 type="button"
@@ -341,7 +338,7 @@ export const CardioTab: React.FC = () => {
                 className="bay-btn bay-btn-soft text-xs px-3 min-h-[40px] shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Prolongar (+)
+                Prolongar
               </button>
             </div>
           )}
@@ -412,7 +409,7 @@ export const CardioTab: React.FC = () => {
       )}
 
       {/* Prescribed Cardio Card */}
-      {prescription && (
+      {!isCardioRunning && prescription && (
         <section className="bay-card p-4 space-y-3" aria-label="Cardio prescrito do protocolo">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -469,21 +466,19 @@ export const CardioTab: React.FC = () => {
             </div>
           </div>
 
-          {!isCardioRunning && (
             <button
               type="button"
               onClick={() => void handleStartPrescribed()}
               className="bay-btn bay-btn-primary w-full text-sm"
             >
               <Play className="w-4 h-4 fill-current" />
-              Iniciar cardio ({prescription.duracao_sessao_min} min)
+              Iniciar cardio
             </button>
-          )}
         </section>
       )}
 
       {/* Alternative Cardio Trigger & Form */}
-      <section className="bay-card p-4 space-y-3" aria-label="Cardio alternativo">
+      {!isCardioRunning && <section className="bay-card p-4 space-y-3" aria-label="Cardio alternativo">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="font-display font-bold text-base">Cardio extra</h3>
@@ -494,7 +489,7 @@ export const CardioTab: React.FC = () => {
             className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
           >
             <PlusCircle className="w-4 h-4 text-[#FF6B00]" />
-            Adicionar cardio
+            {showAltForm ? "Fechar" : "Adicionar cardio"}
           </button>
         </div>
 
@@ -583,7 +578,7 @@ export const CardioTab: React.FC = () => {
             </button>
           </motion.form>
         )}</AnimatePresence>
-      </section>
+      </section>}
 
       {/* Today's Completed Cardio Logs */}
       <section className="bay-card p-4 space-y-2.5" aria-label="Cardios registrados hoje">

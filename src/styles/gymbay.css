@@ -452,7 +452,7 @@ dialog .preferences > section {
 .gb-week p {
   justify-content: center;
 }
-.gb-week > div {
+.gb-week > div:first-of-type {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 3px;

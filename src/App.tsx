@@ -335,7 +335,10 @@ const ActiveAccount: React.FC = () => {
             </div>
           )}
           {activeTab === "treino" && !activeExerciseExecutionId && (
-            <WeeklyFocus />
+            <div className="daily-overview">
+              <WeeklyFocus />
+              {state.activeWorkoutSession?.status !== "in_progress" && <DayCards />}
+            </div>
           )}
           <AnimatePresence>
             {expanded && (
@@ -381,9 +384,6 @@ const ActiveAccount: React.FC = () => {
               </motion.section>
             )}
           </AnimatePresence>
-          {activeTab === "treino" &&
-            !activeExerciseExecutionId &&
-            !state.activeWorkoutSession && <DayCards />}
           <Suspense fallback={<p role="status">Carregando…</p>}>
             <View />
           </Suspense>

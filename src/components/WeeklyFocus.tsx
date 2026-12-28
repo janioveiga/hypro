@@ -1,3 +1,4 @@
+import { Expand } from "./Expand";
 import { useState } from "react";
 import { Check, Circle, CircleCheck, CalendarCheck } from "lucide-react";
 import { motion } from "framer-motion";
@@ -43,8 +44,8 @@ export function WeeklyFocus() {
             <button
               key={d.date}
               disabled={!d.total}
-              aria-pressed={day === d}
-              onClick={() => pick(d.date)}
+              aria-expanded={selected === d.date}
+              onClick={() => pick(selected === d.date ? "" : d.date)}
               aria-label={
                 d.date.split("-").reverse().join("/") +
                 (d.total ? " · " + d.done + " de " + d.total : " · Sem metas")
@@ -57,17 +58,21 @@ export function WeeklyFocus() {
             </button>
           ))}
         </div>
-        <footer key={day.date}>
-          {Object.entries(day.items).map(([key, ok]) => {
-            const Icon = ok ? CircleCheck : Circle;
-            return (
-              <span key={key} data-ok={ok}>
-                <Icon size={15} aria-label={ok ? "Cumprido" : "Pendente"} />
-                {key}
-              </span>
-            );
-          })}
-        </footer>
+        <Expand>
+          {selected === day.date && (
+            <footer key={day.date} aria-live="polite">
+              {Object.entries(day.items).map(([key, ok]) => {
+                const Icon = ok ? CircleCheck : Circle;
+                return (
+                  <span key={key} data-ok={ok}>
+                    <Icon size={15} aria-label={ok ? "Cumprido" : "Pendente"} />
+                    {key}
+                  </span>
+                );
+              })}
+            </footer>
+          )}
+        </Expand>
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { Expand } from '@/components/Expand';
 import { useSequence } from '@/components/movement';
 import { useId, useMemo, useRef, useState } from 'react';
 import {
@@ -89,36 +90,11 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
       <p className="metric-value font-display">
         {value === null ? 'Sem registro' : format(value)}
       </p>
-      {caption && <p className="metric-caption">{caption}</p>}
+      {!hasChart && caption && <p className="metric-caption">{caption}</p>}
 
       {hasChart && (
         <>
           <div className="metric-plot">
-            <div className="metrics-chart-toolbar">
-              <p className="metrics-day-summary" aria-live="polite">
-                {shortDate.format(new Date(selected.date))} · {labelValue(selected.value)}
-              </p>
-              <div className="flex shrink-0">
-                <button
-                  type="button"
-                  className="metrics-date-step"
-                  aria-label="Dia anterior"
-                  disabled={activeIndex === 0}
-                  onClick={() => setSelectedDate(points[activeIndex - 1].date)}
-                >
-                  <ChevronLeft aria-hidden="true" size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="metrics-date-step"
-                  aria-label="Dia seguinte"
-                  disabled={activeIndex === points.length - 1}
-                  onClick={() => setSelectedDate(points[activeIndex + 1].date)}
-                >
-                  <ChevronRight aria-hidden="true" size={16} />
-                </button>
-              </div>
-            </div>
             <div
               className="metrics-chart" data-days={points.length}
               role="group"
@@ -132,9 +108,9 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
                   key={point.date}
                   type="button"
                   aria-label={`${fullDate.format(new Date(point.date))} · ${labelValue(point.value)}`}
-                  aria-pressed={index === activeIndex}
+                  aria-pressed={index === dateIndex}
                   tabIndex={index === activeIndex ? 0 : -1}
-                  onClick={() => setSelectedDate(point.date)}
+                  onClick={() => setSelectedDate(index === dateIndex ? undefined : point.date)}
                   onKeyDown={(event) => {
                     const destinations: Record<string, number | undefined> = {
                       ArrowLeft: Math.max(0, index - 1),
@@ -179,10 +155,38 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
             </div>
           </div>
 
+          <Expand>{dateIndex >= 0 && (
+            <div className="metrics-chart-toolbar">
+              <p className="metrics-day-summary" aria-live="polite">
+                {shortDate.format(new Date(selected.date))} · {labelValue(selected.value)}
+              </p>
+              <div className="flex shrink-0">
+                <button
+                  type="button"
+                  className="metrics-date-step"
+                  aria-label="Dia anterior"
+                  disabled={activeIndex === 0}
+                  onClick={() => setSelectedDate(points[activeIndex - 1].date)}
+                >
+                  <ChevronLeft aria-hidden="true" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="metrics-date-step"
+                  aria-label="Dia seguinte"
+                  disabled={activeIndex === points.length - 1}
+                  onClick={() => setSelectedDate(points[activeIndex + 1].date)}
+                >
+                  <ChevronRight aria-hidden="true" size={16} />
+                </button>
+              </div>
+            </div>
+          )}</Expand>
           <details className="metric-values">
             <summary className="metric-details">
               Valores por dia<span className="sr-only"> de {title.toLocaleLowerCase('pt-BR')}</span>
             </summary>
+            {caption && <p className="metric-caption">{caption}</p>}
             <dl className="divide-y divide-[#E3E5EB]">
               {points.map((point) => (
                 <div

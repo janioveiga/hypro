@@ -278,6 +278,7 @@ export const WorkoutTab: React.FC = () => {
     }
   };
 
+  const done = activeWorkoutSession?.status === 'completed' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
   return (
     <div className="space-y-4 pb-6">
       <section className="session">
@@ -303,7 +304,7 @@ export const WorkoutTab: React.FC = () => {
           </details>
         </div>
         <h1>{effectiveSession?.nome.split('—').at(-1)?.trim() || 'Dia de descanso'}</h1>
-        {effectiveSession ? (
+        {done ? null : effectiveSession ? (
           <p>
             {orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
             {elapsedWorkoutMin !== null && <> · {elapsedWorkoutMin} minutos de treino</>}
@@ -319,10 +320,8 @@ export const WorkoutTab: React.FC = () => {
         {resolvedDay?.incluirCalibracaoRir && (
           <p>Hoje vamos conferir quantas repetições ainda cabem em cada série.</p>
         )}
-        {activeWorkoutSession?.status === 'completed' &&
-          activeWorkoutSession.sessao_id === effectiveSession?.sessao_id &&
-          !showSummary && (
-            <p>Treino concluído em {activeWorkoutSession.tempo_total_treino_min} minutos.</p>
+        {done && !showSummary && (
+            <p>Treino concluído{activeWorkoutSession.tempo_total_treino_min ? ' em ' + activeWorkoutSession.tempo_total_treino_min + (activeWorkoutSession.tempo_total_treino_min === 1 ? ' minuto' : ' minutos') : ''}.</p>
           )}
       </section>
       {showSummary && activeWorkoutSession?.status === 'completed' && (
@@ -437,8 +436,8 @@ export const WorkoutTab: React.FC = () => {
                       onClick={() => handleOpenRunner(prescribed, exec)}
                       className="bay-btn bay-btn-primary"
                     >
-                      <Play size={15} fill="currentColor" />
-                      {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}
+                      {done ? 'Ver séries' : <><Play size={15} fill="currentColor" />
+                      {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}</>}
                     </button>
                   </div>
                   {/* Double Progression Banner */}
@@ -471,7 +470,7 @@ export const WorkoutTab: React.FC = () => {
                       Concluído sem verificar as séries. Você ganhou 10 pontos.
                     </div>
                   )}
-                  {!isDirectDone && completedWorkingCount > 0 && (
+                  {!isDirectDone && completedWorkingCount > 0 && (!done || completedWorkingCount !== prescribed.series_alvo) && (
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-[#D1FAE5] border border-[#111318] text-[#064E3B]">
                       <Sparkles className="w-3.5 h-3.5" />
                       {completedWorkingCount}/{prescribed.series_alvo} séries registradas

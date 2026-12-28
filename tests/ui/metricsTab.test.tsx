@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MetricsTab } from '@/components/tabs/MetricsTab';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
@@ -30,7 +30,7 @@ it('changes the period and exposes missing and recorded daily values in the stor
   expect(sleep.getAllByText('Sem registro')[0]).toBeVisible();
 });
 
-it('selects chart days with the pointer and arrow keys', () => {
+it('reveals daily values on demand with the pointer and arrow keys', async () => {
   useBayGymStore.setState({
     todayIso: '2027-01-04',
     recentSleepLogs: [
@@ -42,9 +42,10 @@ it('selects chart days with the pointer and arrow keys', () => {
   const chart = within(screen.getByRole('group', { name: 'Gráfico diário de média de sono' }));
   const recorded = chart.getByRole('button', { name: '3 de janeiro de 2027 · 7 horas' });
   const missing = chart.getByRole('button', { name: '4 de janeiro de 2027 · Sem registro' });
+  expect(screen.queryByText('03/01 · 7 horas')).not.toBeInTheDocument();
   fireEvent.click(recorded);
   expect(recorded).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByText('03/01 · 7 horas')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('03/01 · 7 horas')).toBeVisible());
   fireEvent.keyDown(recorded, { key: 'ArrowRight' });
   expect(missing).toHaveFocus();
   expect(missing).toHaveAttribute('aria-pressed', 'true');
@@ -52,4 +53,6 @@ it('selects chart days with the pointer and arrow keys', () => {
   const sleepCard = within(screen.getByRole('region', { name: 'Média de sono' }));
   fireEvent.click(sleepCard.getByRole('button', { name: 'Dia anterior' }));
   expect(recorded).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(recorded);
+  await waitFor(() => expect(screen.queryByText('03/01 · 7 horas')).not.toBeInTheDocument());
 });

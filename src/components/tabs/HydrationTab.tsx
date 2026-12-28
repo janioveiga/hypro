@@ -73,7 +73,7 @@ export const HydrationTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="water-screen pb-6">
       {/* Animated Cartoon Liquid Water-Tank Gauge */}
       <section className="bay-card p-4 space-y-3.5" aria-label="Medidor de hidratação de hoje">
         <div className="flex items-start justify-between gap-2">
@@ -221,9 +221,7 @@ export const HydrationTab: React.FC = () => {
       >
         <div className="flex items-center justify-between">
           <h3 className="font-display font-bold text-base">Litros nos últimos 7 dias</h3>
-          <span className="text-[11px] font-bold text-[#525866]">
-            Tracejado indica dia sem registro
-          </span>
+
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 items-end h-32 pt-3">

@@ -448,3 +448,164 @@ body .shell .session {
 body .metrics-grid .metrics-bar-missing {
   border-color: var(--muted-ink);
 }
+
+/* Keep primary tasks adjacent to their progress, with details on demand. */
+.daily-overview,
+.water-screen,
+.cardio-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+body .gb-week > div:first-of-type {
+  margin-bottom: 0;
+}
+body .gb-week footer {
+  padding-top: 14px;
+}
+body .gb-week button[aria-expanded="true"] span {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+body .gb-week button[aria-expanded="false"]:enabled span {
+  box-shadow: 0 0 0 2px var(--tint);
+}
+body
+  .cardio-screen[data-running="true"]
+  > [aria-label="Cronômetro ativo de cardio"] {
+  order: -1;
+}
+body .metrics-grid .metric-plot {
+  padding-top: 14px;
+}
+body .metrics-grid .metric-details {
+  min-height: 40px;
+  padding-top: 6px;
+}
+body .metrics-grid .metric-details::after {
+  content: "+" !important;
+}
+body .metrics-grid [open] .metric-details::after {
+  content: "−" !important;
+}
+body .metrics-grid .metrics-card {
+  align-self: start;
+}
+body .metrics-grid .metrics-card[data-chart="false"] {
+  align-self: stretch;
+}
+body .metrics-grid .metrics-chart-toolbar {
+  padding-top: 5px;
+}
+body .metrics-grid .metric-caption {
+  line-height: 1.5;
+}
+body .water-screen .border-2 {
+  border: 0;
+}
+body .water-screen .border-dashed {
+  border: 1px dashed var(--line);
+}
+body .water-screen .bay-btn {
+  box-shadow: none;
+}
+@media (min-width: 1100px) {
+  body .daily-overview:has(.day-cards) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .daily-overview:has(.day-cards) .gb-focus {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+  .daily-overview:has(.day-cards) :is(.gb-week, .gb-score) {
+    flex: none;
+    width: 100%;
+  }
+  .daily-overview:has(.day-cards) .gb-score svg {
+    width: 74px;
+    height: 74px;
+  }
+  .daily-overview .day-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  body .daily-overview .day-cards button {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 18px;
+    border-radius: 20px;
+  }
+  .daily-overview .day-cards button i {
+    grid-row: span 2;
+  }
+  .daily-overview .day-cards button span {
+    margin: 0;
+    font-size: 0.84rem;
+  }
+  .daily-overview .day-cards button > div {
+    margin: 0;
+    grid-column: 2/-1;
+  }
+  .water-screen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .water-screen > section:first-child {
+    grid-row: span 2;
+    align-self: start;
+  }
+  .water-screen > section:last-child > .space-y-2 {
+    max-height: 245px;
+    overflow-y: auto;
+  }
+  .cardio-screen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .cardio-screen[data-running="true"]
+    > [aria-label="Cronômetro ativo de cardio"] {
+    grid-row: span 2;
+  }
+  .cardio-screen[data-running="false"] > :first-child {
+    grid-column: 1/-1;
+  }
+  .cardio-screen[data-running="false"][data-plan="true"] {
+    grid-template-rows: auto auto 1fr;
+  }
+  .cardio-screen[data-running="false"][data-plan="true"][data-adding="false"]
+    > :nth-child(2) {
+    grid-row: span 2;
+  }
+  .cardio-screen[data-running="false"][data-plan="true"][data-adding="true"]
+    > :nth-child(3) {
+    grid-row: span 2;
+  }
+  .cardio-screen[data-running="false"][data-plan="true"] > :last-child {
+    align-self: stretch;
+  }
+}
+
+body .cardio-screen button[aria-pressed] {
+  border: 0;
+  min-height: 44px;
+}
+body .cardio-screen button[aria-pressed="false"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+body .cardio-screen button[aria-pressed="true"] {
+  background: var(--solid);
+  color: white;
+}
+body .cardio-screen .border-2:not([role="alert"]) {
+  border: 0;
+}
+body .cardio-screen > section:last-child .border {
+  border: 0;
+  border-radius: 12px;
+}

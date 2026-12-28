@@ -296,7 +296,7 @@ body .shell .rail .routine[data-selected="true"] {
     translate: 0 0;
   }
 }
-main[data-view] {
+main[data-view]:not([data-transitioned]) {
   animation: enter-screen var(--motion) var(--curve);
 }
 body .gb-appearance .motion-label {
@@ -669,6 +669,11 @@ body .ai-fields p[role="alert"] {
 :root[data-page-transition]::view-transition {
   pointer-events: none;
 }
+/* Keep the fixed rail above the page snapshot, including in portrait. */
+:root[data-page-transition] .shell > .rail { view-transition-name: gym-nav; }
+::view-transition-group(gym-nav) { z-index: 2; animation: none; }
+::view-transition-old(gym-nav) { display: none; }
+::view-transition-new(gym-nav) { animation: none; mix-blend-mode: normal; }
 ::view-transition-group(gym-page) {
   animation: none;
 }
@@ -680,7 +685,7 @@ body .ai-fields p[role="alert"] {
   animation: page-in var(--motion) var(--curve) both;
 }
 ::view-transition-old(gym-page) {
-  animation: page-out calc(var(--motion) * .72) ease-in-out both;
+  animation: page-out calc(var(--motion) * .52) ease-out both;
 }
 @keyframes page-out {
   to { opacity: 0; translate: calc(-1 * var(--page-shift)) 0; }

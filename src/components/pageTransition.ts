@@ -41,7 +41,13 @@ export function switchPage(from: string, to: string, change: () => void) {
   root.dataset.pageTransition =
     positions.indexOf(to) < positions.indexOf(from) ? "back" : "next";
   try {
-    const transition = document.startViewTransition(() => flushSync(commit));
+    const transition = document.startViewTransition(() => {
+      flushSync(commit);
+      if (sequence === id)
+        document
+          .querySelector("main[data-view]")
+          ?.setAttribute("data-transitioned", "");
+    });
     current = transition;
     void transition.ready.catch(() => {});
     const done = () => {

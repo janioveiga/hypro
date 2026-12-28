@@ -468,3 +468,9 @@ body #root button > .gb-slide { background: var(--selection, var(--solid)); }
 body #root :is(.rail .routine, .session .plans > summary, .energy-row > summary, button[data-model])::after {
   content: none;
 }
+
+body #root :is(.exercise, .exercise-runner) :is(button, summary) > svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+body #root .exercise:has(.gb-options) { position: relative; z-index: 2; overflow: visible; }

@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   Clock,
   Dumbbell,
@@ -479,7 +478,6 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           className="bay-btn bay-btn-soft text-xs px-3"
           aria-label="Voltar para lista de exercícios"
         >
-          <ArrowLeft className="w-4 h-4" />
           Voltar
         </button>
 

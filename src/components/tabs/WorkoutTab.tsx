@@ -1,3 +1,4 @@
+import { Choice } from '@/components/Choice';
 import { motionMs, useMotionOff } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
@@ -5,8 +6,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   Ban,
   CheckCircle2,
   Dumbbell,
@@ -519,28 +518,21 @@ export const WorkoutTab: React.FC = () => {
                         Deixe de {prescribed.rir_alvo_min} a {prescribed.rir_alvo_max} repetições em
                         reserva. Descanse {prescribed.descanso_alvo_seg} segundos entre as séries.
                       </p>
-                      {/* Up / Down Reorder Controls */}
-                      <div className="flex  gap-1 shrink-0">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => handleReorder(prescribed, 'up', exec)}
-                          aria-label={`Mover ${displayName} para cima`}
-                          className="w-9 h-9 rounded-lg border border-slate-300 bg-white flex items-center justify-center disabled:opacity-35"
-                        >
-                          <ArrowUp className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === orderedCards.length - 1}
-                          onClick={() => handleReorder(prescribed, 'down', exec)}
-                          aria-label={`Mover ${displayName} para baixo`}
-                          className="w-9 h-9 rounded-lg border border-slate-300 bg-white flex items-center justify-center disabled:opacity-35"
-                        >
-                          <ArrowDown className="w-4 h-4" />
-                        </button>
-                      </div>
                     </div>
+                    {orderedCards.length > 1 && (
+                      <Choice
+                        aria-label={`Alterar ordem de ${displayName}`}
+                        value=""
+                        onChange={({ target }) => {
+                          if (target.value === 'up' || target.value === 'down')
+                            void handleReorder(prescribed, target.value, exec);
+                        }}
+                      >
+                        <option value="" disabled>Alterar ordem</option>
+                        <option value="up" disabled={idx === 0}>Mover para cima</option>
+                        <option value="down" disabled={idx === orderedCards.length - 1}>Mover para baixo</option>
+                      </Choice>
+                    )}
                     {/* Technical Biomechanics Note + Toggle Objective 3D Viewer */}
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <p className="text-xs text-[#525866]  flex-1">

@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.24",
+    "code": 27,
+    "description": "Exercícios com ícones menores. Em Técnica e opções, use Alterar ordem para mover o exercício."
+  },
+  {
     "version": "2.23",
     "code": 26,
     "description": "Rotina, troca de treino, saldo estimado e visualização 3D sem os sinais de expansão."

@@ -46,7 +46,6 @@ export function DayCards() {
           key={tab}
           onClick={() => {
             s.setActiveTab(tab);
-            document.documentElement.scrollTop = 0;
           }}
         >
           <i>

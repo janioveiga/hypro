@@ -1,3 +1,4 @@
+import { switchPage } from "@/components/pageTransition";
 import {clientFor, decodeConnection, testConnection} from '@/core/ai/provider';
 import type { HistoryEdit } from '@/core/engine/history';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
@@ -725,7 +726,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
   },
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
+  setActiveTab: (tab) => switchPage(get().activeTab, tab, () => set({ activeTab: tab })),
 
   setSelectedAvatar: (id) => {
     persistStoredAvatar(id);

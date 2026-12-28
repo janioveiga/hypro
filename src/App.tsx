@@ -226,7 +226,6 @@ const ActiveAccount: React.FC = () => {
           setMenu(false);
           setExpanded(false);
           state.setActiveTab(id);
-          document.documentElement.scrollTop = 0;
         }}
       >
         {activeTab === id && (

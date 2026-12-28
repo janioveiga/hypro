@@ -1,15 +1,32 @@
-# BayGym — Protocolo Científico de Hipertrofia em Malha Fechada
+# GymBay — Protocolo Científico de Hipertrofia em Malha Fechada
 
-O BayGym registra os treinos e a rotina no próprio aparelho. O protótipo funciona sem chave do Gemini. O Baymax mostra dicas fixas, sem analisar seus registros ou chamar um serviço externo. A revisão periódica pode ser feita por arquivo ou solicitada ao Gemini com uma chave configurada.
+O GymBay registra os treinos e a rotina no próprio aparelho. O protótipo funciona sem chave de IA. O Baymax mostra dicas fixas, sem analisar seus registros ou chamar um serviço externo. A revisão periódica pode ser feita por arquivo ou solicitada ao provedor escolhido com uma chave configurada.
 
 ## Comece sem chave
 
 Use Node.js 22 ou superior. Na pasta do projeto, execute `npm ci` e `npm run dev`. Abra o endereço local exibido e escolha **Explorar o treino de exemplo** para testar com dados fictícios. Para começar, preencha a anamnese ou importe um plano.
 
 - **Sem assistente** permite estimar metas para adultos com a equação de Mifflin–St Jeor e o nível de atividade, ajustar os valores e montar treinos com exercícios, séries e repetições. As estimativas são pontos de partida.
-- **Com assistente** permite solicitar uma proposta ao Gemini e personalizá-la. Não há análise diária automática.
+- **Com assistente** permite solicitar uma proposta ao provedor escolhido e personalizá-la. Não há análise diária automática.
 - **Perfil** permite editar a anamnese, metas e treinos ou sair da conta. Os perfis são locais e separados por dispositivo. Qualquer pessoa com acesso ao aplicativo pode abrir um perfil pelo nome.
 - **Métricas** permite explorar dias individuais em períodos de 7 ou 28 dias.
+
+## Como conectar uma IA
+
+Em **Configurações → Assistente de IA**, escolha o formato e informe o identificador de um modelo disponível na sua conta. Para fotos, selecione um modelo que aceite imagens em **Modelo para refeições**.
+
+| Formato | Destino | Autenticação |
+| --- | --- | --- |
+| Google Gemini | Interactions pelo SDK oficial | Chave do Gemini |
+| Chat Completions | URL completa do provedor, por exemplo `https://api.openai.com/v1/chat/completions` | Bearer |
+| OpenAI Responses | URL completa, por exemplo `https://api.openai.com/v1/responses` | Bearer |
+| Anthropic Messages | URL completa, por exemplo `https://api.anthropic.com/v1/messages` | x-api-key |
+
+Uma API alternativa precisa aceitar um desses formatos, acesso direto pelo aplicativo (CORS), HTTPS e respostas completas em JSON. O modelo precisa comportar o catálogo, o histórico e o esquema do Hipertrofia 2027. A URL não aceita credenciais ou parâmetros. Ao mudar de destino, digite a chave correspondente. O perfil mantém uma conexão por vez.
+
+**Testar conexão** envia só um exemplo sintético ao modelo de planejamento e consome cota. Verifica o formato JSON e a versão 1.1.0. A geração real verifica o plano localmente, inclusive catálogo, versão e bloqueios. Se o JSON do plano for incompatível, o aplicativo pode solicitar até duas correções. Use **Salvar conexão** para persistir. O teste de conexão não gera um plano nem avalia a visão por imagem.
+
+Confira as políticas do provedor antes de enviar dados de saúde. A geração envia a anamnese sem o campo de nome, a revisão envia o plano e o resumo do período e a estimativa envia o texto ou a imagem da refeição. A sincronização manual envia pendências ao provedor ativo. O Gemini e Responses recebem `store: false`, assim como o Chat Completions da OpenAI. A retenção efetiva depende do provedor. A chave e a URL ficam fora da exportação. A criação e a revisão por arquivo continuam disponíveis.
 
 ## Como revisar seu plano na aba Protocolo
 
@@ -18,7 +35,7 @@ Use Node.js 22 ou superior. Na pasta do projeto, execute `npm ci` e `npm run dev
 3. **Peça uma nova versão.** Use a skill `revisao_20_dias` do repositório de protocolo com o resumo exportado. Na aba há uma sugestão de pedido. Salve o plano completo devolvido como `plano_ativo.json`, no esquema 1.1.0, com a versão atual acrescida de uma unidade. O aplicativo também aceita um objeto com o campo `plano_ativo` e, opcionalmente, `relatorio_tecnico_markdown` e `resumo_diferencas_markdown`.
 4. **Confira as mudanças.** Toque em **Importar plano atualizado**, escolha o arquivo e compare a proposta. Encerre o treino e os cronômetros antes de confirmar. O aplicativo guarda os planos anteriores e mantém os registros. Se faltarem pesagens suficientes, a meta de calorias precisa permanecer igual.
 
-A exportação e a importação são locais. A chave do Gemini fica fora dos dois arquivos. Apenas ações opcionais, como estimar uma refeição com o Gemini ou gerar um plano por ele, podem consumir sua cota.
+A exportação e a importação são locais. A chave de IA fica fora dos dois arquivos. Apenas ações opcionais, como estimar uma refeição com o assistente ou gerar um plano por ele, podem consumir sua cota.
 
 ---
 
@@ -31,7 +48,7 @@ A exportação e a importação são locais. A chave do Gemini fica fora dos doi
 - **Nove áreas de acompanhamento**
   1. **Treino:** reordenação, visualização 3D `.glb` objetiva + mapa anatômico fallback, **`Iniciar`** (fluxo guiado com aquecimentos calculados, séries puladas/extras, timer de execução e **timer de descanso imediato** contando o tempo de preenchimento e ultrapassável), **`Concluir Direto`** (XP mínimo + `volume_nao_verificado`), **`Trocar só hoje`** (catálogo fechado ≤ 50 exercícios) e **`Desativar/Reativar`**.
   2. **Cardio:** cards prescritos, timer pausável/prolongável baseado em timestamp, **Cardio Alternativo** e inferência automática de `relacao_treino`.
-  3. **Alimentação:** Calorias, Proteína, Carboidratos, Gorduras e **Fibras** em 3 velocidades (**Foto via Gemini Vision + fila offline**, **Texto Natural**, **Manual / Favoritos / Copiar de Ontem**).
+  3. **Alimentação:** Calorias, Proteína, Carboidratos, Gorduras e **Fibras** em 3 velocidades (**Foto via IA + fila offline**, **Texto Natural**, **Manual / Favoritos / Copiar de Ontem**).
   4. **Hidratação:** tanque animado vs. `hidratacao_meta_ml`, adição por copos ou estimativa do fim do dia e gráfico de 7 dias.
   5. **Sono:** horas estimadas vs. meta + qualidade `1–5` + tendência de 7 dias.
   6. **Autoavaliação & Histórico:** fadiga diária `1–5` com âncoras fixas, `nota_excecao`, check de **Creatina Monohidratada** (único suplemento), peso/cintura **opcionais**, histórico completo destacando **itens não preenchidos (*missing data*)** e evolução de armadura **Operação Big Hero**.
@@ -39,7 +56,7 @@ A exportação e a importação são locais. A chave do Gemini fica fora dos doi
   8. **Protocolo** permite exportar uma cópia completa, gerar o resumo do período para o agente e aplicar uma atualização manual após conferência.
   9. **Perfil** reúne a anamnese, as metas e a troca de conta.
 - **Gemini opcional** com `@google/genai` e `store: false`. O modelo para criação ou replanejamento sob demanda é `gemini-4-neon` por padrão. Para estimar refeições por foto ou texto, o padrão é `gemini-helium`.
-- **Backup Local 100% Portátil:** Exportar e Importar `baygym-backup-YYYY-MM-DD.json` em 1 toque (a chave da API Gemini fica isolada no Keystore e **nunca** é exportada).
+- **Backup Local 100% Portátil:** Exportar e Importar `baygym-backup-YYYY-MM-DD.json` em 1 toque (no Android, a chave de IA fica isolada no Keystore e **nunca** é exportada).
 
 ---
 
@@ -49,7 +66,7 @@ Em Linux x86_64, a instalação opcional das ferramentas de desenvolvimento usa 
 
 Consulte o [plano de desenvolvimento](docs/superpowers/plans/baygym-next.md). A primeira execução usa `./scripts/bootstrap-dev-env.sh`. Nas seguintes, `./scripts/check-compact.sh` guarda os registros completos localmente e imprime os resultados e as falhas. Para verificar o acesso sem rede, use a versão de produção em `npm run preview` no localhost e aguarde a instalação do service worker antes de desconectar. O servidor de desenvolvimento não ativa o cache.
 
-No Android a chave do Gemini é protegida pelo Android Keystore. No navegador a chave fica no armazenamento local do perfil, fora do banco de treinos e dos arquivos de backup. Use um perfil privado em aparelho de confiança.
+No Android a chave de IA é protegida pelo Android Keystore. No navegador a chave fica no armazenamento local do perfil, fora do banco de treinos e dos arquivos de backup. Use um perfil privado em aparelho de confiança.
 
 ```bash
 npm install

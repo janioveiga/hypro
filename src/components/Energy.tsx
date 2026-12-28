@@ -98,9 +98,15 @@ function EnergyRow({
           </span>
           {day && (
             <span className="energy-line energy-caption">
-              <span>Consumidas {amount(day.meals)}</span>
-              <span>Gastas {amount(day.spent)}</span>
-              {day.basal === null && <span>Sem gasto basal</span>}
+              {today && day.basal !== null ? <>
+                <span>Consumo <b>{amount(day.meals)}</b></span>
+                <span>Gasto basal <b>{amount(day.basal)}</b></span>
+                <span>Atividades <b>{amount(day.needsWeight ? null : (day.workout ?? 0) + (day.cardio ?? 0))}</b></span>
+              </> : <>
+                <span>Consumidas {amount(day.meals)}</span>
+                <span>Gastas {amount(day.spent)}</span>
+                {day.basal === null && <span>Sem gasto basal</span>}
+              </>}
             </span>
           )}
         </span>
@@ -109,8 +115,8 @@ function EnergyRow({
       {day && (
         <dl className="energy-breakdown">
           <div>
-            <dt>Refeições</dt>
-            <dd>{amount(day.meals)}</dd>
+            <dt>{today && day.basal !== null ? 'Gasto total' : 'Refeições'}</dt>
+            <dd>{amount(today && day.basal !== null ? day.spent : day.meals)}</dd>
           </div>
           <div>
             <dt>Gasto basal</dt>

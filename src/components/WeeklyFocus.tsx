@@ -1,6 +1,6 @@
 import { Expand } from "./Expand";
 import { useState } from "react";
-import { Check, Circle, CircleCheck, CalendarCheck } from "lucide-react";
+import { Check, Circle, CircleCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import { weeklyFocus } from "@/core/engine/focus";
 import { useBayGymStore } from "@/state/useBayGymStore";
@@ -14,31 +14,33 @@ export function WeeklyFocus() {
   return (
     <section className="gb-focus bay-card" aria-label="Foco da semana">
       <div className="gb-score">
+        <div className="focus-ring">
         <svg width="108" height="108" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="49" fill="var(--tint)" />
+          <circle cx="50" cy="50" r="43" fill="none" strokeWidth="10" stroke="var(--tint)" />
           <motion.circle
             cx="50"
             cy="50"
-            r="25"
+            r="43"
             fill="none"
             stroke="var(--brand)"
-            strokeWidth="50"
+            strokeWidth="10" strokeLinecap="round"
             transform="rotate(-90 50 50)"
             initial={{ pathLength: 0 }}
             animate={{ pathLength: average ?? 0 }}
           />
         </svg>
-        <div>
-          <h2>Foco da semana</h2>
+
           <strong aria-live="polite">
             {average === null ? "—" : Math.round(average * 100) + "%"}
           </strong>
         </div>
+        <div className="focus-title">
+          <h2>Foco da semana</h2>
+          <p>Dias com pelo menos 80% do protocolo</p>
+        </div>
       </div>
       <div className="gb-week">
-        <p>
-          <CalendarCheck size={19} /> Dias com pelo menos 80% do protocolo
-        </p>
+
         <div>
           {days.map((d, i) => (
             <button

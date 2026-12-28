@@ -53,7 +53,7 @@ export function DayCards() {
           </i>
           <b>{label}</b>
           <span>
-            {value == null ? 'Sem registro' : fmt(value) + ' de ' + fmt(goal) + ' ' + unit}
+            {value == null ? 'Sem registro' : <><strong>{fmt(value)}</strong> de {fmt(goal)} <span className="habit-unit">{unit}</span></>}
           </span>
           <div>
             <div

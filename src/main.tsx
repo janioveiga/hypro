@@ -24,3 +24,4 @@ if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in 
     console.warn('O navegador não conseguiu preparar o acesso sem internet.');
   });
 }
+import '@/styles/home-preview.css';

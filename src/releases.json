@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.14",
+    "code": 17,
+    "description": "Prévia da tela Hoje com foco semanal em anel, resumo de calorias e grade responsiva."
+  },
+  {
     "version": "2.13",
     "code": 16,
     "description": "O contador de calorias pode ser ocultado em Configurações, sem apagar os registros do perfil."

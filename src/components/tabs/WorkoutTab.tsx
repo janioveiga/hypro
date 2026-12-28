@@ -290,7 +290,21 @@ export const WorkoutTab: React.FC = () => {
   const done = activeWorkoutSession?.status === 'completed' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
   return (
     <div className="space-y-4 pb-6">
-      <section className="session">
+      <section className="session" data-finished={done}>
+        <div className="session-art" aria-hidden="true">
+          <svg viewBox="0 0 340 154" fill="none">
+            <g stroke="currentColor" opacity=".12" strokeWidth="1.5">
+              {[0,1,2,3,4,5,6,7,8].map(i=><path key={i} d="M 0 170 Q 94 160 142 78 T 345 -20" transform={`translate(${i*11-45} ${i*7})`} />)}
+            </g>
+            <g transform="translate(200 76) rotate(-34)" fill="currentColor">
+              <rect opacity=".18" x="-96" y="-8" width="192" height="16" rx="8"/>
+              {[-1,1].map(side => <g key={side} transform={`scale(${side} 1)`}>
+                <rect opacity=".22" x="39" y="-49" width="23" height="98" rx="9"/>
+                <rect opacity=".28" x="66" y="-35" width="17" height="70" rx="8"/>
+              </g>)}
+            </g>
+          </svg>
+        </div>
         <div className="flex items-center justify-between gap-2">
           <span className="eyebrow">Semana {resolvedDay?.weekNumber ?? 1}</span>
           <details className="plans">

@@ -71,3 +71,12 @@ it('documents all flags and keeps them out of the simple archive', async () => {
   await validateAndImportBackupJson(db, full);
   expect(readSettings().monitoring).toEqual({ ...defaults, water: false });
 });
+
+it('merges individual preferences and only removes omitted ones on replacement', async () => {
+  localStorage.setItem(keys.monitoring, JSON.stringify({waterToday:false,sleepToday:false}));
+  const incoming = {monitoring:{sleepToday:true}};
+  await restoreSettings(incoming,false,async () => {});
+  expect(readSettings().monitoring).toEqual({waterToday:false,sleepToday:true});
+  await restoreSettings(incoming,true,async () => {});
+  expect(readSettings().monitoring).toEqual(incoming.monitoring);
+});

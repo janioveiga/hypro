@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.97",
+    "code": 100,
+    "description": "Mostra a meta da série selecionada e preserva preferências ausentes ao mesclar cópias"
+  },
+  {
     "version": "2.96",
     "code": 99,
     "description": "Oferece seleção direta em Métricas e restauração dos indicadores sem apagar registros"

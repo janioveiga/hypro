@@ -543,16 +543,18 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             )}
           </div>
           <span className="bay-pill bg-[#EEF1F8] text-[#111318] shrink-0">
-            {execution.prescribed_sets}× {execution.prescribed_reps_min}–{execution.prescribed_reps_max}
+            {target ? target.reps_alvo + ' repetições' :
+              <>{execution.prescribed_sets}× {execution.prescribed_reps_min}–{execution.prescribed_reps_max}</>}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
           <span className="bay-pill bg-white">
-            {execution.prescribed_rir_min} a {execution.prescribed_rir_max} repetições em reserva
+            {target ? target.rir_alvo : execution.prescribed_rir_min + ' a ' + execution.prescribed_rir_max}
+            {target?.rir_alvo === 1 ? ' repetição em reserva' : ' repetições em reserva'}
           </span>
           <span className="bay-pill bg-white">
-            Descanso de {prescribed.descanso_min_seg != null && prescribed.descanso_max_seg != null ? `${prescribed.descanso_min_seg} a ${prescribed.descanso_max_seg}` : execution.prescribed_rest_seg} segundos
+            Descanso de {target ? target.descanso_seg : prescribed.descanso_min_seg != null && prescribed.descanso_max_seg != null ? `${prescribed.descanso_min_seg} a ${prescribed.descanso_max_seg}` : execution.prescribed_rest_seg} segundos
           </span>
           {!prescribed.series_personalizadas && incluirCalibracaoRir &&
             Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
@@ -868,7 +870,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             {currentSlot.tipo !== 'aquecimento' && (
               <fieldset className="space-y-1.5">
                 <legend className="text-xs font-bold">
-                  Repetições em reserva · Meta de {proximityTarget.rirMin} a {proximityTarget.rirMax}
+                  Repetições em reserva · Meta de {proximityTarget.rirMin === proximityTarget.rirMax
+                    ? proximityTarget.rirMin : proximityTarget.rirMin + ' a ' + proximityTarget.rirMax}
                 </legend>
                 <div className="grid grid-cols-6 gap-1.5">
                   {[0, 1, 2, 3, 4, 5].map((val) => {

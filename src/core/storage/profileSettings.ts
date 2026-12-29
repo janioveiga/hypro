@@ -131,7 +131,14 @@ export async function restoreSettings(
   }
   try {
     for (const key of Object.keys(keys) as (keyof typeof keys)[]) {
-      const v = settings[key];
+      let v = settings[key];
+      if (!replace && key === 'monitoring' && settings.monitoring) {
+        const raw = localStorage.getItem(keys.monitoring);
+        if (raw) {
+          const local: unknown = JSON.parse(raw);
+          if (isMonitoring(local)) v = { ...local, ...settings.monitoring };
+        }
+      }
       if (v !== undefined)
         put(keys[key], typeof v === "string" ? v : JSON.stringify(v));
       else if (replace) put(keys[key], null);

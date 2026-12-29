@@ -15,7 +15,8 @@ function fromDefaults(ex: PrescribedExercise): IndividualSet {
     reps_alvo: ex.reps_alvo_min,
     rir_alvo: Math.min(5, ex.rir_alvo_min),
     carga_alvo_kg: null,
-    descanso_seg: ex.descanso_alvo_seg,
+    descanso_seg: Math.round(((ex.descanso_min_seg ?? ex.descanso_alvo_seg) +
+      (ex.descanso_max_seg ?? ex.descanso_alvo_seg)) / 2),
   };
 }
 

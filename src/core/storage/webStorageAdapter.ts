@@ -306,14 +306,19 @@ export class WebHyproRepository implements HyproRepository {
     });
   }
 
-  async saveExerciseExecution(execution: ExerciseExecutionLog): Promise<void> {
+  async saveExerciseExecution(execution: ExerciseExecutionLog, endTimer?: { rest?: SetLog }): Promise<void> {
     await this.ensureLoaded();
-    this.memorySnapshot.exercise_executions = upsertByKey(
-      this.memorySnapshot.exercise_executions,
-      structuredClone(execution),
-      (e) => e.id
-    );
-    await this.persist();
+    await this.queueWrite(async () => {
+      const current = this.memorySnapshot;
+      const exercises = upsertByKey(current.exercise_executions, structuredClone(execution), e => e.id);
+      const changes = {
+        exercise_executions: exercises,
+        ...(endTimer && { active_timer: null }),
+        ...(endTimer?.rest && { set_logs: upsertByKey(current.set_logs, structuredClone(endTimer.rest), s => s.id) }),
+      };
+      await this.writeSnapshot({ ...current, ...changes });
+      Object.assign(current, changes);
+    });
   }
 
   async getExerciseExecutionsBySession(sessionId: string): Promise<ExerciseExecutionLog[]> {

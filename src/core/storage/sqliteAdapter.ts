@@ -343,12 +343,21 @@ export class SqliteHyproRepository implements HyproRepository {
     })), true);
   }
 
-  async saveExerciseExecution(execution: ExerciseExecutionLog): Promise<void> {
+  async saveExerciseExecution(execution: ExerciseExecutionLog, endTimer?: { rest?: SetLog }): Promise<void> {
     const db = await this.getDb();
-    await db.run(
-      'INSERT OR REPLACE INTO exercise_executions (id, session_id, ordem_executada, payload_json) VALUES (?, ?, ?, ?)',
-      [execution.id, execution.session_id, execution.ordem_executada, JSON.stringify(execution)]
-    );
+    const statement = 'INSERT OR REPLACE INTO exercise_executions (id, session_id, ordem_executada, payload_json) VALUES (?, ?, ?, ?)';
+    const values = [execution.id, execution.session_id, execution.ordem_executada, JSON.stringify(execution)];
+    if (!endTimer) {
+      await db.run(statement, values);
+      return;
+    }
+    const batch: capSQLiteSet[] = [{ statement, values }];
+    if (endTimer.rest) batch.push({
+      statement: 'UPDATE set_logs SET payload_json = ? WHERE id = ? AND exercise_execution_id = ?',
+      values: [JSON.stringify(endTimer.rest), endTimer.rest.id, execution.id],
+    });
+    batch.push({ statement: 'DELETE FROM active_timers WHERE id = ?', values: ['active'] });
+    await db.executeSet(batch, true);
   }
 
   async getExerciseExecutionsBySession(sessionId: string): Promise<ExerciseExecutionLog[]> {

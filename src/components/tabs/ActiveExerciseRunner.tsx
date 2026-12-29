@@ -3,7 +3,7 @@ import { useVisibleClock } from '../useVisibleClock';
 import {Expand} from '@/components/Expand';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { timing, useMotionOff } from '@/components/movement';
+import { motionMs, timing, useMotionOff } from '@/components/movement';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -231,6 +231,17 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   );
   const timerTransition = useRef(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const confirmation = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!confirmEnd) return;
+    const timeout = window.setTimeout(() => {
+      const panel = confirmation.current;
+      if (!panel) return;
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView?.({ block: 'center', behavior: simple ? 'instant' : 'smooth' });
+    }, motionMs('expand'));
+    return () => window.clearTimeout(timeout);
+  }, [confirmEnd, simple]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const formId = React.useId();
@@ -1022,7 +1033,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             Encerrar exercício
           </button>
           <Expand>{confirmEnd && (
-            <div className="bay-card p-4 space-y-3">
+            <div ref={confirmation} role="group" aria-label="Confirmar encerramento" tabIndex={-1} className="bay-card p-4 space-y-3">
               <p className="text-sm">
                 Esta série ainda não foi salva. As séries já registradas serão mantidas.
               </p>

@@ -109,7 +109,7 @@ export interface HyproRepository {
 
   // 6. Exercise Executions
   saveExerciseOrder(rows: ExerciseExecutionLog[]): Promise<void>;
-  saveExerciseExecution(execution: ExerciseExecutionLog): Promise<void>;
+  saveExerciseExecution(execution: ExerciseExecutionLog, endTimer?: { rest?: SetLog }): Promise<void>;
   getExerciseExecutionsBySession(sessionId: string): Promise<ExerciseExecutionLog[]>;
   getAllExerciseExecutions(): Promise<ExerciseExecutionLog[]>;
 

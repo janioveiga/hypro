@@ -1200,19 +1200,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const timer = state.activeTimer;
     const prefix = executionId + ':';
     const ownsTimer = timer && timer.kind !== 'cardio' && timer.ref_id.startsWith(prefix);
+    let rest: SetLog | undefined;
     if (ownsTimer && timer.kind === 'workout_rest') {
       const index = Number(timer.ref_id.slice(prefix.length));
-      const saved = sets.find((item) => item.set_index === index);
-      if (saved && saved.status_serie !== 'pulada') {
-        await state.logSet({
-          ...saved,
-          descanso_real_seg: computeElapsedTimerSec(timer, now).elapsedSec,
-        }, {
-          rirMin: execution.prescribed_rir_min,
-          rirMax: execution.prescribed_rir_max,
-          restSeg: execution.prescribed_rest_seg,
-        });
-      }
+      const saved = sets.find(item => item.set_index === index);
+      if (saved && saved.status_serie !== 'pulada')
+        rest = { ...saved, descanso_real_seg: computeElapsedTimerSec(timer, now).elapsedSec };
     }
 
     const updated: ExerciseExecutionLog = {
@@ -1222,13 +1215,16 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         registrado_em: now,
       },
     };
-    await getRepo().saveExerciseExecution(updated);
-    if (ownsTimer && get().activeTimer === timer) await state.clearActiveTimer();
+    // A failed finish must leave the running timer and previous rest intact.
+    await getRepo().saveExerciseExecution(updated, ownsTimer ? { rest } : undefined);
     set((latest) => ({
+      ...(ownsTimer && latest.activeTimer === timer && { activeTimer: null }),
+      ...(rest && { setLogs: latest.setLogs.map(row => row.id === rest.id ? rest : row) }),
       exerciseExecutions: latest.exerciseExecutions.map((e) => e.id === executionId ? updated : e),
       activeExerciseExecutionId: latest.activeExerciseExecutionId === executionId
         ? null : latest.activeExerciseExecutionId,
     }));
+    if (ownsTimer) await cancelRestEndNotification();
     await triggerBayHaptic('medium');
   },
 

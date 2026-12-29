@@ -1,3 +1,4 @@
+import {openTestDatabase} from '../storage/sqliteHarness';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
@@ -112,7 +113,7 @@ it('keeps the series and rest timer available if saving the exercise fails', asy
   expect(screen.getByRole('alert')).toBeInTheDocument();
   expect(store().activeExerciseExecutionId).toBe(saved.exercise_execution_id);
   expect((await repo.getActiveTimer())?.kind).toBe('workout_rest');
-  expect((await repo.getAllSetLogs())[0].id).toBe(saved.id);
+  expect((await repo.getAllSetLogs())[0]).toEqual(saved);
   await click('Encerrar exercício');
   expect(store().activeExerciseExecutionId).toBeNull();
   expect(await repo.getActiveTimer()).toBeNull();
@@ -131,4 +132,32 @@ it('does not count skipped, extra or warm-up entries as prescribed working sets'
   await click('Encerrar exercício');
   expect((await repo.getAllExerciseExecutions())[0].encerramento?.tipo).toBe('antecipado');
   expect(await repo.getAllSetLogs()).toHaveLength(3);
+});
+
+it('rolls back the exercise and rest if SQLite fails while clearing the timer', async () => {
+  const database = openTestDatabase(':memory:');
+  try {
+    await database.repo.replaceAllData(await repo.exportSnapshot());
+    setBayGymRepositoryForTesting(database.repo);
+    render(<WorkoutTab />);
+    await click(/^Série 1 /);
+    await click('Iniciar série');
+    await click('Finalizar série e iniciar descanso');
+    await click('Salvar Série 1');
+    vi.setSystemTime(new Date('2027-01-04T14:00:23Z'));
+    const before = await database.repo.exportSnapshot();
+    database.exec("CREATE TRIGGER fail_clear BEFORE DELETE ON active_timers BEGIN SELECT RAISE(ABORT, 'test'); END");
+    await click('Encerrar exercício');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(await database.repo.exportSnapshot()).toEqual(before);
+    expect(store().activeTimer).toEqual(before.active_timer);
+    database.exec('DROP TRIGGER fail_clear');
+    await click('Encerrar exercício');
+    expect(await database.repo.getActiveTimer()).toBeNull();
+    expect((await database.repo.getAllSetLogs())[0].descanso_real_seg).toBe(23);
+    expect(store().setLogs).toEqual(await database.repo.getAllSetLogs());
+    expect(store().activeExerciseExecutionId).toBeNull();
+  } finally {
+    database.close();
+  }
 });

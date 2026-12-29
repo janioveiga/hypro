@@ -29,5 +29,5 @@ export function openTestDatabase(path: string) {
       },
     }),
   );
-  return { repo, close: () => db.close() };
+  return { repo, exec: (sql: string) => db.exec(sql), close: () => db.close() };
 }

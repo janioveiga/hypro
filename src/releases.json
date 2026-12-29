@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.61",
+    "code": 64,
+    "description": "Salva o encerramento e o descanso juntos e mostra a confirmação na tela"
+  },
+  {
     "version": "2.60",
     "code": 63,
     "description": "Evita treinos duplicados ao iniciar, recupera a sessão selecionada e mantém o exercício visível ao voltar"

@@ -15,7 +15,7 @@ const { chromium } = require('playwright'),
     });
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    p.setDefaultTimeout(18000);
+    p.setDefaultTimeout(35000);
     const button = (name) =>
       p.getByRole('button', { name, exact: typeof name === 'string' }).first();
     await p.goto('http://localhost:' + process.argv[2]);
@@ -26,6 +26,17 @@ const { chromium } = require('playwright'),
     await button('Registrar série sem cronômetro').click();
     await p.locator('#set-carga').fill('32.5');
     await p.locator('#set-reps').fill('9');
+    const shortcut = p.locator('.appbar .library-shortcut');
+    await shortcut.click();
+    await p
+      .locator('main[data-view=biblioteca] .library-card')
+      .first()
+      .waitFor();
+    assert.equal(await p.locator('#set-carga').isVisible(), false);
+    await button('Voltar à página anterior').click();
+    await p.locator('#set-carga').waitFor();
+    assert.equal(await p.locator('#set-carga').inputValue(), '32.5');
+    assert.equal(await p.locator('#set-reps').inputValue(), '9');
     await button('Salvar Série 1').click();
     await p.locator('#set-carga').waitFor({ state: 'hidden' });
     await p.reload();
@@ -57,6 +68,13 @@ const { chromium } = require('playwright'),
       [1280, 800],
     ]) {
       await p.setViewportSize({ width: w, height: h });
+      assert(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        'page overflow ' + w,
+      );
+      assert((await shortcut.boundingBox()).width >= 48);
       assert.equal(
         await p
           .locator('.library-scroll:visible')

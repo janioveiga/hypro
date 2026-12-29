@@ -566,3 +566,15 @@ body :is(.exercise-list > article, .exercise-runner, .flyout, .gb-options, .shad
     .origin-left, .water-screen div, .gb-week > div, .gb-week footer) {
   transition-property: color, background-color, box-shadow;
 }
+
+body #root .appbar .library-shortcut[aria-current="page"] {
+  background: var(--solid);
+  color: white;
+}
+body #root .appbar .library-shortcut[aria-current="page"] svg {color:inherit}
+body .shell.gymbay .appbar {flex-wrap:wrap}
+@media(max-width:399px) {
+  body .shell.gymbay .appbar {gap:4px}
+  body .shell.gymbay .appbar .profile {gap:4px}
+  body .shell.gymbay .appbar .profile small i {width:26px}
+}

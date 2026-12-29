@@ -309,6 +309,22 @@ const ActiveAccount: React.FC = () => {
           </span>
         </button>
         <button
+          type="button"
+          className="library-shortcut"
+          aria-label="Biblioteca de exercícios"
+          title="Biblioteca de exercícios"
+          aria-current={inLibrary ? "page" : undefined}
+          onPointerDown={tabs.biblioteca.preload}
+          onFocus={tabs.biblioteca.preload}
+          onClick={() => {
+            setMenu(false);
+            setExpanded(false);
+            state.setActiveTab(inLibrary ? baseTab : "biblioteca");
+          }}
+        >
+          <BookOpen size={21} aria-hidden />
+        </button>
+        <button
           aria-label="Abrir revisão científica"
           className={state.reviewDue ? "due" : ""}
           onClick={() => state.setReviewOpen(true)}

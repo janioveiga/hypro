@@ -56,21 +56,35 @@ const SettingsDrawer = lazy(() =>
     default: m.SettingsDrawer,
   })),
 );
+// Resolve a local chunk as soon as navigation is intended. A cancelled
+// gesture only warms the module cache and never changes the current tab.
+function deferredTab(load: () => Promise<{default:React.ComponentType}>) {
+  let pending: ReturnType<typeof load> | undefined;
+  const read = () => pending ??= load().catch(error => {
+    pending = undefined;
+    throw error;
+  });
+  return {
+    view: lazy(read),
+    preload: () => { void read().catch(() => {}); },
+  };
+}
+
 const tabs: Record<
   BayGymTabId,
-  { label: string; icon: LucideIcon; view: React.ComponentType }
+  { label: string; icon: LucideIcon; view: React.ComponentType; preload?: () => void }
 > = {
   historico: {
     label: "Treinos",
     icon: History,
-    view: lazy(() => import("@/components/tabs/HistoryTab")),
+    ...deferredTab(() => import("@/components/tabs/HistoryTab")),
   },
   perfil: { label: "Perfil", icon: UserRound, view: OnboardingFlow },
   treino: { label: "Hoje", icon: Dumbbell, view: WorkoutTab },
   cardio: {
     label: "Cardio",
     icon: Activity,
-    view: lazy(() =>
+    ...deferredTab(() =>
       import("@/components/tabs/CardioTab").then((m) => ({
         default: m.CardioTab,
       })),
@@ -79,7 +93,7 @@ const tabs: Record<
   macros: {
     label: "Alimentação",
     icon: Utensils,
-    view: lazy(() =>
+    ...deferredTab(() =>
       import("@/components/tabs/MacrosTab").then((m) => ({
         default: m.MacrosTab,
       })),
@@ -88,7 +102,7 @@ const tabs: Record<
   agua: {
     label: "Água",
     icon: Droplets,
-    view: lazy(() =>
+    ...deferredTab(() =>
       import("@/components/tabs/HydrationTab").then((m) => ({
         default: m.HydrationTab,
       })),
@@ -97,7 +111,7 @@ const tabs: Record<
   sono: {
     label: "Sono",
     icon: Moon,
-    view: lazy(() =>
+    ...deferredTab(() =>
       import("@/components/tabs/SleepTab").then((m) => ({
         default: m.SleepTab,
       })),
@@ -106,7 +120,7 @@ const tabs: Record<
   checkin: {
     label: "Autoavaliação",
     icon: ClipboardCheck,
-    view: lazy(() =>
+    ...deferredTab(() =>
       import("@/components/tabs/SelfAssessmentTab").then((m) => ({
         default: m.SelfAssessmentTab,
       })),
@@ -115,7 +129,7 @@ const tabs: Record<
   protocolo: {
     label: "Protocolo",
     icon: FileJson,
-    view: lazy(() =>
+    ...deferredTab(() =>
       import("@/components/tabs/ProtocolTab").then((m) => ({
         default: m.ProtocolTab,
       })),
@@ -137,6 +151,13 @@ const tips = [
   "Respeite o descanso entre as séries.",
   "Registre as repetições logo depois de cada série.",
 ];
+
+// Opening a menu or toggling the assistant must not rebuild the entire
+// route. The screen still subscribes directly to its own store changes.
+const TabContent = React.memo(function TabContent({id}:{id: BayGymTabId}) {
+  const View = tabs[id].view;
+  return <View />;
+});
 
 export const App: React.FC = () => {
   const level = useMotionLevel();
@@ -222,15 +243,17 @@ const ActiveAccount: React.FC = () => {
     );
 
   const { level, progressPct } = computeLevelFromXp(gamification.total_xp);
-  const View = tabs[activeTab].view;
+
   function link(id: BayGymTabId) {
-    const { label, icon: Icon } = tabs[id];
+    const { label, icon: Icon, preload } = tabs[id];
     return (
       <button
         key={id}
         type="button"
         aria-label={label}
         title={label}
+        onPointerDown={preload}
+        onFocus={preload}
         aria-current={activeTab === id ? "page" : undefined}
         onClick={() => {
           setMenu(false);
@@ -394,7 +417,7 @@ const ActiveAccount: React.FC = () => {
             )}
           </AnimatePresence>
           <Suspense fallback={<p role="status">Carregando…</p>}>
-            <View />
+            <TabContent id={activeTab} />
           </Suspense>
       </main>
       <Suspense fallback={null}>

@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.36",
+    "code": 39,
+    "description": "Antecipa abas ao toque e evita remontar o conteúdo ao abrir menus"
+  },
+  {
     "version": "2.35",
     "code": 38,
     "description": "Reutiliza o histórico em memória para calcular cargas após salvar ou editar séries"

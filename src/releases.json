@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.99",
+    "code": 102,
+    "description": "Valida cadastro, prescrição, monitoramento e cópia completa em seis tamanhos de tela"
+  },
+  {
     "version": "2.98",
     "code": 101,
     "description": "Verifica a edição de séries e a preservação do plano anterior"

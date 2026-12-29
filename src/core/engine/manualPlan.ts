@@ -155,6 +155,16 @@ export function finalizeManualPlan(draft: PlanoAtivo): PlanoAtivo {
   for (const session of sessions) {
     session.exercicios.forEach((exercise, index) => {
       exercise.ordem = index + 1;
+      const rows = exercise.series_personalizadas;
+      if (rows?.length) {
+        exercise.series_validas_base = rows.length;
+        exercise.reps_alvo_min = Math.min(...rows.map(row => row.reps_alvo));
+        exercise.reps_alvo_max = Math.max(...rows.map(row => row.reps_alvo));
+        exercise.rir_alvo_min = Math.min(...rows.map(row => row.rir_alvo));
+        exercise.rir_alvo_max = Math.max(...rows.map(row => row.rir_alvo));
+        exercise.descanso_min_seg = Math.min(...rows.map(row => row.descanso_seg));
+        exercise.descanso_max_seg = Math.max(...rows.map(row => row.descanso_seg));
+      }
       const { min, max } = getManualRestRange(exercise);
       if (!Number.isInteger(min) || !Number.isInteger(max) || min < 30 || max < min) {
         throw new Error(`Informe um descanso válido para ${exercise.nome}. Use pelo menos 30 segundos e mantenha o máximo igual ou acima do mínimo.`);

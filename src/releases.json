@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.92",
+    "code": 95,
+    "description": "Permite montar séries individuais com carga opcional, repetições, reserva e descanso"
+  },
+  {
     "version": "2.91",
     "code": 94,
     "description": "Valida metas individuais e identifica séries válidas, drop sets e séries até a falha no histórico"

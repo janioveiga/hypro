@@ -1,3 +1,4 @@
+import { SeriesEditor } from './SeriesEditor';
 import {Choice} from '@/components/Choice';
 import { useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
@@ -206,6 +207,7 @@ export function PlanEditor({
                             <Trash2 size={16} />
                           </button>
                         </div>
+                        {!exercise.series_personalizadas && <>
                         <div className="grid grid-cols-3 gap-2 items-end">
                           {(
                             [
@@ -238,6 +240,8 @@ export function PlanEditor({
                               })} />
                           ))}
                         </div>
+                        </>}
+                        <SeriesEditor exercise={exercise} update={edit => updateSession(session.sessao_id, session => edit(session.exercicios[index]))}/>
                       </div>
                     ))}
                     <label className="block space-y-1 text-sm font-semibold">

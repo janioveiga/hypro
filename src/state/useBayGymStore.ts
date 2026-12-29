@@ -1014,6 +1014,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
       const saved = await repo.getPlanVersions();
       const active = saved.find(p=>p.is_active);
+      if (active && (active.id !== get().planVersions.find(r=>r.is_active)?.id ||
+          get().activeWorkoutSession?.status==='in_progress' || get().activeTimer))
+        throw Error('O plano mudou ou há um treino em andamento. Confira os dados e tente novamente.');
       const {plan,report,summary}=parseProposal(rawJson,active?JSON.parse(active.plan_json):null,
         new Set((await repo.getDisabledExercises()).map(d=>d.exercicio_id)));
       const check={plan};
@@ -2163,6 +2166,16 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     if (proposal.originalJson) {
       if (saved.find(row => row.is_active)?.id !== get().planVersions.find(row => row.is_active)?.id)
         throw Error('O plano mudou. Confira a proposta novamente.');
+      const source=saved.find(r=>r.is_active);
+      if(!source || JSON.stringify(planFields(JSON.parse(source.plan_json)))!==JSON.stringify(planFields(proposal.previousPlan)))
+        throw Error('O plano mudou. Confira a proposta novamente.');
+      const checked=parseProposal(proposal.originalJson,proposal.previousPlan,
+        new Set((await repo.getDisabledExercises()).map(d=>d.exercicio_id)));
+      const comparison={...checked.plan,versao:proposal.proposedPlan.versao,
+        intervalo_revisao_dias:proposal.proposedPlan.intervalo_revisao_dias,
+        data_proxima_revisao:proposal.proposedPlan.data_proxima_revisao};
+      if(JSON.stringify(planFields(comparison))!==JSON.stringify(planFields(proposal.proposedPlan)))
+        throw Error('A proposta mudou. Confira o arquivo novamente.');
       proposal.proposedPlan.versao = nextRevision(saved);
     }
     await repo.savePlanVersion({

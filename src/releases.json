@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.7",
+    "code": 110,
+    "description": "Confere o plano, a proposta original e os bloqueios ao confirmar uma revisão"
+  },
+  {
     "version": "3.6",
     "code": 109,
     "description": "Recupera o contexto científico após edição manual e restauração de cópia completa"

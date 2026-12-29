@@ -338,6 +338,7 @@ function expected(path: string, key: string, value: unknown) {
   if (value != null) return Array.isArray(value) ? 'array' : typeof value;
   if (
     [
+      'meta_individual',
       'encerramento',
       'troca_pontual',
       'meta_objetivo',
@@ -347,6 +348,10 @@ function expected(path: string, key: string, value: unknown) {
   )
     return 'object';
   if (key === 'perfil') return 'object';
+  if (path.includes('.meta_individual.')) {
+    const kind = types.get('data.set_logs[].meta_individual.' + key);
+    if (kind) return kind;
+  }
   if (path === 'settings.monitoring') return 'object';
   if (path.startsWith('settings.monitoring.')) return 'boolean';
   if (path === 'settings.showCalories') return 'boolean';

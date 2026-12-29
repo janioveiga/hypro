@@ -149,3 +149,17 @@ describe('Métricas locais', () => {
     expect(buildMetricsDashboard(emptyInput).sleep.average).toBeNull();
   });
 });
+
+import { isDoubleProgressionReady } from '@/core/engine/metricsEngine';
+it('uses the target saved on each set, and excludes special techniques from automatic progression', () => {
+  const customized: SetLog = {
+    ...workSet,
+    meta_individual: { tipo_serie:'trabalho', carga_alvo_kg:20, reps_alvo:8, rir_alvo:2, descanso_seg:75 },
+  };
+  const one = {...execution, prescribed_sets:1};
+  expect(isDoubleProgressionReady(one,[customized])).toBe(true);
+  expect(isDoubleProgressionReady(one,[{...customized, reps_feitas:7}])).toBe(false);
+  expect(isDoubleProgressionReady(one,[{...customized, rir_real:1}])).toBe(false);
+  for (const tipo_serie of ['ate_falha','drop_set','aquecimento'] as const)
+    expect(isDoubleProgressionReady(one,[{...workSet,tipo_serie,reps_feitas:12}])).toBe(false);
+});

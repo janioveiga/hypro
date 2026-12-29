@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.95",
+    "code": 98,
+    "description": "Usa metas individuais na progressão e exibe a prescrição no histórico e na revisão"
+  },
+  {
     "version": "2.94",
     "code": 97,
     "description": "Aplica a prescrição de cada série ao cronômetro e distingue metas dos resultados salvos"

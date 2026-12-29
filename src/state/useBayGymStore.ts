@@ -1,3 +1,4 @@
+import { isDoubleProgressionReady } from '@/core/engine/metricsEngine';
 import {withMeasurements} from '@/core/engine/measurements';
 import { measurementKeys, type MeasurementPatch } from '@/core/types/measurements';
 import { planFields } from "@/core/storage/exportFields";
@@ -339,8 +340,7 @@ function computeDerived(params: {
     samplesByEx.set(exId, samples);
 
     if (!exec.concluido_direto && exec.substituted_exercicio_id === null) {
-      const working = sets.filter((s) => s.tipo_serie === 'trabalho' && s.status_serie === 'concluida');
-      if (working.length > 0) {
+      if (sets.some(s => s.tipo_serie !== 'aquecimento' && s.status_serie === 'concluida')) {
         const prev = latestCompletedByEx.get(exec.exercicio_id);
         if (!prev || date >= prev.date) {
           latestCompletedByEx.set(exec.exercicio_id, { date, exec, sets });
@@ -362,18 +362,7 @@ function computeDerived(params: {
   const doubleProgressionReady: Record<string, boolean> = {};
   let hasDoubleProgression = false;
   for (const [exId, rec] of latestCompletedByEx.entries()) {
-    const working = rec.sets.filter((s) => s.tipo_serie === 'trabalho' && s.status_serie === 'concluida');
-    const ready =
-      working.length >= rec.exec.prescribed_sets &&
-      working.every(
-        (s) =>
-          s.reps_feitas !== null &&
-          s.reps_feitas >= rec.exec.prescribed_reps_max &&
-          s.rir_real !== null &&
-          s.rir_real >= rec.exec.prescribed_rir_min &&
-          s.rir_real <= rec.exec.prescribed_rir_max &&
-          s.amplitude_rom === 'completa'
-      );
+    const ready = isDoubleProgressionReady(rec.exec, rec.sets);
     doubleProgressionReady[exId] = ready;
     if (ready) hasDoubleProgression = true;
   }

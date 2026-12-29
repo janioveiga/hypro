@@ -352,6 +352,12 @@ export function validateBackupRelationships(snapshot: HyproDatabaseSnapshot): vo
   uniqueKeys(snapshot.disabled_exercises, exerciseId, 'disabled_exercises');
   uniqueKeys(snapshot.clinical_flags, exerciseId, 'clinical_flags');
   uniqueKeys(snapshot.set_logs, recordId, 'set_logs');
+  for (const set of snapshot.set_logs) {
+    const target = set.meta_individual;
+    if (target && (target.tipo_serie !== set.tipo_serie ||
+        (target.tipo_serie === 'ate_falha' && target.rir_alvo !== 0)))
+      throw Error('A meta individual não corresponde ao tipo de série registrado.');
+  }
   uniqueKeys(snapshot.cardio_logs, recordId, 'cardio_logs');
   uniqueKeys(snapshot.meal_logs, recordId, 'meal_logs');
   uniqueKeys(snapshot.meal_favorites, recordId, 'meal_favorites');

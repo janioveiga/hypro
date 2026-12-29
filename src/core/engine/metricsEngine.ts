@@ -305,8 +305,9 @@ function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boole
     const cur = ordered[i];
     const validRir = cur.rir_real !== null && cur.rir_real >= 1 && cur.rir_real <= 2;
     const validData = cur.reps_feitas !== null && cur.carga_kg !== null;
+    const plannedRest = cur.meta_individual?.descanso_seg ?? prescribedRestSeg;
     const restOk =
-      runLength === 0 || prescribedRestSeg <= 0 || (cur.descanso_real_seg !== null && cur.descanso_real_seg >= prescribedRestSeg * 0.8);
+      runLength === 0 || plannedRest <= 0 || (cur.descanso_real_seg !== null && cur.descanso_real_seg >= plannedRest * 0.8);
 
     if (cur.status_serie === 'pulada' || !validRir || !validData || !restOk) {
       runLength = 0;
@@ -328,7 +329,7 @@ function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boole
   return false;
 }
 
-function isDoubleProgressionReady(exec: ExerciseExecutionLog, sets: SetLog[]): boolean {
+export function isDoubleProgressionReady(exec: ExerciseExecutionLog, sets: SetLog[]): boolean {
   if (exec.concluido_direto || exec.substituted_exercicio_id !== null || exec.prescribed_sets <= 0) {
     return false;
   }
@@ -339,10 +340,10 @@ function isDoubleProgressionReady(exec: ExerciseExecutionLog, sets: SetLog[]): b
   return workingCompleted.every(
     (s) =>
       s.reps_feitas !== null &&
-      s.reps_feitas >= exec.prescribed_reps_max &&
+      s.reps_feitas >= (s.meta_individual?.reps_alvo ?? exec.prescribed_reps_max) &&
       s.rir_real !== null &&
-      s.rir_real >= exec.prescribed_rir_min &&
-      s.rir_real <= exec.prescribed_rir_max &&
+      s.rir_real >= (s.meta_individual?.rir_alvo ?? exec.prescribed_rir_min) &&
+      s.rir_real <= (s.meta_individual?.rir_alvo ?? exec.prescribed_rir_max) &&
       s.amplitude_rom === 'completa'
   );
 }

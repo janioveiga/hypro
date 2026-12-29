@@ -266,6 +266,9 @@ export default function HistoryTab() {
                           <div>
                             <strong>Série {set.set_index} · {setLabel[set.tipo_serie]}{set.status_serie === 'pulada' ? ' · Pulada' : set.status_serie === 'extra' ? ' · Extra' : ''}</strong>
                             <p>{set.carga_kg === null ? 'Sem carga registrada' : `${set.carga_kg} quilogramas`} · {set.reps_feitas ?? '—'} repetições</p>
+                            {set.meta_individual && <p>Meta · {set.meta_individual.reps_alvo} repetições
+                              {set.meta_individual.carga_alvo_kg !== null && ' com ' + set.meta_individual.carga_alvo_kg.toLocaleString('pt-BR') + ' kg'}
+                              {' · '}{set.meta_individual.rir_alvo} em reserva · {set.meta_individual.descanso_seg} segundos de descanso</p>}
                             <p>Execução {duration(set.tempo_execucao_serie_seg).toLowerCase()} · Descanso {duration(set.descanso_real_seg).toLowerCase()}</p>
                           </div>
                           <EditButton label={`Editar série ${set.set_index}`} onClick={() => edit({ kind: 'set', record: set })} />

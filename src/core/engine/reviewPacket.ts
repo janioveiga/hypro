@@ -131,6 +131,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
           series: (sets.get(exec.id) ?? []).map(
             ({
               set_index,
+              meta_individual,
               tipo_serie,
               status_serie,
               carga_kg,
@@ -144,6 +145,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
               red_flags,
             }) => ({
               set_index,
+              meta_individual: meta_individual ?? null,
               tipo_serie,
               status_serie,
               carga_kg,

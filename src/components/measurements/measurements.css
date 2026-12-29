@@ -1,0 +1,88 @@
+.body-panel,
+.body-panel fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.body-panel header,
+.body-panel .bay-btn,
+.body-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.body-panel header {
+  gap: 16px;
+}
+.body-panel h2 {
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+body .shell .body-link {
+  color: var(--brand);
+  font-weight: 750;
+  padding: 8px;
+}
+.body-panel form {
+  padding: 16px;
+}
+.body-panel label {
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.body-panel p {
+  color: var(--muted-ink);
+  font-size: 0.875rem;
+}
+.body-panel p[role='alert'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.body-fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.body-fields label {
+  grid-template-rows: 1fr auto;
+}
+.body-value {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.body-value small {
+  position: absolute;
+  right: 12px;
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+body .shell .body-panel input {
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+  padding-inline: 12px;
+}
+body .shell .body-value input {
+  padding-right: 40px;
+}
+.body-panel .bay-btn {
+  justify-content: center;
+}
+@media (min-width: 720px) {
+  .body-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .body-fields label:nth-child(-n + 2) {
+    grid-column: span 2;
+  }
+}

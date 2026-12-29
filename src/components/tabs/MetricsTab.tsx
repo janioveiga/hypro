@@ -1,3 +1,6 @@
+import {lazy,Suspense} from 'react';
+import {Ruler} from 'lucide-react';
+const Measurements=lazy(()=>import('../measurements/Measurements'));
 import { EnergyHistory } from '@/components/Energy';
 import { Expand } from '@/components/Expand';
 import { useSequence } from '@/components/movement';
@@ -240,6 +243,7 @@ export function MetricsTab() {
   const cardioLogs = useBayGymStore((state) => state.allCardioLogs);
   const hydrationLogs = useBayGymStore((state) => state.allHydrationLogs);
   const sleepLogs = useBayGymStore((state) => state.recentSleepLogs);
+  const [body,setBody]=useState(false);
   const [period, setPeriod] = useState<MetricsPeriod>(7);
   const cards = useRef<HTMLDivElement>(null);
   useSequence(cards, '.metrics-card', period);
@@ -274,6 +278,7 @@ export function MetricsTab() {
   const startDate = shortDate.format(new Date(metrics.days[0].date));
   const endDate = shortDate.format(new Date(todayIso));
 
+  if(body)return <Suspense fallback={<p role="status">Abrindo medidas…</p>}><Measurements back={()=>setBody(false)}/></Suspense>;
   return (
     <div className="metrics-dashboard">
       <header className="metrics-header">
@@ -289,6 +294,7 @@ export function MetricsTab() {
               </p>
             </div>
           </div>
+          <button type="button" className="bay-btn bay-btn-soft" onClick={()=>setBody(true)}><Ruler size={18}/>Medidas corporais</button>
           <div
             role="group"
             aria-label="Período das métricas"

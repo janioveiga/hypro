@@ -130,6 +130,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   const [show3D, setShow3D] = useState(false);
 
   const workingReferenceLoad =
+    (!execution.substituted_exercicio_id ? prescribed.series_personalizadas?.[0]?.carga_alvo_kg : null) ??
     lastWorkingLoads[executedExId] ?? prescribed.ultima_carga_kg ?? 20;
 
   // Build planned slots: Warmups -> Working Sets (with optional final calibration) -> Extra Sets
@@ -139,7 +140,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
     for (const w of prescribed.aquecimento_resolvido) {
       const calcLoad =
-        workingReferenceLoad > 0
+        workingReferenceLoad >= 0
           ? Math.round(((workingReferenceLoad * w.pct_carga_trabalho) / 100) * 2) / 2
           : w.carga_sugerida_kg;
       list.push({
@@ -265,10 +266,13 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   };
   const endExercise = () => save(() => finishExercise(execution.id));
 
+  // Imported prescriptions can also use ranges such as "8–10".
+  const warmupReps = Math.min(100, Number(currentSlot.repsLabel.match(/^\s*(\d+)/)?.[1]) || 8);
+
   // 1-Hand Pre-filled Logger State
   const [cargaKg, setCargaKg] = useState<number>(currentSlot.suggestedLoadKg ?? workingReferenceLoad);
   const [reps, setReps] = useState<number>(
-    currentSlot.tipo === 'aquecimento' ? 8 : execution.prescribed_reps_min
+    currentSlot.tipo === 'aquecimento' ? warmupReps : execution.prescribed_reps_min
   );
   const [rir, setRir] = useState<number>(
     currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min
@@ -299,7 +303,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           ? currentSlot.suggestedLoadKg ?? Math.round((workingReferenceLoad * 0.5) * 2) / 2
           : lastLoggedWorking?.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad;
       setCargaKg(baseLoad);
-      setReps(currentSlot.tipo === 'aquecimento' ? 8 : execution.prescribed_reps_min);
+      setReps(currentSlot.tipo === 'aquecimento' ? warmupReps : execution.prescribed_reps_min);
       setRir(currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min);
       setRom('completa');
       setFadigaAlta(false);
@@ -310,6 +314,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   }, [
     currentSlot.setIndex,
     currentSlot.tipo,
+    warmupReps,
     currentSlot.suggestedLoadKg,
     execution.prescribed_reps_min,
     execution.prescribed_rir_min,

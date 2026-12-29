@@ -94,6 +94,83 @@ export function SeriesEditor({ exercise, update }: Props) {
         {rows ? 'Voltar às séries iguais' : 'Personalizar séries'}
       </button>
       {!rows && !ready && <p>Para personalizar, informe de 1 a 100 séries.</p>}
+      <details className="series-target">
+        <summary>
+          Aquecimentos · {exercise.series_aquecimento_sugeridas.length}
+        </summary>
+        <p>
+          Use uma porcentagem da carga de trabalho. O aquecimento não conta como
+          série válida.
+        </p>
+        {exercise.series_aquecimento_sugeridas.map((warmup, i) => (
+          <fieldset key={i}>
+            <legend>Aquecimento {i + 1}</legend>
+            <div className="series-fields">
+              <Field
+                label="Carga (%)"
+                value={warmup.pct_carga_trabalho}
+                min={0}
+                onChange={(n) =>
+                  update((ex) => {
+                    ex.series_aquecimento_sugeridas[i].pct_carga_trabalho = n;
+                  })
+                }
+              />
+              <label>
+                Repetições
+                <input
+                  className="bay-input"
+                  required
+                  value={warmup.reps}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    update((ex) => {
+                      ex.series_aquecimento_sugeridas[i].reps = text;
+                    });
+                  }}
+                />
+              </label>
+              <Field
+                label="Descanso (s)"
+                min={0}
+                value={warmup.descanso_seg}
+                onChange={(n) =>
+                  update((ex) => {
+                    ex.series_aquecimento_sugeridas[i].descanso_seg = n;
+                  })
+                }
+              />
+              <button
+                type="button"
+                aria-label={'Remover aquecimento ' + (i + 1)}
+                className="bay-btn bay-btn-soft"
+                onClick={() =>
+                  update((ex) => ex.series_aquecimento_sugeridas.splice(i, 1))
+                }
+              >
+                <Trash2 size={16} />
+                Remover
+              </button>
+            </div>
+          </fieldset>
+        ))}
+        <button
+          type="button"
+          className="bay-btn bay-btn-soft"
+          onClick={() =>
+            update((ex) =>
+              ex.series_aquecimento_sugeridas.push({
+                reps: '8',
+                pct_carga_trabalho: 60,
+                descanso_seg: 60,
+              }),
+            )
+          }
+        >
+          <Plus size={16} />
+          Adicionar aquecimento
+        </button>
+      </details>
       {rows?.map((row, index) => {
         function edit(patch: Partial<IndividualSet>) {
           update((ex) =>

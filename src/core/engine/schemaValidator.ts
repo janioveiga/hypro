@@ -15,9 +15,12 @@ export interface ValidationResult {
   errors: string[];
 }
 
-const ajv = new Ajv2020({ allErrors: true, strict: false });
-addFormats(ajv);
-const validateSchemaFn = ajv.compile(planSchema);
+function compilePlanValidator() {
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  addFormats(ajv);
+  return ajv.compile(planSchema);
+}
+let validator: ReturnType<typeof compilePlanValidator> | undefined;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -148,6 +151,7 @@ export function validatePlanoAtivo(raw: unknown, options: ValidatePlanoOptions =
   const errors: string[] = [];
   const enforceCatalog = options.enforceCatalog !== false;
 
+  const validateSchemaFn = validator ??= compilePlanValidator();
   const schemaValid = validateSchemaFn(raw);
   if (!schemaValid && validateSchemaFn.errors) {
     for (const err of validateSchemaFn.errors) {

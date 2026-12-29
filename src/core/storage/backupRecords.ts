@@ -281,7 +281,6 @@ const singletonRecords = {
 };
 
 // Older exports may omit a singleton, but supplied records must conform to the schema.
-const ajv = new Ajv({ ownProperties: true });
 const datePrefix = /^\d{4}-\d{2}-\d{2}/;
 const isValidDay = (value: string) => {
   if (!datePrefix.test(value)) return false;
@@ -291,26 +290,32 @@ const isValidDay = (value: string) => {
 };
 const isValidTimestamp = (value: string) =>
   value[10] === 'T' && isValidDay(value) && Number.isFinite(Date.parse(value));
-ajv.addFormat('backup-timestamp', isValidTimestamp);
-ajv.addFormat('backup-day', (value) =>
-  value.length === 10 ? isValidDay(value) : isValidTimestamp(value)
-);
+function compileBackupValidator() {
+  const ajv = new Ajv({ ownProperties: true });
+  ajv.addFormat('backup-timestamp', isValidTimestamp);
+  ajv.addFormat('backup-day', (value) =>
+    value.length === 10 ? isValidDay(value) : isValidTimestamp(value)
+  );
 
-const validateRecords = ajv.compile({
-  ...record(
-    {
-      ...Object.fromEntries(Object.entries(tables).map(([name, schema]) => [name, list(schema)])),
-      ...singletonRecords,
-    },
-    Object.keys(tables)
-  ),
-  additionalProperties: false,
-});
+  return ajv.compile({
+    ...record(
+      {
+        ...Object.fromEntries(Object.entries(tables).map(([name, schema]) => [name, list(schema)])),
+        ...singletonRecords,
+      },
+      Object.keys(tables)
+    ),
+    additionalProperties: false,
+  });
+
+}
+let validator: ReturnType<typeof compileBackupValidator> | undefined;
 
 type BackupRecords = Omit<HyproDatabaseSnapshot, keyof typeof singletonRecords> &
   Partial<Pick<HyproDatabaseSnapshot, keyof typeof singletonRecords>>;
 
 export function validateBackupRecords(data: unknown): asserts data is BackupRecords {
+  const validateRecords = validator ??= compileBackupValidator();
   if (!validateRecords(data)) {
     const error = validateRecords.errors?.[0];
     const path = error?.instancePath || '/';

@@ -85,7 +85,8 @@ const MEAL_ESTIMATION_SCHEMA: Record<string, unknown> = {
   },
 };
 
-const validMeal = new Ajv2020().compile(MEAL_ESTIMATION_SCHEMA);
+const compileMealValidator = () => new Ajv2020().compile(MEAL_ESTIMATION_SCHEMA);
+let validator: ReturnType<typeof compileMealValidator> | undefined;
 
 function generateId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -177,6 +178,7 @@ export async function estimateMealFromPhotoOrText(
   });
 
   const parsed = extractJsonFromOutput(response.output_text);
+  const validMeal = validator ??= compileMealValidator();
   if (!validMeal(parsed)) {
     throw new Error('Resposta de estimativa nutricional inválida.');
   }

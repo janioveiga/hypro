@@ -1,3 +1,4 @@
+import { LibraryButton } from "../library/LibraryButton";
 import { useShallow } from 'zustand/react/shallow';
 import {Expand} from '@/components/Expand';
 import { Choice as Picker } from '@/components/Choice';
@@ -218,7 +219,7 @@ export default function HistoryTab() {
 
   return (
     <div className="history-tab">
-      <header><h1 className="font-display"><CalendarDays size={24} /> Histórico</h1></header>
+      <header className="library-entry"><h1 className="font-display"><CalendarDays size={24} /> Histórico</h1><LibraryButton /></header>
       {dates.length === 0 ? <p className="history-card">Ainda não há registros.</p> : (
         <dl className="history-summary" aria-label="Resumo do histórico">
           {summaryItems.map(([label, value, note]) => <div key={label} className="history-card">

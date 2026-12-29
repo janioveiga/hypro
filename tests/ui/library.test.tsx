@@ -1,0 +1,12 @@
+import { expect, it } from 'vitest';
+import { searchCatalog, equipment } from '@/components/library/catalog';
+import { EXERCISE_CATALOG } from '@/core/catalog/exerciseCatalog';
+it('searches canonical names regardless of case, accents and word order', () => {
+  expect(searchCatalog('')).toHaveLength(EXERCISE_CATALOG.length);
+  expect(
+    searchCatalog('  HALTERES   supino ').map((x) => x.exercicio_id),
+  ).toContain('supino_inclinado_halter');
+  expect(searchCatalog('maquina').length).toBeGreaterThan(0);
+  expect(searchCatalog('zzz')).toEqual([]);
+  expect(EXERCISE_CATALOG.every((e) => equipment[e.equipamento])).toBe(true);
+});

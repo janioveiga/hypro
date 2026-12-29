@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.44",
+    "code": 47,
+    "description": "Abre a biblioteca com busca por nome nos 48 exercícios de Treinos"
+  },
+  {
     "version": "2.43",
     "code": 46,
     "description": "Elimina a piscada em Séries e alinha a seleção e a abertura ao Cardio"

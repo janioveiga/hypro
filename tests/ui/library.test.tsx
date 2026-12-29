@@ -30,3 +30,19 @@ it('combines equipment with name and muscle, including an empty result', () => {
     searchCatalog('supino', 'peito', 'barra').map((x) => x.exercicio_id),
   ).toContain('supino_reto_barra');
 });
+import { fireEvent, render, screen } from '@testing-library/react';
+import Library from '@/components/library/Library';
+it('opens instructions on demand and restores the selected result and query', () => {
+  render(<Library />);
+  const field = screen.getByRole('searchbox');
+  fireEvent.change(field, { target: { value: 'supino' } });
+  const button = screen.getByRole('button', {
+    name: /Supino Inclinado com Halteres/,
+  });
+  fireEvent.click(button);
+  expect(screen.getByText(/Banco a 30°/)).toBeTruthy();
+  expect(screen.getByText('Mapa muscular')).toBeTruthy();
+  fireEvent.click(screen.getByText('Voltar à lista'));
+  expect(document.activeElement).toBe(button);
+  expect((field as HTMLInputElement).value).toBe('supino');
+});

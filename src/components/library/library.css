@@ -152,3 +152,36 @@ body .shell .library-card {
   gap: 8px;
   margin-top: 12px;
 }
+.library-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.library-detail {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+  border-radius: var(--radius-card);
+}
+.library-detail h3 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+.library-detail h3 + p {
+  color: var(--muted-ink);
+  font-weight: 650;
+}
+.library-detail summary {
+  display: flex;
+  align-items: center;
+  color: var(--brand);
+  font-weight: 750;
+  cursor: pointer;
+}
+.library-scroll[hidden] {
+  display: none !important;
+}

@@ -147,3 +147,37 @@ it('saves a goals-only plan with no available days, then edits the calorie goal'
   await s().saveCustomPlan(s().userProfile!,plan);
   expect(s().resolvedDay?.nutrition.calorias_kcal).toBe(2235);
 });
+
+it('edits an individual prescription and keeps its previous plan intact', async () => {
+  render(<App/>);
+  fireEvent.click(screen.getByRole('button',{name:/Sem assistente/}));
+  fill('Idade em anos','25');
+  click('Continuar'); click('Continuar'); click('Montar meu treino');
+  fireEvent.click((await screen.findAllByText('Adicionar treino'))[0]);
+  fireEvent.click(screen.getByRole('combobox',{name:/Adicionar exercício/}));
+  fireEvent.click(screen.getByRole('option',{name:/Flexão de Braços/}));
+  click('Personalizar séries');
+  click('Adicionar série válida');
+  const choose = (type:string) => {
+    fireEvent.click(screen.getByRole('combobox',{name:'Tipo da série 4',hidden:true}));
+    fireEvent.click(screen.getByRole('option',{name:type,hidden:true}));
+  };
+  choose('Até a falha');
+  click('Adicionar aquecimento');
+  click('Salvar plano');
+  await waitFor(()=>expect(s().activePlan?.versao).toBe(1));
+  const exercise = () => s().activePlan!.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino[0].exercicios[0];
+  const first=exercise();
+  expect(first.series_validas_base).toBe(4);
+  expect(first.series_personalizadas?.[3]).toMatchObject({tipo_serie:'ate_falha',rir_alvo:0,carga_alvo_kg:null});
+  expect(first.series_aquecimento_sugeridas).toHaveLength(2);
+  click('Perfil');
+  await screen.findByLabelText('Idade em anos');
+  click('Editar metas e treinos');
+  await screen.findByText('Voltar às séries iguais');
+  choose('Drop set');
+  click('Salvar plano');
+  await waitFor(()=>expect(s().activePlan?.versao).toBe(2));
+  expect(exercise().series_personalizadas?.[3].tipo_serie).toBe('drop_set');
+  expect(first.series_personalizadas?.[3].tipo_serie).toBe('ate_falha');
+});

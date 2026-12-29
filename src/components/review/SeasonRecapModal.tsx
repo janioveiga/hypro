@@ -1,3 +1,4 @@
+import { PlanChanges } from './PlanChanges';
 import { exitMenu, motionMs } from '@/components/movement';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -450,6 +451,8 @@ export const SeasonRecapModal: React.FC = () => {
                   )}
                 </div>
               )}
+
+              <PlanChanges before={pendingPlanProposal.previousPlan} after={pendingPlanProposal.proposedPlan} />
 
               {/* Scientific Report & Justification */}
               <div className="p-3.5 rounded-2xl bg-[#F5F6FA] border-2 border-[#111318] space-y-2 text-xs">

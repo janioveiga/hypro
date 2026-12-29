@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.5",
+    "code": 108,
+    "description": "Exige confirmação inicial e mostra diferenças calculadas pelo aplicativo"
+  },
+  {
     "version": "3.4",
     "code": 107,
     "description": "Unifica a validação dos planos iniciais e revisados e mantém o arquivo original"

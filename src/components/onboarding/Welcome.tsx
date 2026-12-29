@@ -4,6 +4,8 @@ import { useState, useRef } from 'react';
 import { useBayGymStore } from '@/state/useBayGymStore';
 import { previewBackupImport } from '@/core/storage/backupService';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
+import { InitialPlanPreview, prepareInitialPreview } from '@/components/review/InitialPlanPreview';
+
 export function Welcome({
   choose,
   demo,
@@ -13,7 +15,8 @@ export function Welcome({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
-  const store = useBayGymStore();
+  const [preview, setPreview] = useState<ReturnType<typeof prepareInitialPreview> | null>(null);
+  const importFile = useBayGymStore((state) => state.importPlanJsonOrBackup);
   return (
     <main className="start-v2 screen-in">
       <header>
@@ -66,9 +69,10 @@ export function Welcome({
           const f = e.target.files?.[0];
           e.target.value = '';
           if (!f) return;
+          setError('');
           try {
             const raw = await f.text();
-            if (JSON.parse(raw)?.backup_version) {
+            if (JSON.parse(raw.replace(/^\uFEFF/, ''))?.backup_version) {
               const summary = previewBackupImport(raw);
               if (
                 !confirm(
@@ -78,14 +82,17 @@ export function Welcome({
                 )
               )
                 return;
+              await importFile(raw);
+            } else {
+              setPreview(prepareInitialPreview(raw));
             }
-            await store.importPlanJsonOrBackup(raw);
           } catch (err) {
             setError(err instanceof Error ? err.message : 'Arquivo inválido.');
           }
         }}
       />
       {error && <p role="alert">{error}</p>}
+      {preview && <InitialPlanPreview preview={preview} dismiss={() => setPreview(null)} />}
       <AccountSwitcher />
     </main>
   );

@@ -6,7 +6,7 @@ import {
   motion,
 } from "framer-motion";
 import { motionMs, timing, shift, systemReduced, useMotionLevel } from "@/components/movement";
-import { History } from "lucide-react";
+import { History, BookOpen } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
 import { EnergyToday } from "@/components/Energy";
 import { DayCards } from "@/components/DayCards";
@@ -74,6 +74,11 @@ const tabs: Record<
   BayGymTabId,
   { label: string; icon: LucideIcon; view: React.ComponentType; preload?: () => void }
 > = {
+  biblioteca: {
+    label: "Biblioteca de exercícios",
+    icon: BookOpen,
+    ...deferredTab(() => import("@/components/library/Library")),
+  },
   historico: {
     label: "Treinos",
     icon: History,
@@ -187,7 +192,7 @@ function useMounted(open: boolean) {
 }
 const ActiveAccount: React.FC = () => {
   const state = useBayGymStore(useShallow((s) => ({
-    initialized:s.initialized, init:s.init, activeTab:s.activeTab, activePlan:s.activePlan,
+    libraryOrigin:s.libraryOrigin,initialized:s.initialized, init:s.init, activeTab:s.activeTab, activePlan:s.activePlan,
     themeMode:s.themeMode, activeExerciseExecutionId:s.activeExerciseExecutionId,
     gamification:s.gamification, settingsOpen:s.settingsOpen, reviewOpen:s.reviewOpen,
     setActiveTab:s.setActiveTab, selectedAvatarId:s.selectedAvatarId, reviewDue:s.reviewDue,
@@ -242,6 +247,8 @@ const ActiveAccount: React.FC = () => {
       </div>
     );
 
+  const inLibrary = activeTab === "biblioteca";
+  const baseTab = inLibrary ? state.libraryOrigin?.tab ?? "treino" : activeTab;
   const { level, progressPct } = computeLevelFromXp(gamification.total_xp);
 
   function link(id: BayGymTabId) {
@@ -277,7 +284,11 @@ const ActiveAccount: React.FC = () => {
       className="shell gymbay"
       data-theme-mode={themeMode}
       onKeyDown={(e) => {
-        if (e.key === "Escape") setMenu(false);
+        if (e.key === "Escape") {
+          if (inLibrary && !menu && !state.settingsOpen && !state.reviewOpen && !e.defaultPrevented)
+            state.setActiveTab(baseTab);
+          setMenu(false);
+        }
       }}
     >
       <header className="appbar">
@@ -362,13 +373,21 @@ const ActiveAccount: React.FC = () => {
       </AnimatePresence>
       <ActivityFeedback />
       {/* A rotation or interrupted exit must never leave navigation waiting on an old view. */}
-      <main key={activeTab} className="space-y-4" data-view={activeTab}>
+      {inLibrary && (
+        <main key="biblioteca" data-view="biblioteca">
+          <Suspense fallback={<p role="status">Abrindo biblioteca…</p>}>
+            <TabContent id="biblioteca" />
+          </Suspense>
+        </main>
+      )}
+      {/* Preserve the open form, timer and scroll position during a quick lookup. */}
+      <main key={baseTab} hidden={inLibrary} className="space-y-4" data-view={baseTab}>
           {state.error && (
             <div role="alert" className="bay-card p-4 text-sm">
               {state.error} <button onClick={state.clearError}>Fechar</button>
             </div>
           )}
-          {activeTab === "treino" && !activeExerciseExecutionId && (
+          {baseTab === "treino" && !activeExerciseExecutionId && (
             <div className="daily-overview">
               <WeeklyFocus />
               {state.activeWorkoutSession?.status !== "in_progress" && <DayCards />}
@@ -417,7 +436,7 @@ const ActiveAccount: React.FC = () => {
             )}
           </AnimatePresence>
           <Suspense fallback={<p role="status">Carregando…</p>}>
-            <TabContent id={activeTab} />
+            <TabContent id={baseTab} />
           </Suspense>
       </main>
       <Suspense fallback={null}>

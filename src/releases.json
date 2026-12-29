@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.52",
+    "code": 55,
+    "description": "Abre a Biblioteca em página própria e preserva o formulário anterior"
+  },
+  {
     "version": "2.51",
     "code": 54,
     "description": "Restaura as cores e o preenchimento das séries da 2.42 e mantém a animação sem piscada"

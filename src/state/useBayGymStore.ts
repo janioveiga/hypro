@@ -73,7 +73,7 @@ import type {
 } from '@/core/types/logs';
 import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 
-export type BayGymTabId = 'historico' | 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
+export type BayGymTabId = 'biblioteca' | 'historico' | 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
 
 const AVATAR_STORAGE_KEY = accountStorageName('baygym_avatar_id');
 const REST_NOTIFICATION_ID = 42001;
@@ -399,6 +399,7 @@ export interface BayGymState {
   error: string | null;
   todayIso: string;
   activeTab: BayGymTabId;
+  libraryOrigin: { tab: Exclude<BayGymTabId,'biblioteca'>; scroll: number } | null;
   selectedAvatarId: BayGymAvatarId;
   hasAiKey: boolean;
 
@@ -554,6 +555,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   error: null,
   todayIso: getTodayIsoLocal(),
   activeTab: 'treino',
+  libraryOrigin:null,
   selectedAvatarId: readStoredAvatar(),
   hasAiKey: false,
 
@@ -749,7 +751,14 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }
   },
 
-  setActiveTab: (tab) => switchPage(get().activeTab, tab, () => set({ activeTab: tab })),
+  setActiveTab: (tab) => {
+    const {activeTab,libraryOrigin}=get();
+    const origin = tab==='biblioteca' && activeTab!=='biblioteca'
+      ? {tab: activeTab, scroll: document.documentElement.scrollTop}
+      : tab==='biblioteca' ? libraryOrigin : null;
+    switchPage(activeTab, tab, () => set({activeTab:tab,libraryOrigin:origin}),
+      activeTab==='biblioteca' && libraryOrigin?.tab===tab ? libraryOrigin.scroll : 0);
+  },
 
   setSelectedAvatar: (id) => {
     persistStoredAvatar(id);

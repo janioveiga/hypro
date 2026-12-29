@@ -1,3 +1,5 @@
+import { useBayGymStore } from '@/state/useBayGymStore';
+import './library.css';
 import { ExerciseLog } from './ExerciseLog';
 import { Exercise3DViewer } from '../viewer3d/Exercise3DViewer';
 import type { ExerciseCatalogItem } from '@/core/types/catalog';
@@ -6,6 +8,9 @@ import { useState, useLayoutEffect, useRef } from 'react';
 import { Search, Dumbbell, ArrowLeft } from 'lucide-react';
 import { searchCatalog, muscles, equipment } from './catalog';
 export default function Library() {
+  const go = useBayGymStore((s) => s.setActiveTab);
+  const originTab = useBayGymStore((s) => s.libraryOrigin?.tab ?? 'treino');
+  const position = useRef(0);
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('');
   const [gear, setGear] = useState('');
@@ -14,11 +19,26 @@ export default function Library() {
   const origin = useRef<HTMLButtonElement | null>(null);
   const back = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (selected) back.current?.focus({ preventScroll: true });
-    else origin.current?.focus({ preventScroll: true });
+    if (selected) {
+      document.documentElement.scrollTop = 0;
+      back.current?.focus({ preventScroll: true });
+    } else if (origin.current) {
+      document.documentElement.scrollTop = position.current;
+      origin.current.focus({ preventScroll: true });
+    }
   }, [selected]);
   return (
-    <>
+    <section className="library-page" aria-label="Biblioteca de exercícios">
+      <header className="library-bar">
+        <button
+          type="button"
+          aria-label="Voltar à página anterior"
+          onClick={() => go(originTab)}
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <h1 className="font-display">Biblioteca de exercícios</h1>
+      </header>
       {selected && (
         <div className="library-scroll">
           <button
@@ -107,6 +127,7 @@ export default function Library() {
                 type="button"
                 className="library-card"
                 onClick={(e) => {
+                  position.current = document.documentElement.scrollTop;
                   origin.current = e.currentTarget;
                   select(item);
                 }}
@@ -125,7 +146,7 @@ export default function Library() {
           ))}
         </ul>
       </div>
-    </>
+    </section>
   );
 }
 

@@ -30,7 +30,7 @@ const { chromium } = require('playwright'),
     await p.locator('#set-carga').waitFor({ state: 'hidden' });
     await p.reload();
     await button('Treinos').click();
-    await button('Biblioteca de exercícios').click();
+    await p.locator('.library-entry button').click();
     const search = p.getByRole('searchbox', { name: 'Buscar exercício' });
     await search.fill(name);
     const rows = p.locator('.library-card');
@@ -80,8 +80,8 @@ const { chromium } = require('playwright'),
     await rows.first().click();
     await p.locator('.library-detail summary').click();
     await p.locator('.library-detail details[open]').waitFor();
-    await button('Fechar biblioteca').click();
-    await p.locator('dialog.exercise-library').waitFor({ state: 'hidden' });
+    await button('Voltar à página anterior').click();
+    await p.locator('.history-tab:visible').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS library');
   } finally {

@@ -22,49 +22,33 @@ body .shell .library-entry > .bay-btn {
   gap: 8px;
   padding-inline: 16px;
 }
-body:has(dialog.exercise-library[open]) {
-  overflow: hidden;
+body #root main[hidden] {
+  display: none !important;
 }
-body .shell dialog.exercise-library {
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  background: var(--paper);
-  color: var(--ink);
-  width: min(56rem, 96vw);
-  height: min(50rem, 90vh);
-  height: min(50rem, 90dvh);
-  max-width: calc(
-    100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)
-  );
-  max-height: calc(
-    100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
-  );
-  overflow: hidden;
-}
-.exercise-library[open] {
+.library-page {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  animation: library-open var(--time-menu) var(--curve);
-}
-@keyframes library-open {
-  from {
-    opacity: 0;
-    transform: translateY(var(--menu-offset));
-  }
-}
-.exercise-library::backdrop {
-  background: rgb(5 13 35 / 55%);
+  gap: 16px;
 }
 .library-bar {
-  padding: 8px 16px;
-  background: var(--surface);
+  justify-content: flex-start;
+  gap: 16px;
 }
-.library-bar h2 {
-  font-size: 1.125rem;
+.library-bar h1 {
+  font-weight: 800;
+  font-size: 1.375rem;
   line-height: 1.2;
+}
+.library-page h3 {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+.library-page p {
+  font-size: 0.9375rem;
+}
+.library-page button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .library-bar button,
 .library-card > svg {
@@ -76,10 +60,7 @@ body .shell dialog.exercise-library {
   flex-shrink: 0;
 }
 .library-scroll {
-  padding: 16px;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  min-width: 0;
   text-align: left;
 }
 .library-search {

@@ -12,19 +12,20 @@ const positions = [
   "metricas",
   "protocolo",
   "perfil",
+  "biblioteca",
 ];
 let current: ViewTransition | undefined;
 let sequence = 0;
 
 // Never queue navigation behind an outgoing page. A skipped transition can
 // still invoke its pending callback, so only the newest request may commit.
-export function switchPage(from: string, to: string, change: () => void) {
+export function switchPage(from: string, to: string, change: () => void, scrollTop = 0) {
   const id = ++sequence;
   current?.skipTransition();
   const commit = () => {
     if (id !== sequence) return;
     change();
-    if (typeof document !== "undefined") document.documentElement.scrollTop = 0;
+    if (typeof document !== "undefined") document.documentElement.scrollTop = scrollTop;
   };
   if (
     from === to ||
@@ -32,7 +33,7 @@ export function switchPage(from: string, to: string, change: () => void) {
     !document.startViewTransition ||
     !motionMs() ||
     document.hidden ||
-    !document.querySelector("main[data-view]")
+    !document.querySelector("main[data-view]:not([hidden])")
   ) {
     commit();
     return;
@@ -45,7 +46,7 @@ export function switchPage(from: string, to: string, change: () => void) {
       flushSync(commit);
       if (sequence === id)
         document
-          .querySelector("main[data-view]")
+          .querySelector("main[data-view]:not([hidden])")
           ?.setAttribute("data-transitioned", "");
     });
     current = transition;

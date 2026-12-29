@@ -13,6 +13,10 @@ const groups: { title: string; keys: Indicator[] }[] = [
     title: 'Hoje',
     keys: ['focusToday', 'waterToday', 'proteinToday', 'sleepToday'],
   },
+  {
+    title: 'Métricas',
+    keys: ['workouts', 'cardioTime', 'verified', 'unverified', 'sleepHours', 'water'],
+  },
 ];
 
 export function MonitoringPanel() {

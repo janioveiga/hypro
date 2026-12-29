@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.89",
+    "code": 92,
+    "description": "Filtra os seis gráficos de Métricas sem interromper o registro de atividades"
+  },
+  {
     "version": "2.88",
     "code": 91,
     "description": "Permite escolher os cartões de Hoje sem mudar as metas ou o registro da rotina"

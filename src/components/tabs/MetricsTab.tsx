@@ -1,3 +1,5 @@
+import { useMonitoring } from '../settings/useMonitoring';
+import { indicators, type Indicator } from '@/core/storage/monitoring';
 import {lazy,Suspense} from 'react';
 import {Ruler} from 'lucide-react';
 const Measurements=lazy(()=>import('../measurements/Measurements'));
@@ -236,6 +238,7 @@ export function MetricCard({ title, icon: Icon, value, format, points, caption, 
 }
 
 export function MetricsTab() {
+  const visible = useMonitoring();
   const todayIso = useBayGymStore((state) => state.todayIso);
   const workoutSessions = useBayGymStore((state) => state.workoutSessions);
   const exerciseExecutions = useBayGymStore((state) => state.exerciseExecutions);
@@ -272,12 +275,27 @@ export function MetricsTab() {
   );
   const series = (key: Exclude<keyof (typeof metrics.days)[number], 'date'>) =>
     metrics.days.map((day) => ({ date: day.date, value: day[key] }));
-  const plotCount = [metrics.workouts, metrics.verifiedSets, metrics.unverifiedSets,
-    metrics.cardio.total, metrics.sleep.total, metrics.hydration.total].filter(v => v > 0).length;
   const recordedDaysLabel = (count: number) => `${count} de ${period} dias registrados`;
   const startDate = shortDate.format(new Date(metrics.days[0].date));
   const endDate = shortDate.format(new Date(todayIso));
 
+  const entries: [Indicator, Omit<MetricCardProps, 'title'>][] = [
+    ['workouts', {icon:Dumbbell, color:'#315df5', value:metrics.workouts,
+      format:formatCount, points:series('workouts')}],
+    ['cardioTime', {icon:Activity, color:'#087a64',
+      value:metrics.cardio.recordedDays ? metrics.cardio.total : null,
+      format:formatDuration, points:series('cardioSeconds')}],
+    ['verified', {icon:ClipboardCheck, color:'#6746d5', value:metrics.verifiedSets,
+      format:formatCount, points:series('verifiedSets')}],
+    ['unverified', {icon:Zap, color:'#ad4c0a', value:metrics.unverifiedSets,
+      format:formatCount, points:series('unverifiedSets'), caption:'Exercícios concluídos diretamente'}],
+    ['sleepHours', {icon:Moon, color:'#7c3bab', value:metrics.sleep.average,
+      format:formatSleep, points:series('sleepHours'), caption:recordedDaysLabel(metrics.sleep.recordedDays)}],
+    ['water', {icon:Droplets, color:'#0876a8', value:metrics.hydration.average,
+      format:formatWater, points:series('waterMl'), caption:recordedDaysLabel(metrics.hydration.recordedDays)}],
+  ];
+  const shown = entries.filter(([key]) => visible[key]);
+  const plotCount = shown.filter(([,card]) => card.points.some(p => (p.value ?? 0) > 0)).length;
   if(body)return <Suspense fallback={<p role="status">Abrindo medidas…</p>}><Measurements back={()=>setBody(false)}/></Suspense>;
   return (
     <div className="metrics-dashboard">
@@ -315,7 +333,7 @@ export function MetricsTab() {
         </div>
       </header>
 
-      {metrics.days.some((d) => d.workouts || d.sleepHours || d.waterMl || d.cardioSeconds) && (
+      {plotCount > 0 && (
         <p className="metrics-legend">
           <span
             aria-hidden="true"
@@ -325,59 +343,9 @@ export function MetricsTab() {
         </p>
       )}
 
-      <div ref={cards} className="metrics-grid" data-plots={plotCount}>
-        <MetricCard
-          title="Treinos concluídos"
-          icon={Dumbbell}
-          color="#315df5"
-          value={metrics.workouts}
-          format={formatCount}
-          points={series('workouts')}
-        />
-        <MetricCard
-          title="Tempo real de cardio"
-          icon={Activity}
-          color="#087a64"
-          value={metrics.cardio.recordedDays > 0 ? metrics.cardio.total : null}
-          format={formatDuration}
-          points={series('cardioSeconds')}
-        />
-        <MetricCard
-          title="Séries verificadas"
-          icon={ClipboardCheck}
-          color="#6746d5"
-          value={metrics.verifiedSets}
-          format={formatCount}
-          points={series('verifiedSets')}
-        />
-        <MetricCard
-          title="Séries não verificadas"
-          icon={Zap}
-          color="#ad4c0a"
-          value={metrics.unverifiedSets}
-          format={formatCount}
-          points={series('unverifiedSets')}
-          caption="Exercícios concluídos diretamente"
-        />
-        <MetricCard
-          title="Média de sono"
-          icon={Moon}
-          color="#7c3bab"
-          value={metrics.sleep.average}
-          format={formatSleep}
-          points={series('sleepHours')}
-          caption={recordedDaysLabel(metrics.sleep.recordedDays)}
-        />
-        <MetricCard
-          title="Média de hidratação"
-          icon={Droplets}
-          color="#0876a8"
-          value={metrics.hydration.average}
-          format={formatWater}
-          points={series('waterMl')}
-          caption={recordedDaysLabel(metrics.hydration.recordedDays)}
-        />
-      </div>
+      {shown.length > 0 && <div ref={cards} className="metrics-grid" data-plots={plotCount}>
+        {shown.map(([key,card]) => <MetricCard key={key} title={indicators[key][0]} {...card} />)}
+      </div>}
       <EnergyHistory key={period} start={metrics.days[0].date} end={todayIso} />
     </div>
   );

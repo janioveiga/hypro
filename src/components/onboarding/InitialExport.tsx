@@ -1,3 +1,4 @@
+import { describeExport } from '@/core/storage/dataDictionary';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { buildInitialPlanningPrompt } from '@/core/ai/prompts';
@@ -13,10 +14,18 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const build = () =>
-    buildInitialPlanningPrompt(
-      profile,
-      new Set(disabled.map((d) => d.exercicio_id)),
-    ).userPrompt;
+    JSON.stringify(
+      describeExport(
+        JSON.parse(
+          buildInitialPlanningPrompt(
+            profile,
+            new Set(disabled.map((d) => d.exercicio_id)),
+          ).userPrompt,
+        ),
+      ),
+      null,
+      2,
+    );
   const content = open ? build() : null;
   async function download() {
     setBusy(true);
@@ -56,9 +65,12 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
         nome do perfil fica de fora. Confira seus textos livres antes de
         compartilhar.
       </p>
-      {content && <p className="text-sm font-bold">
-        Uma anamnese · {JSON.parse(content).catalogo_ativo.length} exercícios · Sem histórico diário
-      </p>}
+      {content && (
+        <p className="text-sm font-bold">
+          Uma anamnese · {JSON.parse(content).catalogo_ativo.length} exercícios
+          · Sem histórico diário
+        </p>
+      )}
       {content && (
         <details className="text-sm">
           <summary>Conferir o JSON de planejamento</summary>

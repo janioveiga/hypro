@@ -300,13 +300,7 @@ function compileBackupValidator() {
   );
 
   return ajv.compile({
-    ...record(
-      {
-        ...Object.fromEntries(Object.entries(tables).map(([name, schema]) => [name, list(schema)])),
-        ...singletonRecords,
-      },
-      Object.keys(tables)
-    ),
+    ...recordSchema,
     additionalProperties: false,
   });
 
@@ -365,3 +359,10 @@ export function validateBackupRelationships(snapshot: HyproDatabaseSnapshot): vo
     throw new Error('Backup inválido: set_logs contém uma série sem execução correspondente.');
   }
 }
+
+// Used by the export dictionary as well as validation. The dictionary never
+// derives the intended type of a missing value from the word "null".
+export const recordSchema = record({
+  ...Object.fromEntries(Object.entries(tables).map(([name,schema])=>[name,list(schema)])),
+  ...singletonRecords,
+},Object.keys(tables));

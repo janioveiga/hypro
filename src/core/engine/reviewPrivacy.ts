@@ -52,6 +52,16 @@ export function reviewForSharing(packet: Review, includeIdentity: boolean) {
     }),
   );
   // Process nested JSON separately so a name containing quotes cannot break it.
+  // Aggregates reference the same workout sessions as the anonymized history.
+  const aggregates = packet.agregados;
+  const agregados = {
+    ...aggregates,
+    trocas_pontuais: aggregates.trocas_pontuais.map(row=>({...row,session_id:alias(row.session_id)})),
+    exercicios: Object.fromEntries(Object.entries(aggregates.exercicios).map(([key,row])=>[key,{
+      ...row,
+      e1rm_sessoes_incluidas:row.e1rm_sessoes_incluidas.map(point=>({...point,session_id:alias(point.session_id)})),
+    }])),
+  };
   const name = profile?.nome.trim();
   const pattern =
     name && name.length >= 3
@@ -78,6 +88,6 @@ export function reviewForSharing(packet: Review, includeIdentity: boolean) {
     return pattern && freeText.test(key) ? masked.replace(pattern, '[perfil]') : masked;
   }
   return JSON.parse(
-    JSON.stringify({ ...packet, dados_completos: anonymous }, clean),
+    JSON.stringify({ ...packet, agregados, dados_completos: anonymous }, clean),
   ) as unknown;
 }

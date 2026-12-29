@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.57",
+    "code": 60,
+    "description": "Identifica nome, tipo, significado, unidade e referência no JSON e vincula sessões anonimizadas"
+  },
+  {
     "version": "2.56",
     "code": 59,
     "description": "Compara a evolução por medida e período sem preencher os dias ausentes"

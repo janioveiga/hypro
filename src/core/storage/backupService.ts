@@ -1,3 +1,4 @@
+import {describeExport} from '@/core/storage/dataDictionary';
 import { snapshotFields, decodeExportFields } from "./exportFields";
 import {
   recentSnapshot,
@@ -152,7 +153,7 @@ export async function exportBackupJson(
     );
   }
 
-  return JSON.stringify({ ...envelope, data: snapshotFields(envelope.data) }, null, 2);
+  return JSON.stringify(describeExport({ ...envelope, data: snapshotFields(envelope.data) }), null, 2);
 }
 
 function prepareBackupImport(rawJson: string): {

@@ -1,3 +1,4 @@
+import {describeExport} from '@/core/storage/dataDictionary';
 import { reviewPeriod, type ManualPeriod } from '@/core/engine/reviewSchedule';
 import {
   ExportPreview,
@@ -71,7 +72,7 @@ export function ProtocolTab() {
       const { history, details } = logSummary(data);
       setPreview({
         name: `baygym-revisao-${includeIdentity ? 'com-perfil-' : ''}${todayIso}.json`,
-        raw: JSON.stringify(share),
+        raw: JSON.stringify(describeExport(share)),
         title: 'Revisão para o agente',
         details,
         summary:

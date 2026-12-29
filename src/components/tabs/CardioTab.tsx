@@ -1,3 +1,4 @@
+import { TimerNotice } from './TimerNotice';
 import { RecordList, useRecordMotion } from '../RecordList';
 import { useVisibleClock } from '../useVisibleClock';
 import { timing, shift } from '@/components/movement';
@@ -24,7 +25,7 @@ import type {
   CardioIntensity,
   CardioTrainingRelation,
 } from '@/core/types/logs';
-import { useBayGymStore } from '@/state/useBayGymStore';
+import { TimerBusyError, useBayGymStore } from '@/state/useBayGymStore';
 
 const CARDIO_META_STORAGE_KEY = 'baygym_active_cardio_meta';
 
@@ -204,9 +205,26 @@ export const CardioTab: React.FC = () => {
     };
   }, [allCardioLogs, todayIso, prescription]);
 
+  const [startError, setStartError] = useState('');
+  const runTimer = async (minutes: number, meta: ActiveCardioMeta) => {
+    if (saving) return;
+    const showError = meta.isAlternativo ? setEntryError : setStartError;
+    showError('');
+    setSaving(true);
+    try {
+      await startCardioTimer(minutes, meta);
+      if (meta.isAlternativo) setEntry(null);
+    } catch (error) {
+      showError(error instanceof TimerBusyError ? error.message :
+        'Não foi possível iniciar o cardio. Confira o armazenamento e tente novamente.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleStartPrescribed = async () => {
     const targetMin = prescription?.duracao_sessao_min ?? 25;
-    await startCardioTimer(targetMin, {
+    await runTimer(targetMin, {
       isAlternativo: false,
       modalidade: selectedModality,
       intensidade: normalizeIntensity(prescription?.intensidade),
@@ -259,7 +277,7 @@ export const CardioTab: React.FC = () => {
       return;
     }
     const safeMin = Math.max(5, Math.min(180, Math.round(altMinutes) || 20));
-    await startCardioTimer(safeMin, {
+    await runTimer(safeMin, {
       isAlternativo: true,
       modalidade: altModality.trim() || 'Cardio alternativo',
       intensidade: altIntensity,
@@ -267,7 +285,6 @@ export const CardioTab: React.FC = () => {
       duracaoMetaMin: safeMin,
       prolonging: false,
     });
-    setEntry(null);
   };
 
   const currentMeta = (): ActiveCardioMeta => activeMeta ?? {
@@ -510,12 +527,14 @@ export const CardioTab: React.FC = () => {
 
             <button
               type="button"
+              disabled={saving}
               onClick={() => void handleStartPrescribed()}
               className="bay-btn bay-btn-primary w-full text-sm"
             >
               <Play className="w-4 h-4 fill-current" />
               Iniciar cardio
             </button>
+            {startError && <TimerNotice message={startError} clear={() => setStartError('')} />}
         </section>
       )}
 
@@ -659,7 +678,7 @@ export const CardioTab: React.FC = () => {
               </div>
             </div>
 
-            {entryError && <p role="alert">{entryError}</p>}
+            {entryError && (manual ? <p role="alert">{entryError}</p> : <TimerNotice message={entryError} clear={() => setEntryError('')} />)}
             <button
               type="submit"
               disabled={saving || isCardioRunning}

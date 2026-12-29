@@ -100,3 +100,64 @@ it('rolls back the whole SQLite start when an exercise insert fails, then retrie
     db.close();
   }
 });
+it('does not replace the cardio timer when starting an exercise series', async () => {
+  await state().ensureActiveWorkoutSession();
+  const cardio = await state().startCardioTimer(30);
+  const id = state().exerciseExecutions[0].id;
+  state().openExerciseRunner(id);
+  render(<WorkoutTab />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar série' }));
+  });
+  expect(await repo.getActiveTimer()).toEqual(cardio);
+  expect(screen.getByText(/cardio/i)).toBeInTheDocument();
+});
+
+it('keeps the exercise timer across conflicting starts and reports a failed start for retry', async () => {
+  await state().ensureActiveWorkoutSession();
+  const [first, second] = state().exerciseExecutions;
+  state().openExerciseRunner(first.id);
+  render(<WorkoutTab />);
+  const start = screen.getByRole('button', { name: 'Iniciar série' });
+  vi.spyOn(repo, 'saveActiveTimer').mockRejectedValueOnce(new Error('disk'));
+  await act(async () => {
+    fireEvent.click(start);
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('iniciar a série');
+  expect(state().activeTimer).toBeNull();
+  await act(async () => {
+    fireEvent.click(start);
+  });
+  const timer = await repo.getActiveTimer();
+  expect(timer?.kind).toBe('workout_set');
+  await expect(state().startCardioTimer(25)).rejects.toThrow('Finalize');
+  await expect(state().startSetTimer(second.id, 1)).rejects.toThrow('Finalize');
+  expect(await repo.getActiveTimer()).toEqual(timer);
+});
+
+it('does not cancel cardio on finishing an independent manual workout', async () => {
+  await state().ensureActiveWorkoutSession();
+  const cardio = await state().startCardioTimer(25);
+  await state().finishWorkoutSession();
+  expect(state().activeTimer).toEqual(cardio);
+  expect(await repo.getActiveTimer()).toEqual(cardio);
+});
+
+it('requires an explicit choice to stop a timer that no longer has a reachable exercise', async () => {
+  await state().ensureActiveWorkoutSession();
+  const expired = await state().startSetTimer('yesterday', 1);
+  state().openExerciseRunner(state().exerciseExecutions[0].id);
+  render(<WorkoutTab />);
+  const click = async (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }));
+    });
+  await click('Iniciar série');
+  expect(await repo.getActiveTimer()).toEqual(expired);
+  await click('Encerrar cronômetro anterior');
+  expect(await repo.getActiveTimer()).toBeNull();
+  await click('Iniciar série');
+  expect((await repo.getActiveTimer())?.ref_id).toContain(
+    state().exerciseExecutions[0].id,
+  );
+});

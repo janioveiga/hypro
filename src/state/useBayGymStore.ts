@@ -555,6 +555,30 @@ export interface BayGymState {
 // Share the first write across the exercise list, drag and quick actions.
 const startingWorkouts = new WeakMap<HyproRepository, Promise<WorkoutSessionLog>>();
 
+export class TimerBusyError extends Error {}
+
+// One persisted timer slot per profile. Never replace an unrelated activity.
+const startingTimers = new WeakSet<HyproRepository>();
+async function startTimer(timer: ActiveTimerSnapshot, current: ActiveTimerSnapshot | null,
+  publish: () => void, executionId?: string) {
+  const repo = getRepo();
+  if (startingTimers.has(repo)) throw new TimerBusyError('Aguarde o início do cronômetro.');
+  if (current?.kind === 'cardio')
+    throw new TimerBusyError('Finalize o cardio antes de iniciar outro cronômetro.');
+  if (current && !(executionId && current.kind === 'workout_rest' && current.ref_id.startsWith(executionId + ':')))
+    throw new TimerBusyError('Finalize a série ou o descanso em andamento na aba Hoje.');
+  startingTimers.add(repo);
+  try {
+    await repo.saveActiveTimer(timer);
+    publish();
+    if (current?.kind === 'workout_rest') await cancelRestEndNotification();
+    await triggerBayHaptic('medium');
+    return timer;
+  } finally {
+    startingTimers.delete(repo);
+  }
+}
+
 function runningToday(sessions: WorkoutSessionLog[], date: string, version?: number) {
   return sessions.filter(ws => ws.plan_version === version &&
     ws.date.slice(0, 10) === date && ws.status === 'in_progress');
@@ -1408,11 +1432,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       accumulated_paused_ms: 0,
       target_sec: targetSec,
     };
-    await cancelRestEndNotification();
-    await getRepo().saveActiveTimer(timer);
-    set({ activeTimer: timer });
-    await triggerBayHaptic('medium');
-    return timer;
+    return startTimer(timer, get().activeTimer, () => set({ activeTimer: timer }), executionId);
   },
 
   finishSetAndStartRest: async (executionId, setIndex, targetRestSec, exerciseName) => {
@@ -1559,7 +1579,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
     const repo = getRepo();
     await repo.saveWorkoutSession(completed);
-    await get().clearActiveTimer();
+    const timer = get().activeTimer;
+    if (timer && timer.kind !== 'cardio' && state.exerciseExecutions.some(
+      row => row.session_id === session.id && timer.ref_id.startsWith(row.id + ':')
+    )) await get().clearActiveTimer();
 
     const isDeload = Boolean(
       state.resolvedDay?.overrideActive && state.resolvedDay?.overrideApplied?.tipo === 'deload'
@@ -1602,10 +1625,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       accumulated_paused_ms: 0,
       target_sec: Math.max(60, Math.round(targetMin * 60)),
     };
-    await getRepo().saveActiveTimer(timer);
-    await triggerBayHaptic('medium');
-    set({ activeTimer: timer });
-    return timer;
+    return startTimer(timer, get().activeTimer, () => set({ activeTimer: timer }));
   },
 
   toggleCardioTimerPause: async () => {

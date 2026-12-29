@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.62",
+    "code": 65,
+    "description": "Protege cronômetros simultâneos, informa falhas ao iniciar séries e permite encerrar cronômetros antigos"
+  },
+  {
     "version": "2.61",
     "code": 64,
     "description": "Salva o encerramento e o descanso juntos e mostra a confirmação na tela"

@@ -575,8 +575,11 @@ export class WebHyproRepository implements HyproRepository {
 
   async saveActiveTimer(timer: ActiveTimerSnapshot): Promise<void> {
     await this.ensureLoaded();
-    this.memorySnapshot.active_timer = structuredClone(timer);
-    await this.persist();
+    await this.queueWrite(async () => {
+      const active_timer = structuredClone(timer);
+      await this.writeSnapshot({ ...this.memorySnapshot, active_timer });
+      this.memorySnapshot.active_timer = active_timer;
+    });
   }
 
   async getActiveTimer(): Promise<ActiveTimerSnapshot | null> {
@@ -586,8 +589,10 @@ export class WebHyproRepository implements HyproRepository {
 
   async clearActiveTimer(): Promise<void> {
     await this.ensureLoaded();
-    this.memorySnapshot.active_timer = null;
-    await this.persist();
+    await this.queueWrite(async () => {
+      await this.writeSnapshot({ ...this.memorySnapshot, active_timer: null });
+      this.memorySnapshot.active_timer = null;
+    });
   }
 
   async exportSnapshot(): Promise<HyproDatabaseSnapshot> {

@@ -1,3 +1,4 @@
+import { TimerNotice } from './TimerNotice';
 import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import {Expand} from '@/components/Expand';
@@ -30,7 +31,7 @@ import type {
   SetLog,
   SetType,
 } from '@/core/types/logs';
-import { useBayGymStore } from '@/state/useBayGymStore';
+import { TimerBusyError, useBayGymStore } from '@/state/useBayGymStore';
 
 interface ActiveExerciseRunnerProps {
   execution: ExerciseExecutionLog;
@@ -244,6 +245,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   }, [confirmEnd, simple]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [timerError, setTimerError] = useState('');
   const formId = React.useId();
 
   const save = async (action: () => Promise<void>) => {
@@ -251,6 +253,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     timerTransition.current = true;
     setSaving(true);
     setSaveError(false);
+    setTimerError('');
     try {
       await action();
     } catch {
@@ -366,35 +369,26 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     }
   };
 
-  const handleStartSet = async () => {
-    if (timerTransition.current) return;
-    timerTransition.current = true;
-    setPhase('executing');
+  const handleStartSet = () => save(async () => {
     try {
       await persistFinishedRest();
       await startSetTimer(execution.id, currentSlot.setIndex, 45);
       setRestSnapshot(null);
+      setPhase('executing');
     } catch (error) {
-      setPhase('idle');
-      throw error;
-    } finally {
-      timerTransition.current = false;
+      setTimerError(error instanceof TimerBusyError ? error.message :
+        'Não foi possível iniciar a série. Confira o armazenamento e tente novamente.');
     }
-  };
+  });
 
-  const handleFinishSet = async () => {
-    if (!isSetTimerActive || timerTransition.current) return;
-    timerTransition.current = true;
-    try {
-      const rest = await finishSetAndStartRest(
-        execution.id, currentSlot.setIndex, currentSlot.restSeg, displayName
-      );
-      setRestSnapshot(rest);
-      setPhase('logging');
-    } finally {
-      timerTransition.current = false;
-    }
-  };
+  const handleFinishSet = () => save(async () => {
+    if (!isSetTimerActive) return;
+    const rest = await finishSetAndStartRest(
+      execution.id, currentSlot.setIndex, currentSlot.restSeg, displayName
+    );
+    setRestSnapshot(rest);
+    setPhase('logging');
+  });
 
   const handleSkipSet = async () => {
     const now = new Date().toISOString();
@@ -734,9 +728,11 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 <Play className="w-5 h-5 fill-current" />
                 Iniciar série
               </button>
+              {timerError && <TimerNotice message={timerError} clear={() => setTimerError('')} />}
               <button
                 type="button"
                 onClick={() => {
+                  setTimerError('');
                   setRestSnapshot(null);
                   setPhase('logging');
                 }}

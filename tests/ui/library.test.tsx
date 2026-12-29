@@ -19,3 +19,14 @@ it('selects primary muscles, not secondary groups', () => {
   }
   expect(searchCatalog('supino', 'triceps')).toEqual([]);
 });
+it('combines equipment with name and muscle, including an empty result', () => {
+  for (const key of Object.keys(equipment)) {
+    const group = searchCatalog('', '', key);
+    expect(group.length).toBeGreaterThan(0);
+    expect(group.every((item) => item.equipamento === key)).toBe(true);
+  }
+  expect(searchCatalog('supino', 'peito', 'cabo')).toEqual([]);
+  expect(
+    searchCatalog('supino', 'peito', 'barra').map((x) => x.exercicio_id),
+  ).toContain('supino_reto_barra');
+});

@@ -5,7 +5,8 @@ import { searchCatalog, muscles, equipment } from './catalog';
 export default function Library() {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('');
-  const items = searchCatalog(query, muscle);
+  const [gear, setGear] = useState('');
+  const items = searchCatalog(query, muscle, gear);
   return (
     <div className="library-scroll">
       <label className="library-search">
@@ -31,6 +32,18 @@ export default function Library() {
             </option>
           ))}
         </Choice>
+        <Choice
+          aria-label="Equipamento"
+          value={gear}
+          onChange={(e) => setGear(e.target.value)}
+        >
+          <option value="">Todos os equipamentos</option>
+          {Object.entries(equipment).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </Choice>
       </div>
       <div className="library-count">
         <span role="status">
@@ -40,12 +53,13 @@ export default function Library() {
               ? '1 exercício'
               : items.length + ' exercícios'}
         </span>
-        {(query || muscle) && (
+        {(query || muscle || gear) && (
           <button
             type="button"
             onClick={() => {
               setQuery('');
               setMuscle('');
+              setGear('');
             }}
           >
             Limpar

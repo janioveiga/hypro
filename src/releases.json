@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.46",
+    "code": 49,
+    "description": "Combina equipamento, grupo muscular e busca com limpeza dos filtros"
+  },
+  {
     "version": "2.45",
     "code": 48,
     "description": "Filtra a biblioteca pelos nove grupos musculares principais"

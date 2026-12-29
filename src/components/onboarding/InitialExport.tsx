@@ -1,3 +1,5 @@
+import { useMonitoring } from '../settings/useMonitoring';
+import { validateExchange } from '@/core/protocol/exchange';
 import { describeExport } from '@/core/storage/dataDictionary';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
@@ -13,19 +15,14 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
-  const build = () =>
-    JSON.stringify(
-      describeExport(
-        JSON.parse(
-          buildInitialPlanningPrompt(
-            profile,
-            new Set(disabled.map((d) => d.exercicio_id)),
-          ).userPrompt,
-        ),
-      ),
-      null,
-      2,
-    );
+  const monitoramento = useMonitoring();
+  const build = () => {
+    const packet = {
+      ...JSON.parse(buildInitialPlanningPrompt(profile, new Set(disabled.map(d=>d.exercicio_id))).userPrompt),
+      contrato:'1.0.0', catalogo_versao:'gymbay-3.0', monitoramento,
+    };
+    return JSON.stringify(describeExport(packet),null,2);
+  };
   const content = open ? build() : null;
   async function download() {
     setBusy(true);
@@ -35,6 +32,7 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
       if (!profile.disponibilidade_dias_semana_lista.length)
         throw Error('Selecione ao menos um dia.');
       const json = content ?? build();
+      validateExchange('anamnese',JSON.parse(json));
       await save(profile);
       await saveJsonFile(
         'gymbay-planejamento-' + getTodayIsoLocal() + '.json',

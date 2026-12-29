@@ -240,6 +240,12 @@ export function validatePlanoAtivo(raw: unknown, options: ValidatePlanoOptions =
         );
       }
 
+      if (ex.series_personalizadas) {
+        if (ex.series_personalizadas.length !== ex.series_validas_base)
+          errors.push('Confira o número de séries individuais de ' + ex.nome + '.');
+        if (ex.series_personalizadas.some(set => set.tipo_serie === 'ate_falha' && set.rir_alvo !== 0))
+          errors.push('Uma série até a falha tem meta de zero repetições em reserva.');
+      }
       if (ex.reps_alvo_min > ex.reps_alvo_max) {
         errors.push(`Exercício "${ex.exercicio_id}" possui reps_alvo_min > reps_alvo_max.`);
       }

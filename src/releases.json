@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.91",
+    "code": 94,
+    "description": "Valida metas individuais e identifica séries válidas, drop sets e séries até a falha no histórico"
+  },
+  {
     "version": "2.90",
     "code": 93,
     "description": "Redistribui resumos e gráficos ao ocultar cartões em telas pequenas e grandes"

@@ -25,10 +25,12 @@ Na etapa Rotina, abra **Primeiro plano com agente externo → Salvar e exportar 
 
 A última base disponível é a 2.63. O ciclo começa na 2.85, sem publicar versões de preenchimento. O foco é escolher o que acompanhar em Hoje e Métricas, guardar as preferências por perfil e validar a restauração. Ocultar um indicador não apaga registros nem muda o protocolo, o foco da semana ou a disponibilidade das telas de registro.
 
+O ciclo inclui também o planejamento por série e os tipos de série. O modo padrão permanece disponível para prescrições antigas.
+
 ## Melhorias futuras
 
 - **Demonstrações 3D** · Adiar o pacote de exemplos ampliados e novas visualizações. Manter os modelos atuais, o mapa anatômico e o treino de exemplo. Quando retomado, o pacote deve manter os dados fictícios isolados dos perfis reais.
-- Séries individuais e tipos de série continuam no roteiro, sem prazo neste ciclo. Manter prescrições antigas e separar finalidade, técnica e esforço sem duplicar volume ou alterar recordes.
+
 
 A inclusão de novas modalidades de cardio saiu do roteiro. Continuam disponíveis as modalidades atuais, o registro manual, o cronômetro e o histórico.
 

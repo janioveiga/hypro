@@ -112,3 +112,27 @@ it('preserves the rest range alongside a compatible scalar rest target', () => {
   exercise.descanso_min_seg = 121;
   expect(() => finalizeManualPlan(draft)).toThrow('descanso válido');
 });
+
+it('validates individual targets without counting warmups or duplicating specialized sets', () => {
+  const draft = createManualPlanDraft(profile, null, '2027-01-06');
+  const exercise = createManualExercise('flexao_solo', 1);
+  exercise.series_personalizadas = [
+    {tipo_serie:'trabalho', reps_alvo:8,rir_alvo:2,carga_alvo_kg:20,descanso_seg:120},
+    {tipo_serie:'drop_set', reps_alvo:10,rir_alvo:1,carga_alvo_kg:15,descanso_seg:75},
+    {tipo_serie:'ate_falha', reps_alvo:12,rir_alvo:0,carga_alvo_kg:null,descanso_seg:90},
+  ];
+  draft.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.push({
+    sessao_id:'quarta', nome:'Treino A',dia_semana:'quarta',duracao_alvo_min:45, exercicios:[exercise],
+  });
+  const plan = finalizeManualPlan(draft);
+  expect(plan.mesociclo_ativo.parametros_fixos_ciclo.volume_semanal_base_por_grupo.peito).toBe(3);
+  const items = plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino[0].exercicios[0].series_personalizadas!;
+  expect(items).toEqual(exercise.series_personalizadas);
+  for(const bad of [{carga_alvo_kg:-1},{reps_alvo:0},{rir_alvo:2},{tipo_serie:'x'},{descanso_seg:0}]){
+    const clone = structuredClone(plan);
+    Object.assign(clone.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino[0].exercicios[0].series_personalizadas![2], bad);
+    expect(validatePlanoAtivo(clone).valid).toBe(false);
+  }
+  items.pop();
+  expect(validatePlanoAtivo(plan).valid).toBe(false);
+});

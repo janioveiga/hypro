@@ -94,7 +94,16 @@ export interface WarmupSetPrescription {
   descanso_seg: number;
 }
 
+export interface IndividualSet {
+  tipo_serie: 'trabalho' | 'drop_set' | 'ate_falha';
+  reps_alvo: number;
+  rir_alvo: number;
+  carga_alvo_kg: number | null;
+  descanso_seg: number;
+}
+
 export interface PrescribedExercise {
+  series_personalizadas?: IndividualSet[];
   exercicio_id: string;
   ordem: number;
   nome: string;

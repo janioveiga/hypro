@@ -1,7 +1,11 @@
 import type { ExtraMeasurements, InitialMeasurements } from './measurements';
-import type { DayOfWeek, DurationPerDayMap, ExperienceLevel, BiologicalSex, MetaObjetivo } from './protocol';
+import type { IndividualSet, DayOfWeek, DurationPerDayMap, ExperienceLevel, BiologicalSex, MetaObjetivo } from './protocol';
 
-export type SetType = 'aquecimento' | 'trabalho' | 'calibracao';
+export type SetType = 'aquecimento' | 'calibracao' | IndividualSet['tipo_serie'];
+export const setLabels: Record<SetType, string> = {
+  aquecimento: 'Aquecimento', trabalho: 'Trabalho', calibracao: 'Calibração',
+  drop_set: 'Drop set', ate_falha: 'Até a falha',
+};
 export type SetStatus = 'concluida' | 'pulada' | 'extra';
 export type RomRating = 'completa' | 'parcial' | 'comprometida';
 
@@ -94,6 +98,7 @@ export interface ExerciseExecutionLog {
 }
 
 export interface SetLog {
+  meta_individual?: IndividualSet;
   id: string;
   exercise_execution_id: string;
   set_index: number;

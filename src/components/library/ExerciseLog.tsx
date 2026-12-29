@@ -7,11 +7,7 @@ import {
   type BestSet,
 } from '@/core/engine/exerciseHistory';
 
-const kinds = {
-  aquecimento: 'Aquecimento',
-  calibracao: 'Calibração',
-  trabalho: 'Trabalho',
-};
+import { setLabels as kinds } from '@/core/types/logs';
 const dates = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'medium',
   timeZone: 'UTC',

@@ -1,3 +1,4 @@
+import planSchema from '@/schemas/plano_ativo.schema.json';
 import {extraKeys, measurementKeys} from '../types/measurements';
 import Ajv, { type AnySchema } from 'ajv';
 import { DAYS_OF_WEEK } from '@/core/types/protocol';
@@ -90,11 +91,11 @@ const tables = {
       }, []),
     ],
   },
-  set_logs: record({
+  set_logs: withOptional(record({
     id,
     exercise_execution_id: id,
     set_index: number,
-    tipo_serie: choices('aquecimento', 'trabalho', 'calibracao'),
+    tipo_serie: choices('aquecimento', 'trabalho', 'calibracao', 'drop_set', 'ate_falha'),
     status_serie: choices('concluida', 'pulada', 'extra'),
     carga_kg: numberOrNull,
     reps_feitas: numberOrNull,
@@ -115,6 +116,9 @@ const tables = {
     ),
     started_at: timestamp,
     finished_at: timestampOrNull,
+  }), {
+    meta_individual: planSchema.properties.mesociclo_ativo.properties.metas_diarias_e_por_serie
+      .properties.sessoes_treino.items.properties.exercicios.items.properties.series_personalizadas.items,
   }),
   cardio_logs: record({
     id,

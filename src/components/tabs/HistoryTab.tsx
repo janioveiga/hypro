@@ -37,7 +37,7 @@ function Choice({ name, label, value, options }: {
 
 const intensityOptions = [['Z2', 'Zona 2'], ['moderada', 'Moderada'], ['alta', 'Alta']] as const;
 const statusLabels = { in_progress: 'Em andamento', completed: 'Concluído', abandoned: 'Interrompido' };
-const setLabel = { aquecimento: 'Aquecimento', trabalho: 'Trabalho', calibracao: 'Calibração' };
+import { setLabels as setLabel } from '@/core/types/logs';
 
 function fieldsFor(edit: HistoryEdit) {
   switch (edit.kind) {

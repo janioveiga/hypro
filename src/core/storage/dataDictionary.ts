@@ -65,7 +65,13 @@ const labels: Record<string, string> = {
   encerramento: 'Forma e momento de encerramento do exercício',
   tipo: 'Tipo do registro',
   registrado_em: 'Momento do registro',
-  tipo_serie: 'Aquecimento, trabalho ou calibração',
+  tipo_serie: 'Aquecimento, trabalho, calibração, drop set ou até a falha',
+  meta_individual: 'Prescrição da série no momento da execução',
+  series_personalizadas: 'Séries válidas prescritas em ordem de execução',
+  carga_alvo_kg: 'Carga planejada para a série',
+  reps_alvo: 'Repetições planejadas para a série',
+  rir_alvo: 'Repetições planejadas em reserva',
+  descanso_seg: 'Descanso planejado após a série',
   status_serie: 'Série concluída, pulada ou extra',
   tempo_execucao_serie_seg: 'Tempo de execução da série',
   descanso_real_seg: 'Descanso registrado após a série',
@@ -283,6 +289,7 @@ function unit(path: string, key: string) {
   )
     return 'kcal';
   if (key === 'cardio_tempo_prolongado_min') return 'min';
+  if (key === 'reps_alvo' || (key === 'rir_alvo' && /meta_individual|series_personalizadas/.test(path))) return 'repetições';
   if (key === 'e1rm_medio') return 'kg';
   if (key === 'idade') return 'anos';
   if (
@@ -382,7 +389,7 @@ export function describeExport(payload: unknown) {
                   : key.replaceAll('_', ' ');
         const unidade = unit(path, key);
         const itemType = types.get(
-          path.replace(/^dados_completos\./, 'data.') + '[]',
+          path.replace(/^dados_completos\./, 'data.').replace(/^.*\.plan_json::/, 'plano_ativo.') + '[]',
         );
         fields[path] = {
           ...(tipo === 'array' && itemType ? { tipo_item: itemType } : {}),

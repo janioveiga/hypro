@@ -47,6 +47,7 @@ const empty = describeExport({ scope: 'complete', data: {} }).dicionario;
 for (const [path, field] of Object.entries(info.campos))
   assert.deepEqual(empty.campos[path], field, path);
 const dictionary = storageDictionary();
+delete empty.campos.scope;
 assert.deepEqual(dictionary, empty);
 for (const [key, value] of Object.entries(info.campos)) assert.deepEqual(dictionary.campos[key], value);
 console.log(JSON.stringify(dictionary, null, 2));

@@ -21,12 +21,14 @@ Na etapa Rotina, abra **Primeiro plano com agente externo → Salvar e exportar 
 - O valor inicial fica no perfil. A evolução usa os registros datados em **Métricas → Medidas corporais**. Alterar uma medida diária não muda a referência do cadastro.
 - A cópia completa preserva ambos. A cópia de 20 dias continua restrita ao protocolo e aos registros recentes. Para restaurar todo o perfil, use a completa.
 
-## Próximos ciclos
+## Ciclo 2.85 a 3.0
 
-1. Configuração de séries individuais na montagem do treino. Validar planos antigos e manter as prescrições por exercício quando não houver personalização.
-2. Tipos de série. Diferenciar finalidade, técnica e esforço sem duplicar volume nem alterar recordes anteriores.
-3. Demonstração com exemplos mais completos e visualizações 3D disponíveis. Isolar dados fictícios dos perfis reais.
-4. Monitoramento personalizável. Separar visibilidade de registro e manter todo o histórico ao ocultar uma métrica.
+A última base disponível é a 2.63. O ciclo começa na 2.85, sem publicar versões de preenchimento. O foco é escolher o que acompanhar em Hoje e Métricas, guardar as preferências por perfil e validar a restauração. Ocultar um indicador não apaga registros nem muda o protocolo, o foco da semana ou a disponibilidade das telas de registro.
+
+## Melhorias futuras
+
+- **Demonstrações 3D** · Adiar o pacote de exemplos ampliados e novas visualizações. Manter os modelos atuais, o mapa anatômico e o treino de exemplo. Quando retomado, o pacote deve manter os dados fictícios isolados dos perfis reais.
+- Séries individuais e tipos de série continuam no roteiro, sem prazo neste ciclo. Manter prescrições antigas e separar finalidade, técnica e esforço sem duplicar volume ou alterar recordes.
 
 A inclusão de novas modalidades de cardio saiu do roteiro. Continuam disponíveis as modalidades atuais, o registro manual, o cronômetro e o histórico.
 

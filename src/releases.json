@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.33",
+    "code": 36,
+    "description": "Mede abertura das abas em um perfil isolado com histórico sintético"
+  },
+  {
     "version": "2.32",
     "code": 35,
     "description": "Etapa 2 · Transições por ação nos modos Leve, Médio e Máximo. Troca suave de abas e dias, atualização de valores, continuidade ao abrir exercícios, encaixe após arrastar e comemoração amortecida. Preferências anteriores preservadas e prioridade ao movimento reduzido do sistema."

@@ -317,7 +317,7 @@ export const CardioTab: React.FC = () => {
   };
 
   return (
-    <div className="cardio-screen pb-6" data-running={isCardioRunning} data-adding={showAltForm} data-plan={Boolean(prescription)}>
+    <div data-direct-selection className="cardio-screen pb-6" data-running={isCardioRunning} data-adding={showAltForm} data-plan={Boolean(prescription)}>
       {/* Weekly Cardio Progress Card */}
       <section className="bay-card p-4 space-y-3" aria-label="Progresso semanal de cardio">
         <div className="flex items-center justify-between gap-2">

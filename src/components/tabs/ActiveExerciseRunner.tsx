@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import {Expand} from '@/components/Expand';
 import { ActivityTimerRing } from './ActivityTimerRing';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { timing, useMotionOff } from '@/components/movement';
 import { motion } from 'framer-motion';
 import {
@@ -265,8 +265,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   const [dorScore, setDorScore] = useState<number | null>(null);
   const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
 
-  // Update defaults when switching slots
-  useEffect(() => {
+  // Commit the new slot and its values in the same paint.
+  React.useLayoutEffect(() => {
     const existing = loggedByIndex.get(currentSlot.setIndex);
     if (existing) {
       setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad);
@@ -290,7 +290,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       setRom('completa');
       setFadigaAlta(false);
       setDorScore(null);
-      setRedFlags([]);
+      setRedFlags(flags => flags.length ? [] : flags);
       setShowPainPanel(false);
     }
   }, [
@@ -476,10 +476,10 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   return (
     <motion.fieldset
       disabled={saving}
-      layoutId={simple ? undefined : 'exercise-' + prescribed.exercicio_id}
-      initial={simple ? {opacity:0} : false}
-      animate={{ opacity: 1 }}
-      transition={timing('container')}
+      data-direct-selection
+      initial={{ opacity: 0, scale: simple ? 1 : 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={timing('expand')}
       className="exercise-runner min-w-0 space-y-3.5 pb-6"
     >
       {/* Top Runner Header */}
@@ -635,9 +635,9 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 key={slot.setIndex}
                 type="button"
                 disabled={phase !== 'idle'}
-                aria-pressed={active} data-set-slot
+                aria-pressed={active} data-set-slot data-complete={done ? true : undefined}
                 onClick={() => setSelectedSetIndex(slot.setIndex)}
-                className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left transition-all ${
+                className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left ${
                   active
                     ? 'bg-[#E63946] text-white shadow-[0_3px_0_#111318]'
                     : done

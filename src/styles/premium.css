@@ -458,7 +458,23 @@ body :is(.gb-week button, .rail .routine)::after {
 body .gb-week button[aria-expanded]::after { top: auto; bottom: 0; }
 
 /* Keep the text stationary. During a slide only the moving layer is filled. */
-body #root button[data-set-slot] { --selection: #e63946; }
+/* Keep a solid, readable selection while moving between sets or modalities.
+   Never switch to a transparent background underneath a travelling marker. */
+:root[data-motion] body #root [data-direct-selection] button[aria-pressed] {
+  transition-property: scale, box-shadow;
+  transition-duration: var(--time-press), var(--time-data);
+}
+body #root [data-set-slot][aria-pressed="false"]:not(.line-through):not([data-complete]) {
+  background: var(--paper);
+  color: var(--ink);
+}
+body #root [data-direct-selection] button[aria-pressed="true"] {
+  animation: select-solid var(--time-data) var(--curve);
+}
+@keyframes select-solid {
+  from { box-shadow: 0 2px 8px var(--tint); }
+  to { box-shadow: var(--lift); }
+}
 body #root button:has(> .gb-slide) {
   background: transparent !important;
   transition-property: color, box-shadow, transform;

@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.43",
+    "code": 46,
+    "description": "Elimina a piscada em Séries e alinha a seleção e a abertura ao Cardio"
+  },
+  {
     "version": "2.42",
     "code": 45,
     "description": "Estabilização de desempenho com testes repetidos de navegação, exercícios e uso de memória"

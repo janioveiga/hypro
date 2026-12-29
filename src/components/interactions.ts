@@ -74,7 +74,7 @@ function moveSelection(event: MouseEvent) {
     !group ||
     !item.animate ||
     item.matches(active) ||
-    item.closest(".gb-appearance,.metrics-chart,.week,[data-multiple]")
+    item.closest(".gb-appearance,.metrics-chart,.week,[data-multiple],[data-direct-selection]")
   )
     return;
   const siblings = Array.from(group.children).filter(

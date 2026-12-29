@@ -1364,9 +1364,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         break;
     }
     if (!['workout', 'set', 'sleep', 'checkin'].includes(edit.kind)) return;
-    const lastWorkingLoads = edit.kind === 'set'
-      ? await repo.getLastWorkingLoadsByExercise() : get().lastWorkingLoads;
     const state = get();
+    const lastWorkingLoads = edit.kind === 'set'
+      ? computeLastWorkingLoads(state.workoutSessions, state.exerciseExecutions, state.setLogs)
+      : state.lastWorkingLoads;
     const derived = computeDerived({ ...state, plan: state.activePlan, lastWorkingLoads });
     set({
       lastWorkingLoads,
@@ -1437,7 +1438,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         ? state.setLogs.map((s) => (s.id === setLog.id ? setLog : s))
         : [...state.setLogs, setLog];
 
-    const lastWorkingLoads = await repo.getLastWorkingLoadsByExercise();
+    // init already loaded the entire history. Use the post-write snapshot instead
+    // of reading the same three tables back across the native bridge.
+    const lastWorkingLoads = computeLastWorkingLoads(state.workoutSessions, state.exerciseExecutions, nextSets);
 
     // Recompute clinical pain gate & derived state
     const exec = state.exerciseExecutions.find((e) => e.id === setLog.exercise_execution_id);

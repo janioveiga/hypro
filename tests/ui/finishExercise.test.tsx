@@ -30,12 +30,15 @@ async function click(name: string | RegExp) {
 }
 
 it('ends just the exercise, preserves a timed series and its rest across JSON and supports resuming', async () => {
+  const readBack = vi.spyOn(repo, 'getLastWorkingLoadsByExercise');
   render(<WorkoutTab />);
   await click(/^Série 1 /);
   await click('Iniciar série');
   vi.setSystemTime(new Date('2027-01-04T14:00:25Z'));
   await click('Finalizar série e iniciar descanso');
   await click('Salvar Série 1');
+  expect(readBack).not.toHaveBeenCalled();
+  expect(store().lastWorkingLoads).toEqual(await repo.getLastWorkingLoadsByExercise());
   const saved = store().setLogs[0];
   const xp = store().gamification.total_xp;
   vi.setSystemTime(new Date('2027-01-04T14:01:09Z'));

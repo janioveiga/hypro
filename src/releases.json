@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.35",
+    "code": 38,
+    "description": "Reutiliza o histórico em memória para calcular cargas após salvar ou editar séries"
+  },
+  {
     "version": "2.34",
     "code": 37,
     "description": "Atualiza relógios só quando visíveis e isola o contador de minutos da lista"

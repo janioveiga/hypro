@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.94",
+    "code": 97,
+    "description": "Aplica a prescrição de cada série ao cronômetro e distingue metas dos resultados salvos"
+  },
+  {
     "version": "2.93",
     "code": 96,
     "description": "Configura os aquecimentos e usa a carga da primeira série como referência"

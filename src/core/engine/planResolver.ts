@@ -220,6 +220,14 @@ export function resolveDailyPlan(
 
           return {
             ...ex,
+            // Never repeat a failure or drop prescription on extra weekly sets.
+            ...(ex.series_personalizadas && {
+              series_personalizadas: ex.series_personalizadas.slice(0, finalSets).map(row => {
+                if (!overrideRirRange) return row;
+                const reserve = Math.min(5, Math.max(overrideRirRange.min, Math.min(overrideRirRange.max, row.rir_alvo)));
+                return { ...row, rir_alvo: reserve, tipo_serie: row.tipo_serie === 'ate_falha' && reserve > 0 ? 'trabalho' as const : row.tipo_serie };
+              }),
+            }),
             series_alvo: finalSets,
             delta_semanal: delta,
             rir_alvo_min: overrideRirRange ? overrideRirRange.min : ex.rir_alvo_min,

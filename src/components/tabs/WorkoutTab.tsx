@@ -488,8 +488,10 @@ export const WorkoutTab: React.FC = () => {
                     <div>
                       <h3>{displayName}</h3>
                       <p>
-                        {prescribed.series_alvo} séries de {prescribed.reps_alvo_min} a{' '}
-                        {prescribed.reps_alvo_max} repetições
+                        {prescribed.series_personalizadas
+                          ? (prescribed.series_alvo === 1 ? '1 série personalizada' : prescribed.series_alvo + ' séries personalizadas')
+                          : <>{prescribed.series_alvo} séries de {prescribed.reps_alvo_min} a{' '}
+                            {prescribed.reps_alvo_max} repetições</>}
                       </p>
                       {isReordered && <small>Ordem alterada</small>}
                       {exec?.substituted_exercicio_id && (

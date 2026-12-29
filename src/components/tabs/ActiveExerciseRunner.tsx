@@ -1,3 +1,5 @@
+import type { IndividualSet } from '@/core/types/protocol';
+import { setLabels } from '@/core/types/logs';
 import { TimerNotice } from './TimerNotice';
 import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
@@ -48,6 +50,7 @@ interface PlannedSetSlot {
   repsLabel: string;
   restSeg: number;
   isExtra?: boolean;
+  target?: IndividualSet;
 }
 
 const RED_FLAG_LABELS: Array<{ id: RedFlag; label: string }> = [
@@ -156,17 +159,23 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
     const totalWork = Math.max(1, execution.prescribed_sets);
     for (let w = 1; w <= totalWork; w += 1) {
+      const planned = prescribed.series_personalizadas?.[w - 1];
+      const target = planned && execution.substituted_exercicio_id
+        ? { ...planned, carga_alvo_kg: null } : planned;
       const isCalibration =
-        w === totalWork &&
+        !target && w === totalWork &&
         incluirCalibracaoRir &&
         Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao);
       list.push({
         setIndex: idx,
-        tipo: isCalibration ? 'calibracao' : 'trabalho',
-        label: isCalibration ? `Série ${w} · Calibração` : `Série ${w}`,
-        suggestedLoadKg: workingReferenceLoad,
-        repsLabel: `${execution.prescribed_reps_min}–${execution.prescribed_reps_max}`,
-        restSeg: execution.prescribed_rest_seg,
+        target,
+        tipo: target?.tipo_serie ?? (isCalibration ? 'calibracao' : 'trabalho'),
+        label: target && target.tipo_serie !== 'trabalho'
+          ? `Série ${w} · ${setLabels[target.tipo_serie]}`
+          : isCalibration ? `Série ${w} · Calibração` : `Série ${w}`,
+        suggestedLoadKg: target?.carga_alvo_kg ?? workingReferenceLoad,
+        repsLabel: target ? String(target.reps_alvo) : `${execution.prescribed_reps_min}–${execution.prescribed_reps_max}`,
+        restSeg: target?.descanso_seg ?? execution.prescribed_rest_seg,
       });
       idx += 1;
     }
@@ -188,6 +197,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
     return list;
   }, [
+    prescribed.series_personalizadas,
+    execution.substituted_exercicio_id,
     prescribed.aquecimento_resolvido,
     prescribed.permite_serie_calibracao,
     catalogEx?.permite_serie_calibracao,
@@ -269,13 +280,16 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   // Imported prescriptions can also use ranges such as "8–10".
   const warmupReps = Math.min(100, Number(currentSlot.repsLabel.match(/^\s*(\d+)/)?.[1]) || 8);
 
+  const target = currentSlot.target;
+  const plannedReps = target?.reps_alvo ?? (currentSlot.tipo === 'aquecimento' ? warmupReps : execution.prescribed_reps_min);
+  const plannedReserve = target?.rir_alvo ?? (currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min);
   // 1-Hand Pre-filled Logger State
   const [cargaKg, setCargaKg] = useState<number>(currentSlot.suggestedLoadKg ?? workingReferenceLoad);
   const [reps, setReps] = useState<number>(
-    currentSlot.tipo === 'aquecimento' ? warmupReps : execution.prescribed_reps_min
+    plannedReps
   );
   const [rir, setRir] = useState<number>(
-    currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min
+    plannedReserve
   );
   const [rom, setRom] = useState<RomRating>('completa');
   const [fadigaAlta, setFadigaAlta] = useState(false);
@@ -288,8 +302,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     const existing = loggedByIndex.get(currentSlot.setIndex);
     if (existing) {
       setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad);
-      setReps(existing.reps_feitas ?? execution.prescribed_reps_min);
-      setRir(existing.rir_real ?? execution.prescribed_rir_min);
+      setReps(existing.reps_feitas ?? plannedReps);
+      setRir(existing.rir_real ?? plannedReserve);
       setRom(existing.amplitude_rom ?? 'completa');
       setFadigaAlta(existing.fadiga_alta_serie);
       setDorScore(existing.dor_0_10);
@@ -301,10 +315,10 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       const baseLoad =
         currentSlot.tipo === 'aquecimento'
           ? currentSlot.suggestedLoadKg ?? Math.round((workingReferenceLoad * 0.5) * 2) / 2
-          : lastLoggedWorking?.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad;
+          : target?.carga_alvo_kg ?? lastLoggedWorking?.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad;
       setCargaKg(baseLoad);
-      setReps(currentSlot.tipo === 'aquecimento' ? warmupReps : execution.prescribed_reps_min);
-      setRir(currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min);
+      setReps(plannedReps);
+      setRir(plannedReserve);
       setRom('completa');
       setFadigaAlta(false);
       setDorScore(null);
@@ -314,7 +328,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   }, [
     currentSlot.setIndex,
     currentSlot.tipo,
-    warmupReps,
+    plannedReps, plannedReserve, target?.carga_alvo_kg,
     currentSlot.suggestedLoadKg,
     execution.prescribed_reps_min,
     execution.prescribed_rir_min,
@@ -340,10 +354,10 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
   const proximityTarget = useMemo(
     () => ({
-      repsMin: execution.prescribed_reps_min,
-      repsMax: execution.prescribed_reps_max,
-      rirMin: currentSlot.tipo === 'calibracao' ? 0 : execution.prescribed_rir_min,
-      rirMax: currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_max,
+      repsMin: target?.reps_alvo ?? execution.prescribed_reps_min,
+      repsMax: target?.reps_alvo ?? execution.prescribed_reps_max,
+      rirMin: currentSlot.tipo === 'calibracao' ? 0 : target?.rir_alvo ?? execution.prescribed_rir_min,
+      rirMax: currentSlot.tipo === 'calibracao' ? 1 : target?.rir_alvo ?? execution.prescribed_rir_max,
       restSeg: currentSlot.restSeg,
     }),
     [execution, currentSlot]
@@ -369,7 +383,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     if (existing) {
       const slot = slots.find((item) => item.setIndex === index);
       await logSet({ ...existing, descanso_real_seg: computeElapsedTimerSec(timer, new Date().toISOString()).elapsedSec }, {
-        rirMin: proximityTarget.rirMin, rirMax: proximityTarget.rirMax, restSeg: slot?.restSeg ?? currentSlot.restSeg,
+        rirMin: existing.meta_individual?.rir_alvo ?? execution.prescribed_rir_min, rirMax: existing.meta_individual?.rir_alvo ?? execution.prescribed_rir_max, restSeg: slot?.restSeg ?? currentSlot.restSeg,
       });
     }
   };
@@ -402,6 +416,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       exercise_execution_id: execution.id,
       set_index: currentSlot.setIndex,
       tipo_serie: currentSlot.tipo,
+      ...(target && { meta_individual: target }),
       status_serie: 'pulada',
       carga_kg: null,
       reps_feitas: null,
@@ -440,6 +455,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       exercise_execution_id: execution.id,
       set_index: currentSlot.setIndex,
       tipo_serie: currentSlot.tipo,
+      ...(target && { meta_individual: target }),
       status_serie: currentSlot.isExtra ? 'extra' : 'concluida',
       carga_kg: Math.max(0, cargaKg),
       reps_feitas: Math.max(0, reps),
@@ -538,7 +554,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           <span className="bay-pill bg-white">
             Descanso de {prescribed.descanso_min_seg != null && prescribed.descanso_max_seg != null ? `${prescribed.descanso_min_seg} a ${prescribed.descanso_max_seg}` : execution.prescribed_rest_seg} segundos
           </span>
-          {incluirCalibracaoRir &&
+          {!prescribed.series_personalizadas && incluirCalibracaoRir &&
             Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
               <span className="bay-pill bg-[#DBEAFE] text-[#1E3A8A]">
                 Última série com zero ou uma repetição em reserva
@@ -666,7 +682,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                     ? isSkipped
                       ? 'Pulada'
                       : `${done.carga_kg ?? 0} quilos · ${done.reps_feitas ?? 0} repetições`
-                    : slot.suggestedLoadKg
+                    : slot.suggestedLoadKg != null
                       ? `${slot.suggestedLoadKg} quilos · ${slot.repsLabel} repetições`
                       : slot.repsLabel}
                 </span>
@@ -687,9 +703,11 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   ? 'Calibração com zero ou uma repetição em reserva'
                   : currentSlot.isExtra
                     ? 'Série extra'
-                    : 'Série de trabalho'}
+                    : target ? 'Série válida' : 'Série de trabalho'}
             </p>
             <h3 className="font-display font-bold text-lg">{currentSlot.label}</h3>
+            {currentSlot.tipo === 'drop_set' && <p className="text-sm">Ao reduzir a carga, registre a inicial e some as repetições de toda a série.</p>}
+            {currentSlot.tipo === 'ate_falha' && <p className="text-sm">Ajuste a reserva ao esforço real, mesmo se parar antes da falha.</p>}
           </div>
 
           {phase === 'idle' && (
@@ -793,7 +811,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   id="set-carga"
                   name="carga_kg"
                   type="number"
-                  step="0.5"
+                  step={target ? "any" : "0.5"}
                   min={0}
                   value={cargaKg}
                   onChange={(e) => setCargaKg(Math.max(0, Number(e.target.value)))}

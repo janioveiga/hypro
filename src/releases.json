@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.63",
+    "code": 66,
+    "description": "Inclui medidas corporais opcionais no cadastro, na anamnese do agente e no histórico de evolução"
+  },
+  {
     "version": "2.62",
     "code": 65,
     "description": "Protege cronômetros simultâneos, informa falhas ao iniciar séries e permite encerrar cronômetros antigos"

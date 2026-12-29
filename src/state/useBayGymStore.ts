@@ -1,5 +1,5 @@
 import {withMeasurements} from '@/core/engine/measurements';
-import type {MeasurementPatch} from '@/core/types/measurements';
+import { measurementKeys, type MeasurementPatch } from '@/core/types/measurements';
 import { planFields } from "@/core/storage/exportFields";
 import { reviewStart, reviewIsDue, schedule } from '@/core/engine/reviewSchedule';
 import {profileFromProtocol,type ExportScope,type RestoreMode} from '@/core/storage/backupScopes';
@@ -98,6 +98,23 @@ export function getTodayIsoLocal(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+// Only seed the intake date. A later edit in Medidas takes precedence over a
+// repeated export, and blank intake fields must not clear unrelated day data.
+async function intakeCheckin(profile: UserProfile, previous: UserProfile | null) {
+  const baseline = profile.medidas_iniciais;
+  const before = previous?.medidas_iniciais;
+  const date = baseline?.date ?? before?.date;
+  if (!date) return;
+  const [row] = await getRepo().getDailyCheckins(date, date);
+  const patch: MeasurementPatch = {};
+  for (const key of measurementKeys) {
+    const oldValue = before?.date === date ? before[key] : null;
+    const value = baseline?.[key] ?? null;
+    if (value !== oldValue && (row?.[key] ?? null) === oldValue) patch[key] = value;
+  }
+  if (Object.keys(patch).length) return withMeasurements(row, date, getTodayIsoLocal(), patch);
 }
 
 function addDaysIso(baseIso: string, deltaDays: number): string {
@@ -828,8 +845,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     if (profile.idade < 14 || profile.idade > 99 || !profile.objetivo_principal.trim())
       throw Error('Confira idade e objetivo antes de exportar.');
     schedule(profile.intervalo_revisao_dias, getTodayIsoLocal());
-    await getRepo().saveUserProfile(profile);
-    set({ userProfile:profile });
+    const checkin = await intakeCheckin(profile, get().userProfile);
+    await getRepo().saveUserProfile(profile, checkin);
+    set({ userProfile: profile, ...(checkin && {
+      recentCheckins: await getRepo().getDailyCheckins(),
+      todayCheckin: checkin.date === get().todayIso ? checkin : get().todayCheckin,
+    }) });
   },
 
   saveCustomPlan: async (profile, draft) => {
@@ -853,22 +874,18 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const checked = validatePlanoAtivo(plan,{ disabledExerciseIds:new Set(state.disabledExercises.map(item=>item.exercicio_id)) });
     if (!checked.valid) throw new Error(checked.errors.slice(0,2).join(' '));
     const repo = getRepo();
-    await repo.saveUserProfile({
+    const checkin = current ? undefined : await intakeCheckin(profile, state.userProfile);
+    const savedProfile = {
       ...profile,
       modelo_agente_protocolo: state.userProfile?.modelo_agente_protocolo ?? profile.modelo_agente_protocolo,
       modelo_assistente_rapido: state.userProfile?.modelo_assistente_rapido ?? profile.modelo_assistente_rapido,
       updated_at:now
-    });
-    try {
-      await repo.savePlanVersion({
+    };
+    await repo.savePlanVersion({
         id:genId('manual'),version:plan.versao,schema_version:plan.schema_version,
         created_at:now,next_review_date:plan.data_proxima_revisao,trigger_event:trigger,
         plan_json:JSON.stringify(plan),report_markdown:summary,summary_diff_markdown:summary,is_active:true,
-      });
-    } catch(error) {
-      if(state.userProfile) await repo.saveUserProfile(state.userProfile);
-      throw error;
-    }
+    }, savedProfile, checkin);
     localStorage.removeItem(preferenceKeys.proposal);
     set({pendingPlanProposal:null,activeTab:'treino',reviewOpen:false,selectedSessionId:null});
     await get().init();
@@ -967,7 +984,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       Object.assign(result.plan, schedule(profile.intervalo_revisao_dias, getTodayIsoLocal()));
       await secureKeyStore.setGeminiApiKey(apiKey);
       localStorage.setItem(preferenceKeys.provider,config.provider);
-      await repo.saveUserProfile(profile);
+      const checkin = await intakeCheckin(profile, get().userProfile);
       await repo.savePlanVersion({
         id: genId('plan_v1'),
         version: result.plan.versao,
@@ -979,7 +996,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         report_markdown: result.summaryMarkdown,
         summary_diff_markdown: 'Protocolo v1 gerado pelo assistente.',
         is_active: true,
-      });
+      }, profile, checkin);
 
       await get().init();
     } catch (err) {

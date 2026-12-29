@@ -48,6 +48,7 @@ const labels: Record<string, string> = {
   janela_horario_preferencial: 'Horário preferido para treinar',
   equipamentos: 'Equipamentos disponíveis',
   restricoes_movimento: 'Limitações de movimento informadas',
+  medidas_iniciais: 'Medidas corporais no cadastro da anamnese',
   preferencias_rotina: 'Preferências para a rotina',
   data_inicio_creatina: 'Início do uso de creatina',
   usa_creatina: 'Uso habitual de creatina',
@@ -244,6 +245,7 @@ const refs: Record<string, string> = {
   original_json: 'plan_versions[].id',
 };
 function reference(parent: string, key: string) {
+  if (parent.endsWith('.medidas_iniciais') && key !== 'date') return parent + '.date';
   const root = parent.startsWith('data.') ? 'data.' : 'dados_completos.';
   if (
     key === 'session_id' ||

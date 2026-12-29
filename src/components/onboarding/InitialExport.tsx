@@ -61,7 +61,7 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
       <summary className="font-bold">Primeiro plano com agente externo</summary>
       <p className="text-sm">
         Sem chave de IA. A anamnese fica salva neste perfil. O arquivo inclui
-        dados de saúde, metas, rotina, restrições e o catálogo de exercícios. O
+        dados de saúde, medidas iniciais, metas, rotina, restrições e o catálogo de exercícios. O
         nome do perfil fica de fora. Confira seus textos livres antes de
         compartilhar.
       </p>

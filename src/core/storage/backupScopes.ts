@@ -176,6 +176,8 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
   const old = a.user_profile, incomingProfile = b.user_profile;
   const profile = old && incomingProfile ? keepMeasurements(old, incomingProfile) : incomingProfile ?? old;
   if (old && incomingProfile && profile) {
+    if (old.medidas_iniciais && incomingProfile.medidas_iniciais?.date === old.medidas_iniciais.date)
+      profile.medidas_iniciais = keepMeasurements(old.medidas_iniciais, incomingProfile.medidas_iniciais);
     if (old.meta_objetivo && incomingProfile.meta_objetivo)
       profile.meta_objetivo = keepMeasurements(old.meta_objetivo, incomingProfile.meta_objetivo);
     if (old.duracao_por_dia_min && incomingProfile.duracao_por_dia_min)

@@ -341,7 +341,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       ...source,
       plan_versions: source.plan_versions.map(row=>({...row,original_json:row.original_json??null})),
       daily_checkins:source.daily_checkins.map(row=>({...row,...Object.fromEntries(extraKeys.map(key=>[key,row[key]??null]))})),
-      user_profile: {...source.user_profile, preferencias_rotina:null},
+      user_profile: {...source.user_profile, preferencias_rotina:null, medidas_iniciais:null},
       active_timer: {...source.active_timer, cardio_meta:null, set_execution:null},
     });
     expect(Object.keys(source)).toHaveLength(18);

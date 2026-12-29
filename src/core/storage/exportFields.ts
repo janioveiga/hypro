@@ -28,6 +28,7 @@ export function profileFields(profile: UserProfile) {
   return {
     ...profile,
     modo: profile.modo ?? null,
+    medidas_iniciais: profile.medidas_iniciais ?? null,
     meta_objetivo: goal(profile.meta_objetivo),
     duracao_por_dia_min:
       times == null
@@ -102,6 +103,7 @@ export function decodeExportFields(data: unknown) {
     for (const key of ['preferencias_rotina', 'equipamentos'])
       if (data.user_profile[key] === null) data.user_profile[key] = '';
     removeNull(data.user_profile, 'modo');
+    removeNull(data.user_profile, 'medidas_iniciais');
   }
   if (Array.isArray(data.exercise_executions))
     for (const row of data.exercise_executions) removeNull(row, 'encerramento');

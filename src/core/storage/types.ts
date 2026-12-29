@@ -86,12 +86,12 @@ export function createEmptyDatabaseSnapshot(): HyproDatabaseSnapshot {
 export interface HyproRepository {
   // 1. User Profile
   getUserProfile(): Promise<UserProfile | null>;
-  saveUserProfile(profile: UserProfile): Promise<void>;
+  saveUserProfile(profile: UserProfile, checkin?: DailyCheckinLog): Promise<void>;
 
   // 2. Plan Versions
   getPlanVersions(): Promise<PlanVersionRecord[]>;
   getActivePlanVersion(): Promise<PlanVersionRecord | null>;
-  savePlanVersion(record: PlanVersionRecord, profile?: UserProfile): Promise<void>;
+  savePlanVersion(record: PlanVersionRecord, profile?: UserProfile, checkin?: DailyCheckinLog): Promise<void>;
   setActivePlanVersion(versionId: string): Promise<void>;
 
   // 3. Disabled Exercises (synced with exercicios_bloqueados on review/replan)

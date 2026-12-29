@@ -1,3 +1,4 @@
+import { measurementValues } from '../types/measurements';
 import { planFields, profileFields } from '../storage/exportFields';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
 import type { ReviewAggregates } from '@/core/engine/metricsEngine';
@@ -81,6 +82,10 @@ export function planningProfile(p: ReturnType<typeof profileFields>) {
   // Use an allowlist so future local settings cannot leak into requests.
   return {
     idade: p.idade, sexo: p.sexo, altura_cm: p.altura_cm, peso_inicial_kg: p.peso_inicial_kg,
+    medidas_iniciais: {
+      date: p.medidas_iniciais?.date ?? null,
+      ...measurementValues(p.medidas_iniciais ?? undefined),
+    },
     gordura_corporal_estimada_pct: p.gordura_corporal_estimada_pct,
     objetivo_principal: p.objetivo_principal, meta_objetivo: p.meta_objetivo,
     nivel_experiencia: p.nivel_experiencia,

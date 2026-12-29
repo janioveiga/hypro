@@ -22,5 +22,11 @@ export const extraKeys = Object.keys(
   circumferences,
 ) as (keyof typeof circumferences)[];
 export type MeasurementPatch = Partial<Record<Measurement, number | null>>;
+export type InitialMeasurements = { date: string } & Record<Measurement, number | null>;
+
+export function measurementValues(source?: MeasurementPatch) {
+  return Object.fromEntries(measurementKeys.map(key => [key, source?.[key] ?? null])) as Record<Measurement, number | null>;
+}
+
 export const unitFor = (key: Measurement) =>
   key === 'peso_jejum_kg' ? 'kg' : 'cm';

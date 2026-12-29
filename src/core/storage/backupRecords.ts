@@ -1,4 +1,4 @@
-import {extraKeys} from '../types/measurements';
+import {extraKeys, measurementKeys} from '../types/measurements';
 import Ajv, { type AnySchema } from 'ajv';
 import { DAYS_OF_WEEK } from '@/core/types/protocol';
 import type { HyproDatabaseSnapshot } from './types';
@@ -249,7 +249,13 @@ const singletonRecords = {
       modelo_assistente_rapido: string,
       created_at: timestamp,
       updated_at: timestamp,
-    }), { modo: choices('manual', 'assistente') })
+    }), {
+      modo: choices('manual', 'assistente'),
+      medidas_iniciais: record({
+        date,
+        ...Object.fromEntries(measurementKeys.map(key => [key, nullable({ type: 'number', exclusiveMinimum: 0 })])),
+      }),
+    })
   ),
   gamification_state: record({
     id: choices('default'),

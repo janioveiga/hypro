@@ -4,11 +4,9 @@ import { ArrowLeft, Check, Ruler } from 'lucide-react';
 import { useBayGymStore } from '@/state/useBayGymStore';
 import {
   measurementKeys,
-  measurementLabels,
-  unitFor,
   type MeasurementPatch,
 } from '@/core/types/measurements';
-import './measurements.css';
+import {MeasurementFields, parseMeasurement} from './MeasurementFields';
 
 export default function Measurements({ back }: { back: () => void }) {
   const today = useBayGymStore((s) => s.todayIso);
@@ -33,20 +31,8 @@ export default function Measurements({ back }: { back: () => void }) {
       for (const key of measurementKeys) {
         const text = String(data.get(key) ?? '').trim();
         if (!text) continue;
-        const value = Number(text.replace(',', '.'));
-        if (
-          !/^\d+(?:[.,]\d+)?$/.test(text) ||
-          !Number.isFinite(value) ||
-          value <= 0
-        )
-          throw Error(
-            'Confira o valor de ' + measurementLabels[key].toLowerCase() + '.',
-          );
+        const value = parseMeasurement(key, text);
         if (row?.[key] === value) continue;
-        if (key === 'peso_jejum_kg' && (value < 30 || value > 250))
-          throw Error('Informe um peso de 30 a 250 kg.');
-        if (key === 'cintura_cm' && (value < 45 || value > 180))
-          throw Error('Informe uma cintura de 45 a 180 cm.');
         patch[key] = value;
       }
       if (!Object.keys(patch).length)
@@ -86,29 +72,7 @@ export default function Measurements({ back }: { back: () => void }) {
             Preencha só o que mediu. Campos em branco preservam os valores
             salvos.
           </p>
-          <div className="body-fields" key={date}>
-            {measurementKeys.map((key) => (
-              <label key={key}>
-                <span>{measurementLabels[key]}</span>
-                <span className="body-value">
-                  <input
-                    className="bay-input"
-                    name={key}
-                    inputMode="decimal"
-                    type="text"
-                    autoComplete="off"
-                    defaultValue={
-                      row?.[key]?.toLocaleString('pt-BR', {
-                        useGrouping: false,
-                        maximumFractionDigits: 10,
-                      }) ?? ''
-                    }
-                  />
-                  <small>{unitFor(key)}</small>
-                </span>
-              </label>
-            ))}
-          </div>
+          <MeasurementFields key={date} row={row} />
           {error && <p role="alert">{error}</p>}
           <button className="bay-btn bay-btn-primary" type="submit">
             {saved ? <Check size={18} /> : <Ruler size={18} />}

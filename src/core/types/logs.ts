@@ -1,4 +1,4 @@
-import type { ExtraMeasurements } from './measurements';
+import type { ExtraMeasurements, InitialMeasurements } from './measurements';
 import type { DayOfWeek, DurationPerDayMap, ExperienceLevel, BiologicalSex, MetaObjetivo } from './protocol';
 
 export type SetType = 'aquecimento' | 'trabalho' | 'calibracao';
@@ -21,6 +21,7 @@ export type HydrationMode = 'copos' | 'estimativa_fim_dia';
 export type ExceptionType = 'nenhuma' | 'doenca' | 'viagem' | 'semana_atipica' | 'outra';
 
 export interface UserProfile {
+  medidas_iniciais?: InitialMeasurements;
   modo?: 'manual' | 'assistente';
   id: 'default';
   nome: string;

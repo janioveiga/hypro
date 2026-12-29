@@ -178,10 +178,24 @@ export class WebHyproRepository implements HyproRepository {
     return this.memorySnapshot.user_profile ? structuredClone(this.memorySnapshot.user_profile) : null;
   }
 
-  async saveUserProfile(profile: UserProfile): Promise<void> {
+  async saveUserProfile(profile: UserProfile, checkin?: DailyCheckinLog): Promise<void> {
     await this.ensureLoaded();
-    this.memorySnapshot.user_profile = structuredClone(profile);
-    await this.persist();
+    await this.queueWrite(async () => {
+      const snapshot = this.withProfile(profile, checkin);
+      await this.writeSnapshot(snapshot);
+      this.memorySnapshot.user_profile = snapshot.user_profile;
+      if (checkin) this.memorySnapshot.daily_checkins = snapshot.daily_checkins;
+    });
+  }
+
+  private withProfile(profile: UserProfile, checkin?: DailyCheckinLog) {
+    const current = this.memorySnapshot;
+    return {
+      ...current, user_profile: structuredClone(profile),
+      daily_checkins: checkin
+        ? upsertByKey(current.daily_checkins, structuredClone(checkin), c => c.date.slice(0, 10))
+        : current.daily_checkins,
+    };
   }
 
   async getPlanVersions(): Promise<PlanVersionRecord[]> {
@@ -198,25 +212,26 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   private async updatePlanVersions(
-    update: (versions: PlanVersionRecord[]) => PlanVersionRecord[], profile?: UserProfile
+    update: (versions: PlanVersionRecord[]) => PlanVersionRecord[], profile?: UserProfile, checkin?: DailyCheckinLog
   ): Promise<void> {
     await this.ensureLoaded();
     await this.queueWrite(async () => {
       const versions = update(this.memorySnapshot.plan_versions);
-      const snapshot = profile ? { ...this.memorySnapshot, user_profile: profile } : this.memorySnapshot;
+      const snapshot = profile ? this.withProfile(profile, checkin) : this.memorySnapshot;
       await this.writeSnapshot(snapshot, versions);
-      if (profile) this.memorySnapshot.user_profile = profile;
+      if (profile) this.memorySnapshot.user_profile = snapshot.user_profile;
+      if (checkin) this.memorySnapshot.daily_checkins = snapshot.daily_checkins;
       this.memorySnapshot.plan_versions = versions;
     });
   }
 
-  async savePlanVersion(record: PlanVersionRecord, profile?: UserProfile): Promise<void> {
+  async savePlanVersion(record: PlanVersionRecord, profile?: UserProfile, checkin?: DailyCheckinLog): Promise<void> {
     const cloned = structuredClone(record);
     await this.updatePlanVersions((versions) => upsertByKey(
       cloned.is_active ? versions.map((plan) => ({ ...plan, is_active: false })) : versions,
       cloned,
       (plan) => plan.id
-    ), profile && structuredClone(profile));
+    ), profile, checkin);
   }
 
   async setActivePlanVersion(versionId: string): Promise<void> {

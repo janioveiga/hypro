@@ -210,12 +210,21 @@ export class SqliteHyproRepository implements HyproRepository {
     return items[0] ?? null;
   }
 
-  async saveUserProfile(profile: UserProfile): Promise<void> {
+  async saveUserProfile(profile: UserProfile, checkin?: DailyCheckinLog): Promise<void> {
     const db = await this.getDb();
-    await db.run('INSERT OR REPLACE INTO user_profile (id, payload_json) VALUES (?, ?)', [
-      'default',
-      JSON.stringify(profile),
-    ]);
+    await db.executeSet(this.profileStatements(profile, checkin), true);
+  }
+
+  private profileStatements(profile: UserProfile, checkin?: DailyCheckinLog): capSQLiteSet[] {
+    const statements: capSQLiteSet[] = [{
+      statement: 'INSERT OR REPLACE INTO user_profile (id, payload_json) VALUES (?, ?)',
+      values: ['default', JSON.stringify(profile)],
+    }];
+    if (checkin) statements.push({
+      statement: 'INSERT OR REPLACE INTO daily_checkins (date, payload_json) VALUES (?, ?)',
+      values: [checkin.date, JSON.stringify(checkin)],
+    });
+    return statements;
   }
 
   async getPlanVersions(): Promise<PlanVersionRecord[]> {
@@ -234,13 +243,9 @@ export class SqliteHyproRepository implements HyproRepository {
     return active ? { ...active, is_active: true } : null;
   }
 
-  async savePlanVersion(record: PlanVersionRecord, profile?: UserProfile): Promise<void> {
+  async savePlanVersion(record: PlanVersionRecord, profile?: UserProfile, checkin?: DailyCheckinLog): Promise<void> {
     const db = await this.getDb();
-    const statements: capSQLiteSet[] = [];
-    if (profile) statements.push({
-      statement: 'INSERT OR REPLACE INTO user_profile (id, payload_json) VALUES (?, ?)',
-      values: ['default', JSON.stringify(profile)],
-    });
+    const statements = profile ? this.profileStatements(profile, checkin) : [];
     if (record.is_active) {
       statements.push({
         statement: 'UPDATE plan_versions SET is_active = 0 WHERE is_active = 1',

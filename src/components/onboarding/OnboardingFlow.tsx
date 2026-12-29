@@ -1,3 +1,5 @@
+import { MeasurementFields, parseMeasurement, type MeasurementDraft } from '../measurements/MeasurementFields';
+import { measurementKeys, measurementValues } from '@/core/types/measurements';
 import { InitialExport } from './InitialExport';
 import {AiConnection} from '@/components/AiConnection';
 import {Expand} from '@/components/Expand';
@@ -120,6 +122,9 @@ export function OnboardingFlow() {
   const store = useBayGymStore();
   const current = store.activePlan;
   const [p, set] = useState<UserProfile>(() => store.userProfile ?? fresh());
+  const [draft, setDraft] = useState<MeasurementDraft>(() => Object.fromEntries(
+    measurementKeys.map(key => [key, String(p.medidas_iniciais?.[key] ?? '').replace('.', ',')])
+  ));
   const preferences = splitPreferences(p.preferencias_rotina);
   const updatePreferences = (part: Partial<typeof preferences>) => {
     const next = { ...preferences, ...part };
@@ -251,6 +256,27 @@ export function OnboardingFlow() {
         className="screen-in space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          if (step === 1 && !current) {
+            const values = measurementValues();
+            for (const key of measurementKeys) {
+              try {
+                const text = draft[key]?.trim();
+                if (text) values[key] = parseMeasurement(key, text);
+              } catch (err) {
+                const field = e.currentTarget.elements.namedItem(key);
+                if (field instanceof HTMLInputElement) {
+                  const panel = field.closest('details');
+                  if (panel) panel.open = true;
+                  field.focus();
+                }
+                fail((err as Error).message);
+                return;
+              }
+            }
+            patch({ medidas_iniciais: Object.values(values).some(v => v !== null)
+              ? { date: p.medidas_iniciais?.date ?? getTodayIsoLocal(), ...values }
+              : undefined });
+          }
           if (step < 3) return jump(step + 1);
           if (profile.idade < 14 || profile.idade > 99 || !profile.objetivo_principal.trim()) {
             jump(profile.idade < 14 || profile.idade > 99 ? 1 : 2);
@@ -348,6 +374,14 @@ export function OnboardingFlow() {
                 />
               </label>
             </section>
+            {!current && (
+              <details className="bay-card p-4 space-y-3">
+                <summary className="font-bold">Medidas corporais (opcional)</summary>
+                <p className="text-sm">Preencha só o que mediu. Os valores entram na anamnese e no histórico de medidas.</p>
+                <MeasurementFields draft={draft} onChange={(key, value) =>
+                  setDraft(old => ({ ...old, [key]: value }))} />
+              </details>
+            )}
             <div className="mode-toggle">
               {(['manual', 'assistente'] as const).map((m) => (
                 <button

@@ -12,7 +12,7 @@ export function LibraryButton() {
     const el = dialog.current;
     if (!el?.open || closing.current) return;
     closing.current = true;
-    if (el.animate && motionMs('menu')) {
+    if (typeof el.animate === 'function' && motionMs('menu')) {
       const finish = () => el.close();
       const exit = exitMenu(el);
       exit.onfinish = exit.oncancel = finish;

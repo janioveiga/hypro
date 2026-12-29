@@ -2,7 +2,7 @@ const { chromium } = require('playwright'),
   assert = require('node:assert/strict');
 (async () => {
   const b = await chromium.launch({
-    executablePath: '/usr/bin/chromium',
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args: ['--disable-webgl'],
   });
   try {
@@ -22,15 +22,26 @@ const { chromium } = require('playwright'),
         ),
       process.argv[3] || 'Máximo',
     );
+    if (process.argv.includes('--reduced'))
+      await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto('http://localhost:' + process.argv[2]);
     await p.getByText('Explorar o treino de exemplo').click();
     await p.locator('.exercise-row button:enabled').first().click();
     const rows = p.locator('[data-set-slot]');
     await rows.first().waitFor();
     await p.waitForTimeout(600);
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Performance.enable');
+    async function metrics() {
+      const { metrics } = await cdp.send('Performance.getMetrics');
+      return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
+    }
+    const before = await metrics();
     const result = await p.evaluate(async () => {
       const all = Array.from(document.querySelectorAll('[data-set-slot]'));
       const frames = [];
+      if (all.length < 2) throw Error('at least two sets required');
+
       let active = 0;
       for (let i = 0; i < 12; i++) {
         active = (i + 1) % all.length;
@@ -50,11 +61,28 @@ const { chromium } = require('playwright'),
         all.length,
         frames.filter(([c]) => c === 'rgba(0, 0, 0, 0)').length,
         frames.filter(([, n]) => n).length,
-        frames.slice(0, 4),
+        frames.length,
       ];
     });
-    console.log(result, errors);
-    {
+    const after = await metrics();
+    const [sets, transparent, markers, frames] = result;
+    console.log(
+      JSON.stringify({
+        port: process.argv[2],
+        mode: process.argv[3],
+        reduced: process.argv.includes('--reduced'),
+        sets,
+        transparent,
+        markers,
+        frames,
+        layouts: after.LayoutCount - before.LayoutCount,
+        recalc: after.RecalcStyleCount - before.RecalcStyleCount,
+        scriptMs: Math.round(
+          1000 * (after.ScriptDuration - before.ScriptDuration),
+        ),
+      }),
+    );
+    if (!process.argv.includes('--baseline')) {
       assert.equal(result[1], 0);
       assert.equal(result[2], 0);
     }

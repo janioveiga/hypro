@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.50",
+    "code": 53,
+    "description": "Consolida a biblioteca e verifica a seleção de séries sem piscadas nos três modos"
+  },
+  {
     "version": "2.49",
     "code": 52,
     "description": "Compara recordes reais de carga e repetições com a evolução por treino"

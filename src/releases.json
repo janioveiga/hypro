@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.87",
+    "code": 90,
+    "description": "Documenta a visibilidade dos indicadores no dicionário e na cópia completa"
+  },
+  {
     "version": "2.86",
     "code": 89,
     "description": "Separa por perfil as preferências de monitoramento e valida as opções na restauração"

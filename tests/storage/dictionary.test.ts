@@ -149,7 +149,7 @@ it('exports only storage definitions, including empty groups, at the current app
   expect(dictionary.versao_app).toBe(releases[0].version);
   expect(dictionary.revisao).toBe(releases[0].code);
   const fields = dictionary.campos;
-  expect(Object.keys(fields).every(path => path === 'data' || path.startsWith('data.'))).toBe(true);
+  expect(Object.keys(fields).every(path => /^(data|settings)(\.|$)/.test(path))).toBe(true);
   for (const key of Object.keys(createEmptyDatabaseSnapshot()))
     expect(fields['data.' + key]).toBeDefined();
   expect(fields['data.set_logs[].exercise_execution_id'].referencia).toBe('data.exercise_executions[].id');

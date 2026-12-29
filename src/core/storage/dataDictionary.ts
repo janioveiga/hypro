@@ -1,3 +1,4 @@
+import { indicators, indicatorKeys, type Indicator } from './monitoring';
 import releases from '@/releases.json';
 import plan from '@/schemas/plano_ativo.schema.json';
 import { recordSchema } from './backupRecords';
@@ -205,6 +206,7 @@ const labels: Record<string, string> = {
   needsWeight: 'Falta peso para estimar o gasto',
   partial: 'Estimativa parcial',
   settings: 'Preferências locais',
+  monitoring: 'Indicadores visíveis neste perfil',
   showCalories: 'Contador de calorias visível',
   appearance: 'Aparência',
   color: 'Cor de destaque',
@@ -338,6 +340,8 @@ function expected(path: string, key: string, value: unknown) {
   )
     return 'object';
   if (key === 'perfil') return 'object';
+  if (path === 'settings.monitoring') return 'object';
+  if (path.startsWith('settings.monitoring.')) return 'boolean';
   if (path === 'settings.showCalories') return 'boolean';
   if (
     ['settings.session', 'settings.appearance', 'settings.proposal'].includes(
@@ -365,7 +369,9 @@ export function describeExport(payload: unknown) {
       if (!fields[path]) {
         const tipo = expected(path, key, value);
         const significado =
-          key === 'data' && parent
+          parent === 'settings.monitoring' && Object.hasOwn(indicators, key)
+            ? 'Exibir em ' + (key.endsWith('Today') ? 'Hoje · ' : 'Métricas · ') + indicators[key as Indicator][0]
+            : key === 'data' && parent
             ? 'Dia do registro'
             : key === 'nome' && parent.endsWith('.itens[]')
               ? 'Nome do alimento'
@@ -404,6 +410,8 @@ export function describeExport(payload: unknown) {
   // Complete backups can document nested fields even before the first row
   // exists. Do not add excluded fields to simple or agent-facing exports.
   if ('scope' in payload && payload.scope === 'complete') {
+    visit('', { settings: { showCalories: null, monitoring:
+      Object.fromEntries(indicatorKeys.map(key => [key, null])) } });
     for (const path of types.keys()) {
       if (!path.startsWith('data.') || path.endsWith('[]') || fields[path])
         continue;

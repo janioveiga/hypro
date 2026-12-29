@@ -56,11 +56,14 @@ const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
   const [bumpCaption, setBumpCaption] = useState<string | null>(null);
   const tierInfo = getArmorTierForLevel(level);
 
+  const captionTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(captionTimer.current), []);
   const handleTap = () => {
     bumpRef.current = reduced ? 0 : 1.0;
     setBumpCaption('Ba-la-la-la!');
     onFistBump?.();
-    window.setTimeout(() => {
+    window.clearTimeout(captionTimer.current);
+    captionTimer.current = window.setTimeout(() => {
       setBumpCaption(null);
     }, 1500);
   };

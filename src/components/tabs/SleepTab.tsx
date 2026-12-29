@@ -1,3 +1,4 @@
+import { useSavedNotice } from '../useSavedNotice';
 import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -37,7 +38,7 @@ export const SleepTab: React.FC = () => {
   const [hours, setHours] = useState<number>(todaySleepLog?.horas_sono ?? sleepMeta.ideal);
   const [quality, setQuality] = useState<1 | 2 | 3 | 4 | 5>(todaySleepLog?.qualidade_sono ?? 4);
   const [note, setNote] = useState<string>(todaySleepLog?.observacao ?? '');
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, showSavedNotice] = useSavedNotice();
 
   useEffect(() => {
     if (todaySleepLog) {
@@ -57,8 +58,7 @@ export const SleepTab: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     await saveSleepLog(hours, quality, note);
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2500);
+    showSavedNotice();
   };
 
   const last7Days = useMemo(() => {

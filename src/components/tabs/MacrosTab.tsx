@@ -1,4 +1,5 @@
-import { timing, useListMotion } from '@/components/movement';
+import { RecordList, useRecordMotion } from '../RecordList';
+import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -30,7 +31,7 @@ const ORIGIN_BADGES: Record<MealOrigin, { label: string; bg: string }> = {
 };
 
 export const MacrosTab: React.FC = () => {
-  const listRef = useListMotion();
+  const recordMotion = useRecordMotion();
   const {
     todayIso,
     resolvedDay,
@@ -653,11 +654,12 @@ export const MacrosTab: React.FC = () => {
             Nenhuma refeição registrada hoje.
           </p>
         ) : (
-          <div ref={listRef} className="space-y-2">
+          <RecordList>
             {todayMeals.map((meal) => {
               const badge = ORIGIN_BADGES[meal.origem_registro] ?? ORIGIN_BADGES.manual;
               return (
-                <div
+                <motion.div
+                  {...recordMotion}
                   key={meal.id}
                   className="p-3 rounded-xl bg-[#F5F6FA] border-2 border-[#111318] flex items-start justify-between gap-2"
                 >
@@ -688,10 +690,10 @@ export const MacrosTab: React.FC = () => {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </RecordList>
         )}
       </section>
     </div>

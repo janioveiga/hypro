@@ -1,5 +1,6 @@
+import { RecordList, useRecordMotion } from '../RecordList';
 import { useVisibleClock } from '../useVisibleClock';
-import { timing, shift, useListMotion } from '@/components/movement';
+import { timing, shift } from '@/components/movement';
 import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
 import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
@@ -98,7 +99,7 @@ function getIsoDaysAgo(baseIso: string, daysAgo: number): string {
 }
 
 export const CardioTab: React.FC = () => {
-  const listRef = useListMotion();
+  const recordMotion = useRecordMotion();
   const {
     todayIso,
     activePlan,
@@ -685,7 +686,7 @@ export const CardioTab: React.FC = () => {
             Nenhum cardio registrado hoje.
           </p>
         ) : (
-          <div ref={listRef} className="space-y-2">
+          <RecordList>
             {todayCardioLogs.map((log) => {
               const totalMin = Math.max(
                 1,
@@ -693,7 +694,8 @@ export const CardioTab: React.FC = () => {
               );
               const extraMin = Math.round(log.tempo_prolongado_seg / 60);
               return (
-                <div
+                <motion.div
+                  {...recordMotion}
                   key={log.id}
                   className="p-3 rounded-xl bg-[#F5F6FA] border-2 border-[#111318] flex items-center justify-between gap-2"
                 >
@@ -726,10 +728,10 @@ export const CardioTab: React.FC = () => {
                       </p>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </RecordList>
         )}
       </section>
     </div>

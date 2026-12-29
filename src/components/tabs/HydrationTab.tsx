@@ -1,4 +1,5 @@
-import { timing, useListMotion } from '@/components/movement';
+import { RecordList, useRecordMotion } from '../RecordList';
+import { timing } from '@/components/movement';
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
@@ -18,7 +19,7 @@ function shortDayLabel(iso: string): string {
 }
 
 export const HydrationTab: React.FC = () => {
-  const listRef = useListMotion();
+  const recordMotion = useRecordMotion();
   const {
     todayIso,
     resolvedDay,
@@ -282,11 +283,12 @@ export const HydrationTab: React.FC = () => {
         {todayHydrationLogs.length === 0 ? (
           <p className="text-xs text-[#525866] py-1">Nenhum registro de água hoje.</p>
         ) : (
-          <div ref={listRef} className="space-y-2">
+          <RecordList>
             {[...todayHydrationLogs].reverse().map((entry) => {
               const timeStr = entry.logged_at.slice(11, 16);
               return (
-                <div
+                <motion.div
+                  {...recordMotion}
                   key={entry.id}
                   className="p-2.5 rounded-xl bg-[#F5F6FA] border-2 border-[#111318] flex items-center justify-between gap-2"
                 >
@@ -307,10 +309,10 @@ export const HydrationTab: React.FC = () => {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </RecordList>
         )}
       </section>
     </div>

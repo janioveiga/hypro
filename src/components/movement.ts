@@ -1,6 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { MotionGlobalConfig } from "framer-motion";
-import autoAnimate from "@formkit/auto-animate";
 
 export const levels = ["Mínimo", "Máximo", "Ultra"] as const;
 export type Level = (typeof levels)[number];
@@ -152,28 +151,6 @@ export function useMotionLevel() {
 }
 export function useMotionOff() {
   return useMotionLevel() === "Mínimo";
-}
-
-// Only observe the list itself. Charts and timers should not reanimate on every tick.
-export function useListMotion() {
-  const [list, setList] = useState<HTMLDivElement | null>(null);
-  const level = useMotionLevel();
-  useEffect(() => {
-    if (
-      !list ||
-      level === "Mínimo" ||
-      typeof ResizeObserver === "undefined" ||
-      typeof IntersectionObserver === "undefined" ||
-      !list.animate
-    )
-      return;
-    const controller = autoAnimate(list, {
-      duration: motionMs("snap"),
-      easing,
-    });
-    return () => controller.destroy?.();
-  }, [list, level]);
-  return setList;
 }
 
 // Enhancement only. An interrupted transition or an unavailable chunk must never hide content.

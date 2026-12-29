@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.41",
+    "code": 44,
+    "description": "Elimina verificações periódicas por registro e cancela avisos ao sair da tela"
+  },
+  {
     "version": "2.40",
     "code": 43,
     "description": "Compila as validações de plano, backup e refeições somente no primeiro uso"

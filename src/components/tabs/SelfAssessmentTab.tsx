@@ -1,3 +1,4 @@
+import { useSavedNotice } from '../useSavedNotice';
 import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -118,7 +119,7 @@ export const SelfAssessmentTab: React.FC = () => {
       ? String(todayCheckin.cintura_cm)
       : ''
   );
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, showSavedNotice] = useSavedNotice();
 
   // Timeline state
   const [showTimeline, setShowTimeline] = useState(true);
@@ -156,8 +157,7 @@ export const SelfAssessmentTab: React.FC = () => {
       peso_jejum_kg: parsedWeight !== null && Number.isFinite(parsedWeight) ? parsedWeight : null,
       cintura_cm: parsedWaist !== null && Number.isFinite(parsedWaist) ? parsedWaist : null,
     });
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2500);
+    showSavedNotice();
   };
 
   // Build 14–30 day unified 6-pillar timeline with explicit Missing Data & Protocol Deviations

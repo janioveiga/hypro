@@ -191,31 +191,18 @@ export function useSequence<T extends HTMLElement>(
       typeof requestAnimationFrame === "undefined"
     )
       return;
-    let disposed = false;
-    let restore: (() => void) | undefined;
-    void import("animejs")
-      .then(({ animate, stagger }) => {
-        if (disposed || !container.isConnected || motionLevel() !== "Ultra")
-          return;
-        const items = Array.from(
-          container.querySelectorAll<HTMLElement>(selector),
-        ).slice(0, 4);
-        if (!items.length) return;
-        const animation = animate(items, {
-          translateY: [shift() / 2, 0],
-          scale: [0.985, 1],
-          duration: motionMs(),
-          delay: stagger(12),
-          ease: "out(4)",
-        });
-        restore = () => animation.revert();
-      })
-      .catch(() => {
-        /* The underlying controls stay available offline. */
-      });
-    return () => {
-      disposed = true;
-      restore?.();
-    };
+    // Sample the same out(4) curve into native keyframes once. The browser
+    // can composite these transforms without running JS for every frame.
+    const frames = Array.from({ length: 33 }, (_, i) => {
+      const remaining = (1 - i / 32) ** 4;
+      return { transform: "translateY(" + (shift() / 2 * remaining) +
+        "px) scale(" + (1 - 0.015 * remaining) + ")" };
+    });
+    const animations = Array.from(container.querySelectorAll<HTMLElement>(selector))
+      .slice(0, 4)
+      .map((item, i) => item.animate?.(frames, {
+        duration: motionMs(), delay: i * 12, fill: "backwards",
+      }));
+    return () => animations.forEach((animation) => animation?.cancel());
   }, [element, level, selector, change]);
 }

@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.37",
+    "code": 40,
+    "description": "Executa a sequência de cartões no navegador e limita medições no arraste"
+  },
+  {
     "version": "2.36",
     "code": 39,
     "description": "Antecipa abas ao toque e evita remontar o conteúdo ao abrir menus"

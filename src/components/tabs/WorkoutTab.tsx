@@ -461,6 +461,7 @@ export const WorkoutTab: React.FC = () => {
                 <motion.article
                   key={prescribed.exercicio_id}
                   {...drag.props(idx,displayName)}
+                  layoutDependency={idx}
                   layout={reducedMotion ? false : 'position'}
                   layoutId={reducedMotion ? undefined : 'exercise-' + prescribed.exercicio_id}
                   transition={timing('snap')}

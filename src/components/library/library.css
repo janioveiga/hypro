@@ -219,3 +219,62 @@ body .shell .library-card {
 body .shell .library-detail summary::after {
   content: none !important;
 }
+.library-progress {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.library-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 8px;
+}
+body .shell .library-records button {
+  display: grid;
+  gap: 4px;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+  border-radius: 16px;
+  padding: 12px;
+  transition:
+    background-color var(--time-data) var(--curve),
+    color var(--time-data) var(--curve);
+}
+.library-records strong {
+  font-size: 1.25rem;
+}
+.library-records small {
+  font-size: 0.75rem;
+}
+body .shell .library-records button[aria-pressed='true'] {
+  background: var(--solid);
+  color: white;
+}
+.library-bars {
+  display: flex;
+  overflow-x: auto;
+  height: 104px;
+  align-items: stretch;
+}
+.library-bars button {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  flex: 1;
+  padding: 4px;
+}
+.library-bars span {
+  width: min(100%, 40px);
+  background: var(--tint);
+  border-radius: 8px;
+  transition: background-color var(--time-data) var(--curve);
+}
+.library-bars [aria-pressed='true'] span {
+  background: var(--solid);
+}
+.library-progress output {
+  font-size: 0.875rem;
+  font-weight: 650;
+}

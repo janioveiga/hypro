@@ -85,3 +85,38 @@ it('attributes sets to the substitute, skipping untouched exercises and grouping
   expect(visits[0].entries[0].sets).toEqual([]);
   expect(log[0].set_index).toBe(2);
 });
+import { exerciseBests } from '@/core/engine/exerciseHistory';
+it('keeps records paired, ignores warm-ups, calibration, empty attempts and skipped sets', () => {
+  const records = exerciseBests(
+    exerciseHistory(
+      'b',
+      [session],
+      [execution],
+      [
+        set,
+        { ...set, id: 'heavy', carga_kg: 20, reps_feitas: 8 },
+        { ...set, carga_kg: 40, reps_feitas: 0 },
+        { ...set, carga_kg: 90, reps_feitas: null },
+        { ...set, carga_kg: 99, reps_feitas: 50, status_serie: 'pulada' },
+        { ...set, carga_kg: 99, reps_feitas: 50, tipo_serie: 'aquecimento' },
+        { ...set, carga_kg: 99, reps_feitas: 50, tipo_serie: 'calibracao' },
+      ],
+    ),
+  );
+  expect(records.load.best?.set.reps_feitas).toBe(8);
+  expect(records.reps.best?.set.carga_kg).toBe(10);
+});
+it('uses all sessions for records, keeps recent chart chronological and accepts bodyweight', () => {
+  const visits = Array.from({ length: 12 }, (_, i) => ({
+    session: { ...session, id: String(i) },
+    entries: [
+      { execution, sets: [{ ...set, carga_kg: null, reps_feitas: i + 1 }] },
+    ],
+  }));
+  const records = exerciseBests(visits);
+  expect(records.load.best).toBeNull();
+  expect(records.reps.best?.value).toBe(12);
+  expect(records.reps.points.map((p) => p.value)).toEqual([
+    8, 7, 6, 5, 4, 3, 2, 1,
+  ]);
+});

@@ -65,3 +65,41 @@ export function exerciseHistory(
         b.session.started_at.localeCompare(a.session.started_at),
     );
 }
+
+// A record always keeps the paired load/repetitions from one observed set.
+export type BestSet = { session: Session; set: Series; value: number };
+export function exerciseBests(visits: readonly ExerciseVisit[]) {
+  const load: BestSet[] = [],
+    reps: BestSet[] = [];
+  for (const { session, entries } of visits) {
+    let heavy: BestSet | undefined, most: BestSet | undefined;
+    for (const { sets } of entries)
+      for (const set of sets) {
+        if (
+          set.tipo_serie !== 'trabalho' ||
+          set.status_serie === 'pulada' ||
+          set.reps_feitas === null ||
+          set.reps_feitas <= 0
+        )
+          continue;
+        if (!most || set.reps_feitas > most.value)
+          most = { session, set, value: set.reps_feitas };
+        if (
+          set.carga_kg !== null &&
+          set.carga_kg > 0 &&
+          (!heavy || set.carga_kg > heavy.value)
+        )
+          heavy = { session, set, value: set.carga_kg };
+      }
+    if (heavy) load.push(heavy);
+    if (most) reps.push(most);
+  }
+  function summary(points: BestSet[]) {
+    const best = points.reduce<BestSet | null>(
+      (top, item) => (!top || item.value > top.value ? item : top),
+      null,
+    );
+    return { best, points: points.slice(0, 8).reverse() };
+  }
+  return { load: summary(load), reps: summary(reps) };
+}

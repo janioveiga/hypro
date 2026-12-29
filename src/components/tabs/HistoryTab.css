@@ -30,3 +30,13 @@
   .history-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .history-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Defer layout and paint outside the viewport, keeping all dates searchable.
+   Leave room for the original elevation shadows and keyboard focus outline. */
+@supports (overflow-clip-margin: 32px) {
+  .history-day {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 180px;
+    overflow-clip-margin: 32px;
+  }
+}

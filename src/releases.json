@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.38",
+    "code": 41,
+    "description": "Agrupa o histórico por dia e evita recalcular gráficos fora de hora"
+  },
+  {
     "version": "2.37",
     "code": 40,
     "description": "Executa a sequência de cartões no navegador e limita medições no arraste"

@@ -75,8 +75,12 @@ function MetricCard({ title, icon: Icon, value, format, points, caption, color }
       // Fit whole dates across the plot. At large font sizes the date text
       // sets the minimum, so a number never overlaps an adjacent day.
       const minimum = Math.max(48, parseFloat(getComputedStyle(area).fontSize) * 3);
-      const visible = Math.max(1, Math.floor(area.clientWidth / minimum));
-      area.style.setProperty('--plot-step', (area.clientWidth / visible) + 'px');
+      const width = area.clientWidth;
+      if (!width) return;
+      const visible = Math.max(1, Math.floor(width / minimum));
+      const step = (width / visible) + 'px';
+      if (area.style.getPropertyValue('--plot-step') !== step)
+        area.style.setProperty('--plot-step', step);
       const frame = area.getBoundingClientRect();
       const bar = target.getBoundingClientRect();
       if (bar.right > frame.right) area.scrollLeft += bar.right - frame.right;

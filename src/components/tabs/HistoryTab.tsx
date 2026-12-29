@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import {Expand} from '@/components/Expand';
 import { Choice as Picker } from '@/components/Choice';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -128,11 +129,28 @@ function applyForm(edit: HistoryEdit, form: FormData): HistoryEdit {
   }
 }
 
+function groupByDay<T>(items: readonly T[], date: (item:T) => string) {
+  const groups = new Map<string,T[]>();
+  for (const item of items) {
+    const key = date(item).slice(0,10);
+    if (!key) continue;
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key,[item]);
+  }
+  return groups;
+}
+
 export default function HistoryTab() {
   const {
     todayIso, workoutSessions, exerciseExecutions, setLogs, allCardioLogs,
     allMealLogs, allHydrationLogs, recentSleepLogs, recentCheckins, userProfile, planVersions, editHistory,
-  } = useBayGymStore();
+  } = useBayGymStore(useShallow(s => ({
+    todayIso:s.todayIso,workoutSessions:s.workoutSessions,exerciseExecutions:s.exerciseExecutions,
+    setLogs:s.setLogs,allCardioLogs:s.allCardioLogs,allMealLogs:s.allMealLogs,
+    allHydrationLogs:s.allHydrationLogs,recentSleepLogs:s.recentSleepLogs,recentCheckins:s.recentCheckins,
+    userProfile:s.userProfile,planVersions:s.planVersions,editHistory:s.editHistory,
+  })));
   const [editing, setEditing] = useState<HistoryEdit | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -145,16 +163,19 @@ export default function HistoryTab() {
     () => activityHistory({ workoutSessions, exerciseExecutions, setLogs, allCardioLogs, recentCheckins, initialWeight }),
     [workoutSessions, exerciseExecutions, setLogs, allCardioLogs, recentCheckins, initialWeight]
   );
-  const extraRecords: HistoryEdit[] = [
-    ...allMealLogs.map((record) => ({ kind: 'meal' as const, record })),
-    ...allHydrationLogs.map((record) => ({ kind: 'water' as const, record })),
-    ...recentSleepLogs.map((record) => ({ kind: 'sleep' as const, record })),
-    ...recentCheckins.map((record) => ({ kind: 'checkin' as const, record })),
-  ];
-  const dates = [...new Set([
-    ...workoutSessions.map((row) => row.date), ...allCardioLogs.map((row) => row.date),
-    ...extraRecords.map(({ record }) => 'date' in record ? record.date : ''),
-  ].map((date) => date.slice(0, 10)))].filter(Boolean).sort().reverse();
+  const {dates, workoutsByDay, cardiosByDay, extrasByDay} = useMemo(() => {
+    const workoutsByDay = groupByDay(workouts, w => w.session.date);
+    const cardiosByDay = groupByDay(cardios, c => c.record.date);
+    const extrasByDay = groupByDay<HistoryEdit>([
+      ...allMealLogs.map(record => ({ kind: 'meal' as const, record })),
+      ...allHydrationLogs.map(record => ({ kind: 'water' as const, record })),
+      ...recentSleepLogs.map(record => ({ kind: 'sleep' as const, record })),
+      ...recentCheckins.map(record => ({ kind: 'checkin' as const, record })),
+    ], e => 'date' in e.record ? e.record.date : '');
+    const dates = [...new Set([...workoutsByDay.keys(), ...cardiosByDay.keys(),
+      ...extrasByDay.keys()])].sort().reverse();
+    return { dates, workoutsByDay, cardiosByDay, extrasByDay };
+  }, [workouts, cardios, allMealLogs, allHydrationLogs, recentSleepLogs, recentCheckins]);
   const total = (values: (number | null)[]) => values.some((value) => value !== null)
     ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
   const workoutTimes = workouts.map(({ timing }) => timing.seconds);
@@ -219,7 +240,7 @@ export default function HistoryTab() {
       {dates.map((date) => (
         <section key={date} className="history-day">
           <h2>{date === todayIso ? 'Hoje · ' : ''}{dateFormat.format(new Date(date))}</h2>
-          {workouts.filter(({ session }) => session.date.slice(0, 10) === date).map(({ session, executions, sets, timing, summary, calories: kcal }) => {
+          {workoutsByDay.get(date)?.map(({ session, executions, sets, timing, summary, calories: kcal }) => {
             const version = planVersions.find(({ version }) => version === session.plan_version);
             const planTitle = version ? readWorkoutTitle(version.plan_json, session.sessao_id) : null;
             return (
@@ -255,7 +276,7 @@ export default function HistoryTab() {
               </article>
             );
           })}
-          {cardios.filter(({ record }) => record.date.slice(0, 10) === date).map(({ record, seconds, calories: kcal }) => (
+          {cardiosByDay.get(date)?.map(({ record, seconds, calories: kcal }) => (
             <article className="history-card" key={record.id}>
               <div className="history-heading"><h3><Activity size={18} /> {record.modalidade}</h3>
                 <EditButton label="Editar cardio" onClick={() => edit({ kind: 'cardio', record })} />
@@ -264,7 +285,7 @@ export default function HistoryTab() {
               {record.origem_registro === 'manual' && <small>Registro manual</small>}
             </article>
           ))}
-          {extraRecords.filter(({ record }) => 'date' in record && record.date.slice(0, 10) === date).map((entry) => (
+          {extrasByDay.get(date)?.map((entry) => (
             <article className="history-card history-heading" key={entry.record.id}>
               <p>{entry.kind === 'meal' ? entry.record.nome_refeicao
                 : entry.kind === 'water' ? `Água · ${entry.record.agua_ml} mililitros`

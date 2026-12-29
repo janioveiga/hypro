@@ -10,6 +10,7 @@ import {
 } from "./backupScopes";
 import { activityHistory, dailyEnergy } from "../engine/energy";
 import {
+  keys as settingKeys,
   readSettings,
   restoreSettings,
   validateSettings,
@@ -28,6 +29,8 @@ import {
   type HyproDatabaseSnapshot,
   type HyproRepository,
 } from "./types";
+
+const optionalSettings = ['accountName', ...Object.keys(settingKeys)];
 
 export const BACKUP_VERSION = "1.0.0" as const;
 
@@ -153,7 +156,22 @@ export async function exportBackupJson(
     );
   }
 
-  return JSON.stringify(describeExport({ ...envelope, data: snapshotFields(envelope.data) }), null, 2);
+  const data = snapshotFields(envelope.data);
+  if (!envelope.settings)
+    return JSON.stringify(describeExport({ ...envelope, data }), null, 2);
+
+  // Only a complete archive includes personal preferences and original files.
+  const settings = {
+    ...Object.fromEntries(optionalSettings.map((key) => [key, null])),
+    ...envelope.settings,
+  };
+  const plan_versions = data.plan_versions.map((row) => ({
+    ...row,
+    original_json: row.original_json ?? null,
+  }));
+  return JSON.stringify(describeExport({
+    ...envelope, settings, data: { ...data, plan_versions },
+  }), null, 2);
 }
 
 function prepareBackupImport(rawJson: string): {
@@ -219,6 +237,13 @@ function prepareBackupImport(rawJson: string): {
       throw Error("Cópia simples inválida. Confira o período de 20 dias.");
   }
   const rawData = parsed.data;
+  // Empty preferences from another device must not clear local choices on merge.
+  if (isPlainObject(parsed.settings))
+    for (const key of optionalSettings)
+      if (parsed.settings[key] === null) delete parsed.settings[key];
+  if (Array.isArray(rawData.plan_versions))
+    for (const row of rawData.plan_versions)
+      if (isPlainObject(row) && row.original_json === null) delete row.original_json;
   decodeExportFields(rawData);
   validateBackupRecords(rawData);
 

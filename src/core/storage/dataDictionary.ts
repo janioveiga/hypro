@@ -17,9 +17,92 @@ type Field = {
   significado: string;
   referencia: string;
   unidade?: string;
+  tipo_item?: string;
 };
 const labels: Record<string, string> = {
   ...measurementLabels,
+  modo: 'Planejamento manual ou com assistente',
+  nome: 'Nome informado',
+  idade: 'Idade da pessoa',
+  sexo: 'Sexo informado para estimativas',
+  altura_cm: 'Altura da pessoa',
+  peso_inicial_kg: 'Peso no início do acompanhamento',
+  gordura_corporal_estimada_pct: 'Percentual estimado de gordura corporal',
+  objetivo_principal: 'Objetivo principal do protocolo',
+  meta_objetivo: 'Meta definida para o objetivo',
+  descricao: 'Descrição da meta',
+  unidade: 'Unidade escolhida para a meta',
+  data_alvo: 'Data prevista para atingir a meta',
+  nivel_experiencia: 'Experiência com treino de força',
+  disponibilidade_dias_semana_lista: 'Dias disponíveis para treino',
+  duracao_sessao_min: 'Tempo disponível por sessão',
+  duracao_por_dia_min: 'Tempo disponível em cada dia da semana',
+  segunda: 'Disponibilidade na segunda-feira',
+  terca: 'Disponibilidade na terça-feira',
+  quarta: 'Disponibilidade na quarta-feira',
+  quinta: 'Disponibilidade na quinta-feira',
+  sexta: 'Disponibilidade na sexta-feira',
+  sabado: 'Disponibilidade no sábado',
+  domingo: 'Disponibilidade no domingo',
+  janela_horario_preferencial: 'Horário preferido para treinar',
+  equipamentos: 'Equipamentos disponíveis',
+  restricoes_movimento: 'Limitações de movimento informadas',
+  preferencias_rotina: 'Preferências para a rotina',
+  data_inicio_creatina: 'Início do uso de creatina',
+  usa_creatina: 'Uso habitual de creatina',
+  modelo_agente_protocolo: 'Modelo escolhido para planejar e revisar',
+  modelo_assistente_rapido: 'Modelo escolhido para respostas rápidas',
+  exercicio_id: 'Identificador do exercício no catálogo',
+  motivo: 'Motivo informado para a alteração',
+  sessao_id: 'Identificador da sessão prescrita',
+  tempo_total_treino_min: 'Duração total do treino',
+  ordem_prescrita: 'Posição do exercício no plano',
+  ordem_executada: 'Posição do exercício no treino realizado',
+  concluido_direto: 'Conclusão registrada sem cronômetro',
+  encerramento: 'Forma e momento de encerramento do exercício',
+  tipo: 'Tipo do registro',
+  registrado_em: 'Momento do registro',
+  tipo_serie: 'Aquecimento, trabalho ou calibração',
+  status_serie: 'Série concluída, pulada ou extra',
+  tempo_execucao_serie_seg: 'Tempo de execução da série',
+  descanso_real_seg: 'Descanso registrado após a série',
+  fadiga_alta_serie: 'Fadiga alta durante a série',
+  is_alternativo: 'Cardio alternativo ao prescrito',
+  origem_registro: 'Método usado para registrar a atividade ou refeição',
+  distancia_km: 'Distância percorrida',
+  modalidade: 'Modalidade de cardio',
+  intensidade: 'Intensidade da atividade',
+  impacto: 'Nível de impacto da atividade',
+  relacao_treino: 'Momento do cardio em relação ao treino',
+  duracao_meta_min: 'Duração planejada',
+  duracao_real_seg: 'Duração registrada',
+  tempo_prolongado_seg: 'Tempo além da duração prevista',
+  nome_refeicao: 'Nome da refeição',
+  carboidrato_g: 'Quantidade de carboidratos',
+  fibras_g: 'Quantidade de fibras alimentares',
+  proteina_g: 'Quantidade de proteína',
+  gordura_g: 'Quantidade de gordura',
+  calorias_kcal: 'Energia alimentar estimada',
+  confianca_ia: 'Confiança da estimativa do assistente',
+  itens: 'Alimentos que compõem a refeição',
+  porcao_estimada: 'Porção estimada do alimento',
+  agua_ml: 'Volume de água ingerido',
+  modo_registro: 'Registro por copos ou estimativa do dia',
+  horas_sono: 'Duração do sono',
+  observacao: 'Observação sobre o sono',
+  nota_excecao_tipo: 'Categoria da ocorrência atípica',
+  nota_excecao_texto: 'Descrição da ocorrência atípica',
+  creatina_tomada: 'Consumo de creatina no dia',
+  avatar: 'Personagem escolhido',
+  e1rm_medio: 'Carga máxima estimada para uma repetição, média da sessão',
+  e1rm_variacao_pct: 'Variação da carga máxima estimada entre sessões',
+  mediana_fadiga_1_5: 'Mediana do cansaço informado, de 1 a 5',
+  tendencia_peso_kg_sem: 'Variação semanal estimada do peso',
+  dados_completos: 'Histórico compartilhado para revisão',
+  agregados: 'Indicadores do intervalo de revisão',
+  resumo_logs: 'Registros do intervalo de revisão',
+  perfil_usuario: 'Anamnese compartilhada para planejamento',
+  plano_ativo: 'Prescrições do plano vigente',
   id: 'Identificador do registro',
   date: 'Dia local do registro',
   started_at: 'Início',
@@ -168,10 +251,20 @@ function reference(parent: string, key: string) {
     key === 'versao_plano'
   )
     return root + refs[key];
+  if (parent === 'settings.session') {
+    if (key === 'version') return 'data.plan_versions[].version';
+    if (key === 'id') return refs.sessao_id;
+  }
   if (key === 'valor_alvo') return parent + '.unidade';
   if (key === 'original_json') return parent + '.id';
   if (key === 'exercicio_id' && parent.startsWith('catalogo_')) return parent;
-  if (refs[key]) return refs[key];
+  if (Object.hasOwn(refs, key)) return refs[key];
+  if (
+    /^(exercicio_(prescrito|executado)|(prescrito|executado)_exercicio)_id$/.test(
+      key,
+    )
+  )
+    return refs.exercicio_id;
   if (/\.(daily_checkins|sleep_logs)\[\]$/.test(parent) && key !== 'date')
     return parent + '.date';
   if (parent === 'estimated_daily_kcal[]' && key !== 'date')
@@ -184,6 +277,7 @@ function unit(path: string, key: string) {
     ['meals', 'workout', 'cardio', 'basal', 'spent', 'balance'].includes(key)
   )
     return 'kcal';
+  if (key === 'cardio_tempo_prolongado_min') return 'min';
   if (key === 'e1rm_medio') return 'kg';
   if (key === 'idade') return 'anos';
   if (
@@ -241,6 +335,13 @@ function expected(path: string, key: string, value: unknown) {
   )
     return 'object';
   if (key === 'perfil') return 'object';
+  if (path === 'settings.showCalories') return 'boolean';
+  if (
+    ['settings.session', 'settings.appearance', 'settings.proposal'].includes(
+      path,
+    )
+  )
+    return 'object';
   if (key === 'creatina_tomada') return 'boolean';
   if (numeric.test(key) || path.includes('duracao_por_dia_min.'))
     return 'number';
@@ -263,9 +364,19 @@ export function describeExport(payload: unknown) {
         const significado =
           key === 'data' && parent
             ? 'Dia do registro'
-            : (labels[key] ?? key.replaceAll('_', ' '));
+            : key === 'nome' && parent.endsWith('.itens[]')
+              ? 'Nome do alimento'
+              : key === 'id' && parent === 'settings.session'
+                ? labels.sessao_id
+                : Object.hasOwn(labels, key)
+                  ? labels[key]
+                  : key.replaceAll('_', ' ');
         const unidade = unit(path, key);
+        const itemType = types.get(
+          path.replace(/^dados_completos\./, 'data.') + '[]',
+        );
         fields[path] = {
+          ...(tipo === 'array' && itemType ? { tipo_item: itemType } : {}),
           nome: key,
           tipo,
           significado,
@@ -287,6 +398,16 @@ export function describeExport(payload: unknown) {
     }
   }
   visit('', payload);
+  // Complete backups can document nested fields even before the first row
+  // exists. Do not add excluded fields to simple or agent-facing exports.
+  if ('scope' in payload && payload.scope === 'complete') {
+    for (const path of types.keys()) {
+      if (!path.startsWith('data.') || path.endsWith('[]') || fields[path])
+        continue;
+      const dot = path.lastIndexOf('.');
+      visit(path.slice(0, dot), { [path.slice(dot + 1)]: null });
+    }
+  }
   return {
     ...payload,
     dicionario: {

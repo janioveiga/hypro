@@ -107,7 +107,7 @@ export const SelfAssessmentTab: React.FC = () => {
     Boolean(todayCheckin?.creatina_tomada)
   );
   const [showOptionalBody, setShowOptionalBody] = useState<boolean>(
-    Boolean(todayCheckin?.peso_jejum_kg !== null && todayCheckin?.peso_jejum_kg !== undefined)
+    todayCheckin?.peso_jejum_kg != null || todayCheckin?.cintura_cm != null
   );
   const [weightKg, setWeightKg] = useState<string>(
     todayCheckin?.peso_jejum_kg !== null && todayCheckin?.peso_jejum_kg !== undefined
@@ -414,7 +414,7 @@ export const SelfAssessmentTab: React.FC = () => {
                   <input
                     id="checkin-weight"
                     type="number"
-                    step="0.1"
+                    step="any"
                     min={30}
                     max={250}
                     value={weightKg}
@@ -430,7 +430,7 @@ export const SelfAssessmentTab: React.FC = () => {
                   <input
                     id="checkin-waist"
                     type="number"
-                    step="0.5"
+                    step="any"
                     min={45}
                     max={180}
                     value={waistCm}

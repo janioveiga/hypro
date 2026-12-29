@@ -53,3 +53,48 @@ it('round trips all measurements in complete and recent backups and merges older
     expect(await dest.getDailyCheckins()).toEqual([row]);
   }
 });
+
+import {
+  setBayGymRepositoryForTesting,
+  useBayGymStore,
+} from '@/state/useBayGymStore';
+import { IDBFactory } from 'fake-indexeddb';
+import { vi } from 'vitest';
+it('retains measurements and check-in answers after independent saves and a cold start', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  const state = useBayGymStore.getState;
+  const restart = async () => {
+    setBayGymRepositoryForTesting(
+      new WebHyproRepository({ dbName: 'daily-records' }),
+    );
+    await state().init();
+  };
+  try {
+    await restart();
+    const date = state().todayIso;
+    await state().saveMeasurements(date, {
+      braco_esquerdo_cm: 31.5,
+      cintura_cm: 74.25,
+    });
+    await state().saveDailyCheckin({
+      creatina_tomada: false,
+      fadiga_1_5: 4,
+      nota_excecao_texto: 'Observação',
+    });
+    await state().saveMeasurements(date, { braco_direito_cm: 32 });
+    await restart();
+    expect(state().recentCheckins).toHaveLength(1);
+    expect(state().todayCheckin).toMatchObject({
+      date,
+      braco_esquerdo_cm: 31.5,
+      braco_direito_cm: 32,
+      cintura_cm: 74.25,
+      creatina_tomada: false,
+      fadiga_1_5: 4,
+      nota_excecao_texto: 'Observação',
+    });
+  } finally {
+    setBayGymRepositoryForTesting(null);
+    vi.unstubAllGlobals();
+  }
+});

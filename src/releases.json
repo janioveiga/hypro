@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.58",
+    "code": 61,
+    "description": "Verifica os 18 grupos de dados, a reabertura e a restauração e integra medidas à autoavaliação"
+  },
+  {
     "version": "2.57",
     "code": 60,
     "description": "Identifica nome, tipo, significado, unidade e referência no JSON e vincula sessões anonimizadas"

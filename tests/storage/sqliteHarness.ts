@@ -13,6 +13,7 @@ export function openTestDatabase(path: string) {
     repo,
     "dbPromise",
     Promise.resolve({
+      run: (sql: string, values: (string|number|null)[] = []) => db.prepare(sql).run(...values),
       query: (sql: string, values: string[] = []) => ({
         values: db.prepare(sql).all(...values),
       }),

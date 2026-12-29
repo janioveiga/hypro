@@ -42,10 +42,15 @@ export default function Measurements({ back }: { back: () => void }) {
           throw Error(
             'Confira o valor de ' + measurementLabels[key].toLowerCase() + '.',
           );
+        if (row?.[key] === value) continue;
+        if (key === 'peso_jejum_kg' && (value < 30 || value > 250))
+          throw Error('Informe um peso de 30 a 250 kg.');
+        if (key === 'cintura_cm' && (value < 45 || value > 180))
+          throw Error('Informe uma cintura de 45 a 180 cm.');
         patch[key] = value;
       }
       if (!Object.keys(patch).length)
-        throw Error('Preencha pelo menos uma medida.');
+        throw Error('Preencha ou altere pelo menos uma medida.');
       setBusy(true);
       await save(date, patch);
       setSaved(true);

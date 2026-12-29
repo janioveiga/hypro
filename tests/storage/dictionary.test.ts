@@ -104,3 +104,41 @@ it('uses the same session reference in summaries and anonymous history without l
   );
   expect(planning.dicionario.campos['perfil_usuario.nome']).toBeUndefined();
 });
+
+it('documents empty tables without creating rows or resetting local preferences on merge', async () => {
+  const { keys } = await import('@/core/storage/profileSettings');
+  const repo = new WebHyproRepository({ forceMemory: true });
+  const previous = localStorage.getItem(keys.showCalories);
+  try {
+    localStorage.removeItem(keys.showCalories);
+    const backup = await exportBackupJson(repo);
+    const file = JSON.parse(backup);
+    const fields = file.dicionario.campos;
+    expect(file.data.set_logs).toEqual([]);
+    expect(fields['data.set_logs'].tipo_item).toBe('object');
+    expect(fields['data.set_logs[].red_flags'].tipo_item).toBe('string');
+    expect(fields['data.set_logs[].carga_kg']).toMatchObject({
+      nome: 'carga_kg',
+      tipo: 'number',
+      unidade: 'kg',
+      referencia: 'data.set_logs[]',
+    });
+    expect(fields['data.user_profile.modo'].tipo).toBe('string');
+    expect(fields['data.plan_versions[].original_json'].tipo).toBe('string');
+    expect(file.settings.showCalories).toBeNull();
+    expect(fields['settings.showCalories'].tipo).toBe('boolean');
+    expect(fields['settings.appearance'].tipo).toBe('object');
+    localStorage.setItem(keys.showCalories, 'false');
+    await validateAndImportBackupJson(repo, backup);
+    expect(localStorage.getItem(keys.showCalories)).toBe('false');
+    expect(await repo.exportSnapshot()).toEqual(createEmptyDatabaseSnapshot());
+    const simple = JSON.parse(await exportBackupJson(repo, 'simple'));
+    expect(simple.dicionario.campos['settings.showCalories']).toBeUndefined();
+    expect(
+      simple.dicionario.campos['data.plan_versions[].original_json'],
+    ).toBeUndefined();
+  } finally {
+    if (previous === null) localStorage.removeItem(keys.showCalories);
+    else localStorage.setItem(keys.showCalories, previous);
+  }
+});

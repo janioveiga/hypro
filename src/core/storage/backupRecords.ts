@@ -12,6 +12,11 @@ const timestamp = { type: 'string', format: 'backup-timestamp' };
 const nullable = (schema: AnySchema) => ({ anyOf: [schema, { type: 'null' }] });
 const choices = (...values: (string | number)[]) => ({ enum: values });
 const list = (items: AnySchema) => ({ type: 'array', items });
+function withOptional<T extends { properties: Record<string, AnySchema> }>(
+  schema: T, fields: Record<string, AnySchema>,
+) {
+  return { ...schema, properties: { ...schema.properties, ...fields } };
+}
 const record = (properties: Record<string, AnySchema>, required = Object.keys(properties)) => ({
   type: 'object',
   properties,
@@ -31,7 +36,7 @@ const numberOrNull = nullable(number);
 const timestampOrNull = nullable(timestamp);
 
 const tables = {
-  plan_versions: record({
+  plan_versions: withOptional(record({
     id,
     version: number,
     schema_version: string,
@@ -42,7 +47,7 @@ const tables = {
     report_markdown: stringOrNull,
     summary_diff_markdown: stringOrNull,
     is_active: boolean,
-  }),
+  }), { original_json: string }),
   disabled_exercises: record({ exercicio_id: id, motivo: string, disabled_at: timestamp }),
   clinical_flags: record({
     exercicio_id: id,
@@ -206,7 +211,7 @@ const tables = {
 
 const singletonRecords = {
   user_profile: nullable(
-    record({
+    withOptional(record({
       id: choices('default'),
       nome: string,
       idade: number,
@@ -244,7 +249,7 @@ const singletonRecords = {
       modelo_assistente_rapido: string,
       created_at: timestamp,
       updated_at: timestamp,
-    })
+    }), { modo: choices('manual', 'assistente') })
   ),
   gamification_state: record({
     id: choices('default'),

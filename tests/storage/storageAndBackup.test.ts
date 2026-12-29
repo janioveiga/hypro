@@ -2,7 +2,7 @@ import { extraKeys } from '@/core/types/measurements';
 import {openTestDatabase} from './sqliteHarness';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {keys,readSettings} from '@/core/storage/profileSettings';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { onTestFinished, describe, it, expect, beforeEach, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import {
   createHyproRepository,
@@ -46,7 +46,18 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     expect(state.total_xp).toBe(0);
   });
 
-  it('supports full CRUD across all 16 domain entities, disabled exercises, and last working loads', async () => {
+  it.each(['IndexedDB','SQLite'])('writes all 18 data groups via %s, reopens and restores both repositories', async (engine) => {
+    vi.stubGlobal('indexedDB',new IDBFactory());
+    const dir=mkdtempSync('./.test-gymbay-write-');
+    const path=dir+'/daily.db';
+    const dbName='all-records';
+    let native=engine==='SQLite'?openTestDatabase(path):null;
+    const repo=native?.repo??new WebHyproRepository({dbName});
+    onTestFinished(()=>{
+      native?.close();
+      vi.unstubAllGlobals();
+      rmSync(dir,{recursive:true,force:true});
+    });
     const profile: UserProfile = {
       id: 'default',
       nome: 'Atleta Teste',
@@ -274,7 +285,8 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       nota_excecao_texto: null,
       creatina_tomada: true,
       peso_jejum_kg: 70.1,
-      cintura_cm: null,
+      cintura_cm: 72,
+      ...Object.fromEntries(extraKeys.map((k,i)=>[k,30.5+i])),
     };
     await repo.saveDailyCheckin(checkin);
     expect(await repo.getDailyCheckins()).toHaveLength(1);
@@ -314,23 +326,46 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     localStorage.setItem(keys.proposal,JSON.stringify(proposal));
     const settings=readSettings();
     const source=await repo.exportSnapshot();
-    const raw=await exportBackupJson(repo);
+    if(native){
+      native.close();
+      native=openTestDatabase(path);
+    }
+    const restarted=native?.repo??new WebHyproRepository({dbName});
+    const persisted=await restarted.exportSnapshot();
+    for(const key of Object.keys(source) as (keyof typeof source)[]){
+      expect(persisted[key],engine+' · '+key).toEqual(source[key]);
+    }
+    const raw=await exportBackupJson(restarted);
     const parsed=JSON.parse(raw);
     expect(parsed.data).toEqual({
       ...source,
+      plan_versions: source.plan_versions.map(row=>({...row,original_json:row.original_json??null})),
       daily_checkins:source.daily_checkins.map(row=>({...row,...Object.fromEntries(extraKeys.map(key=>[key,row[key]??null]))})),
       user_profile: {...source.user_profile, preferencias_rotina:null},
       active_timer: {...source.active_timer, cardio_meta:null, set_execution:null},
     });
     expect(Object.keys(source)).toHaveLength(18);
     for(const entry of Object.values(source))expect(Array.isArray(entry)?entry.length>0:!!entry).toBe(true);
-    expect(parsed.settings).toEqual(settings);
+    expect(parsed.settings).toEqual({accountName:null,...settings});
+    const verify=(data:object,parent:string)=>{
+      for(const [name,value] of Object.entries(data)){
+        const field=parent+'.'+name;
+        const info=parsed.dicionario.campos[field];
+        expect(info,field).toMatchObject({nome:name,tipo:expect.stringMatching(/^(boolean|number|integer|string|object|array)$/),referencia:expect.any(String),significado:expect.any(String)});
+        if(Array.isArray(value)){
+          for(const row of value)if(row&&typeof row==='object')verify(row,field+'[]');
+        }else if(value&&typeof value==='object')verify(value,field);
+      }
+    };
+    verify(parsed.data,'data');
+    verify(parsed.settings,'settings');
+    expect(parsed.dicionario.campos['data.set_logs[].exercise_execution_id'].referencia).toEqual('data.exercise_executions[].id');
     expect(parsed.settings.showCalories).toBe(false);
     // A hidden counter still retains its inputs and computed history.
     expect(parsed.estimated_daily_kcal).toContainEqual(
       expect.objectContaining({date: ws.date, meals: 702, basal: 1670})
     );
-    const simple = JSON.parse(await exportBackupJson(repo, 'simple', '2027-01-06'));
+    const simple = JSON.parse(await exportBackupJson(restarted, 'simple', '2027-01-06'));
     expect(simple.settings).toBeUndefined();
     expect(simple.estimated_daily_kcal).toEqual(parsed.estimated_daily_kcal);
     vi.stubGlobal('indexedDB',new IDBFactory());

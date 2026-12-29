@@ -57,7 +57,16 @@ it("limits simple export to 20 local dates inclusive, one plan and related rows"
   const full = await exportBackupJson(db);
   const simple = await exportBackupJson(db, "simple", end);
   expect(JSON.parse(full).settings.avatar).toBe("tech");
-  expect(JSON.parse(full).data).toEqual(source);
+  expect(JSON.parse(full).data).toEqual({
+    ...source,
+    plan_versions: source.plan_versions.map((row) => ({
+      ...row,
+      original_json: null,
+    })),
+  });
+  const completeCopy = repo();
+  await validateAndImportBackupJson(completeCopy, full);
+  expect(await completeCopy.exportSnapshot()).toEqual(source);
   const result = JSON.parse(simple);
   expect(result.settings).toBeUndefined();
   expect(result.period).toEqual({ start: dates[1], end });

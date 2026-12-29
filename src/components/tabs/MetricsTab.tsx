@@ -295,7 +295,8 @@ export function MetricsTab() {
       format:formatWater, points:series('waterMl'), caption:recordedDaysLabel(metrics.hydration.recordedDays)}],
   ];
   const shown = entries.filter(([key]) => visible[key]);
-  const plotCount = shown.filter(([,card]) => card.points.some(p => (p.value ?? 0) > 0)).length;
+  const plotted = shown.filter(([,card]) => card.points.some(p => (p.value ?? 0) > 0));
+  const plain = shown.filter(entry => !plotted.includes(entry));
   if(body)return <Suspense fallback={<p role="status">Abrindo medidas…</p>}><Measurements back={()=>setBody(false)}/></Suspense>;
   return (
     <div className="metrics-dashboard">
@@ -333,7 +334,7 @@ export function MetricsTab() {
         </div>
       </header>
 
-      {plotCount > 0 && (
+      {plotted.length > 0 && (
         <p className="metrics-legend">
           <span
             aria-hidden="true"
@@ -343,8 +344,12 @@ export function MetricsTab() {
         </p>
       )}
 
-      {shown.length > 0 && <div ref={cards} className="metrics-grid" data-plots={plotCount}>
-        {shown.map(([key,card]) => <MetricCard key={key} title={indicators[key][0]} {...card} />)}
+      {shown.length > 0 && <div ref={cards} className="metrics-grid">
+        {[plotted, plain].map((group,index) => group.length > 0 && (
+          <div className="metric-group" key={index}>
+            {group.map(([key,card]) => <MetricCard key={key} title={indicators[key][0]} {...card} />)}
+          </div>
+        ))}
       </div>}
       <EnergyHistory key={period} start={metrics.days[0].date} end={todayIso} />
     </div>

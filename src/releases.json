@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.90",
+    "code": 93,
+    "description": "Redistribui resumos e gráficos ao ocultar cartões em telas pequenas e grandes"
+  },
+  {
     "version": "2.89",
     "code": 92,
     "description": "Filtra os seis gráficos de Métricas sem interromper o registro de atividades"

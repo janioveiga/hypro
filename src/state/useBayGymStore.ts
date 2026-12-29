@@ -1,3 +1,5 @@
+import {withMeasurements} from '@/core/engine/measurements';
+import type {MeasurementPatch} from '@/core/types/measurements';
 import { planFields } from "@/core/storage/exportFields";
 import { reviewStart, reviewIsDue, schedule } from '@/core/engine/reviewSchedule';
 import {profileFromProtocol,type ExportScope,type RestoreMode} from '@/core/storage/backupScopes';
@@ -517,6 +519,7 @@ export interface BayGymState {
   addHydration: (aguaMl: number, modo?: 'copos' | 'estimativa_fim_dia') => Promise<void>;
   deleteHydrationLog: (id: string) => Promise<void>;
   saveSleepLog: (horas: number, qualidade: 1 | 2 | 3 | 4 | 5, observacao?: string) => Promise<void>;
+  saveMeasurements: (date:string, patch:MeasurementPatch)=>Promise<void>;
   saveDailyCheckin: (input: Partial<Omit<DailyCheckinLog, 'id' | 'date'>>) => Promise<void>;
 
   // Gamification & Avatar
@@ -1845,10 +1848,20 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     await triggerBayHaptic('light');
   },
 
+  saveMeasurements: async (date,patch) => {
+    const repo=getRepo();
+    const previous=get().recentCheckins.find(c=>c.date.slice(0,10)===date);
+    const row=withMeasurements(previous,date,get().todayIso,patch);
+    await repo.saveDailyCheckin(row);
+    const recentCheckins=await repo.getDailyCheckins();
+    set({recentCheckins,todayCheckin:recentCheckins.find(c=>c.date.slice(0,10)===get().todayIso)??null});
+  },
+
   saveDailyCheckin: async (input) => {
     const state = get();
     const prev = state.todayCheckin;
     const next: DailyCheckinLog = {
+      ...prev, ...input,
       id: prev?.id ?? `checkin_${state.todayIso}`,
       date: state.todayIso,
       fadiga_1_5: input.fadiga_1_5 !== undefined ? input.fadiga_1_5 : prev?.fadiga_1_5 ?? null,

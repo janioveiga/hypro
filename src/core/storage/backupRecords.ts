@@ -1,3 +1,4 @@
+import {extraKeys} from '../types/measurements';
 import Ajv, { type AnySchema } from 'ajv';
 import { DAYS_OF_WEEK } from '@/core/types/protocol';
 import type { HyproDatabaseSnapshot } from './types';
@@ -180,7 +181,8 @@ const tables = {
     creatina_tomada: nullable(boolean),
     peso_jejum_kg: numberOrNull,
     cintura_cm: numberOrNull,
-  }),
+    ...Object.fromEntries(extraKeys.map(key=>[key,{type:'number',exclusiveMinimum:0}])),
+  }, ['id','date','fadiga_1_5','nota_excecao_tipo','nota_excecao_texto','creatina_tomada','peso_jejum_kg','cintura_cm']),
   gamification_events: record({
     id,
     date,

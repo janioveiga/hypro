@@ -1,3 +1,4 @@
+import {extraKeys} from '../types/measurements';
 import type { UserProfile } from '../types/logs';
 import {
   DAYS_OF_WEEK,
@@ -72,6 +73,9 @@ export function snapshotFields(data: HyproDatabaseSnapshot) {
       ...row,
       encerramento: row.encerramento ?? null,
     })),
+    daily_checkins: data.daily_checkins.map(row=>({
+      ...row,...Object.fromEntries(extraKeys.map(key=>[key,row[key]??null])),
+    })),
     cardio_logs: data.cardio_logs.map((row) => ({
       ...row,
       origem_registro: row.origem_registro ?? null,
@@ -101,6 +105,8 @@ export function decodeExportFields(data: unknown) {
   }
   if (Array.isArray(data.exercise_executions))
     for (const row of data.exercise_executions) removeNull(row, 'encerramento');
+  if(Array.isArray(data.daily_checkins))
+    for(const row of data.daily_checkins)for(const key of extraKeys)removeNull(row,key);
   if (Array.isArray(data.cardio_logs))
     for (const row of data.cardio_logs) removeNull(row, 'origem_registro');
   removeNull(data.active_timer, 'cardio_meta');

@@ -1,3 +1,4 @@
+import { extraKeys } from '@/core/types/measurements';
 import {openTestDatabase} from './sqliteHarness';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {keys,readSettings} from '@/core/storage/profileSettings';
@@ -317,6 +318,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     const parsed=JSON.parse(raw);
     expect(parsed.data).toEqual({
       ...source,
+      daily_checkins:source.daily_checkins.map(row=>({...row,...Object.fromEntries(extraKeys.map(key=>[key,row[key]??null]))})),
       user_profile: {...source.user_profile, preferencias_rotina:null},
       active_timer: {...source.active_timer, cardio_meta:null, set_execution:null},
     });

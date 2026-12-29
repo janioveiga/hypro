@@ -1,3 +1,4 @@
+import type { ExtraMeasurements } from './measurements';
 import type { DayOfWeek, DurationPerDayMap, ExperienceLevel, BiologicalSex, MetaObjetivo } from './protocol';
 
 export type SetType = 'aquecimento' | 'trabalho' | 'calibracao';
@@ -198,7 +199,7 @@ export interface SleepLog {
   observacao: string | null;
 }
 
-export interface DailyCheckinLog {
+export interface DailyCheckinLog extends ExtraMeasurements {
   id: string;
   date: string;
   fadiga_1_5: 1 | 2 | 3 | 4 | 5 | null;

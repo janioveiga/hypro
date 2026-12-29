@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import {Expand} from '@/components/Expand';
 import { ActivityTimerRing } from './ActivityTimerRing';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { timing, useMotionOff } from '@/components/movement';
 import { motion } from 'framer-motion';
 import {
@@ -265,8 +265,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   const [dorScore, setDorScore] = useState<number | null>(null);
   const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
 
-  // Commit the new slot and its values in the same paint.
-  React.useLayoutEffect(() => {
+  // Update defaults when switching slots
+  useEffect(() => {
     const existing = loggedByIndex.get(currentSlot.setIndex);
     if (existing) {
       setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad);
@@ -290,7 +290,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       setRom('completa');
       setFadigaAlta(false);
       setDorScore(null);
-      setRedFlags(flags => flags.length ? [] : flags);
+      setRedFlags([]);
       setShowPainPanel(false);
     }
   }, [
@@ -635,7 +635,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 key={slot.setIndex}
                 type="button"
                 disabled={phase !== 'idle'}
-                aria-pressed={active} data-set-slot data-complete={done ? true : undefined}
+                aria-pressed={active} data-set-slot
                 onClick={() => setSelectedSetIndex(slot.setIndex)}
                 className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left ${
                   active

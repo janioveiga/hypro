@@ -23,6 +23,19 @@ type Field = {
 };
 const labels: Record<string, string> = {
   ...measurementLabels,
+  contrato:'Versão do formato de intercâmbio com o agente',
+  catalogo_versao:'Versão do catálogo de exercícios',
+  versao_base:'Revisão local do plano usado como base',
+  contexto_anterior:'Dossiê científico da última proposta aplicada',
+  monitoramento:'Visibilidade dos indicadores, sem inferir aderência',
+  pmid:'Identificador da publicação no PubMed',
+  pmids:'Publicações que fundamentam esta conclusão',
+  doi:'Identificador persistente da publicação',
+  verificado_em:'Data da verificação bibliográfica',
+  observar:'Indicadores a conferir na próxima revisão',
+  fontes:'Referências científicas consultadas',
+  critica:'Avaliação independente da evidência',
+  decisoes:'Decisões fundamentadas sobre o plano',
   modo: 'Planejamento manual ou com assistente',
   nome: 'Nome informado',
   idade: 'Idade da pessoa',
@@ -329,6 +342,8 @@ indexSchema(recordSchema as Schema, 'data', types);
 indexSchema(plan, 'plano_ativo', types);
 
 function expected(path: string, key: string, value: unknown) {
+  if (key==='contexto_anterior') return 'object';
+  if (key==='versao_base') return 'number';
   const lookup = path
     .replace(/^dados_completos(?=\.|$)/, 'data')
     .replace(/^(perfil_usuario|perfil)(?=\.|$)/, 'data.user_profile')
@@ -381,7 +396,7 @@ export function describeExport(payload: unknown) {
       if (!fields[path]) {
         const tipo = expected(path, key, value);
         const significado =
-          parent === 'settings.monitoring' && Object.hasOwn(indicators, key)
+          (parent === 'settings.monitoring' || parent === 'monitoramento') && Object.hasOwn(indicators, key)
             ? 'Exibir em ' + (key.endsWith('Today') ? 'Hoje · ' : 'Métricas · ') + indicators[key as Indicator][0]
             : key === 'data' && parent
             ? 'Dia do registro'

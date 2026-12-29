@@ -1,3 +1,5 @@
+import { useMonitoring } from '../settings/useMonitoring';
+import { validateExchange } from '@/core/protocol/exchange';
 import {describeExport} from '@/core/storage/dataDictionary';
 import { reviewPeriod, type ManualPeriod } from '@/core/engine/reviewSchedule';
 import {
@@ -26,6 +28,7 @@ export function ProtocolTab() {
     pendingPlanProposal,
     setReviewOpen,
   } = useBayGymStore();
+  const monitoramento = useMonitoring();
   const fileInput = useRef<HTMLInputElement>(null);
   const [custom, setCustom] = useState<ManualPeriod>();
   const [preview, setPreview] = useState<PreviewFile | null>(null);
@@ -68,7 +71,12 @@ export function ProtocolTab() {
       const raw = await exportBackup();
       const { data } = JSON.parse(raw) as HyproBackupEnvelope;
       const packet = createReviewPacket(data, todayIso, custom);
-      const share = reviewForSharing(packet, includeIdentity);
+      const share = {
+        ...reviewForSharing(packet,includeIdentity) as object,
+        tarefa:'revisao', contrato:'1.0.0', catalogo_versao:'gymbay-3.0',
+        monitoramento, versao_base:packet.plano_ativo.versao, contexto_anterior:null
+      };
+      validateExchange('revisao',share);
       const { history, details } = logSummary(data);
       setPreview({
         name: `baygym-revisao-${includeIdentity ? 'com-perfil-' : ''}${todayIso}.json`,

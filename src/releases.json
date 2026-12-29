@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.3",
+    "code": 106,
+    "description": "Identifica o plano de origem e o período escolhido na revisão externa"
+  },
+  {
     "version": "3.2",
     "code": 105,
     "description": "Inclui o monitoramento e valida a anamnese para o planejamento externo"

@@ -2,7 +2,7 @@
 // Replace each leaf with null to detect types inferred from sample values.
 import assert from 'node:assert/strict';
 import { recordSchema } from '../src/core/storage/backupRecords';
-import { describeExport } from '../src/core/storage/dataDictionary';
+import { describeExport, storageDictionary } from '../src/core/storage/dataDictionary';
 type FieldSchema = {
   type?: string;
   enum?: unknown[];
@@ -46,4 +46,6 @@ for (const [path, type] of paths) {
 const empty = describeExport({ scope: 'complete', data: {} }).dicionario;
 for (const [path, field] of Object.entries(info.campos))
   assert.deepEqual(empty.campos[path], field, path);
-console.log(JSON.stringify(info, null, 2));
+const dictionary = storageDictionary();
+assert.deepEqual(dictionary, info);
+console.log(JSON.stringify(dictionary, null, 2));

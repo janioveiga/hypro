@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.59",
+    "code": 62,
+    "description": "Exporta o dicionário de dados sem informações pessoais, com revisão automática por versão"
+  },
+  {
     "version": "2.58",
     "code": 61,
     "description": "Verifica os 18 grupos de dados, a reabertura e a restauração e integra medidas à autoavaliação"

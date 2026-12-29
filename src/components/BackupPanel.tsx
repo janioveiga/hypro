@@ -1,7 +1,8 @@
 import {ExportPreview, logSummary, dateRange, type PreviewFile} from "./ExportPreview";
 import type {HyproBackupEnvelope} from "@/core/storage/backupService";
 import { useRef, useState } from "react";
-import { Download, ShieldCheck, Upload } from "lucide-react";
+import { storageDictionary } from "@/core/storage/dataDictionary";
+import { BookOpen, Download, ShieldCheck, Upload } from "lucide-react";
 import {
   previewBackupImport,
   type BackupImportSummary,
@@ -65,6 +66,16 @@ export function BackupPanel({ id }: { id: string }) {
       });
     });
   }
+  function downloadDictionary() {
+    void work(async () => {
+      const dictionary = storageDictionary();
+      await saveJsonFile(
+        `GymBay-${dictionary.versao_app}-dicionario.json`,
+        JSON.stringify(dictionary, null, 2),
+      );
+      say("Dicionário preparado. O arquivo contém apenas as definições dos campos.");
+    });
+  }
   function confirmExport() {
     if (!preview) return;
     void work(async () => {
@@ -116,6 +127,15 @@ export function BackupPanel({ id }: { id: string }) {
           Exportar todos os dados
         </button>
       </div>
+      <button
+        type="button"
+        disabled={busy}
+        className="bay-btn bay-btn-soft w-full"
+        onClick={downloadDictionary}
+      >
+        <BookOpen size={18} aria-hidden />
+        Exportar dicionário de dados
+      </button>
       <Expand>
         {preview && <ExportPreview file={preview} busy={busy} confirm={confirmExport}
           cancel={()=>setPreview(null)} />}

@@ -1,5 +1,6 @@
+import releases from '@/releases.json';
 import { it, expect } from 'vitest';
-import { describeExport } from '@/core/storage/dataDictionary';
+import { describeExport, storageDictionary } from '@/core/storage/dataDictionary';
 import {
   createEmptyDatabaseSnapshot,
   WebHyproRepository,
@@ -141,4 +142,17 @@ it('documents empty tables without creating rows or resetting local preferences 
     if (previous === null) localStorage.removeItem(keys.showCalories);
     else localStorage.setItem(keys.showCalories, previous);
   }
+});
+
+it('exports only storage definitions, including empty groups, at the current app revision', () => {
+  const dictionary = storageDictionary();
+  expect(dictionary.versao_app).toBe(releases[0].version);
+  expect(dictionary.revisao).toBe(releases[0].code);
+  const fields = dictionary.campos;
+  expect(Object.keys(fields).every(path => path === 'data' || path.startsWith('data.'))).toBe(true);
+  for (const key of Object.keys(createEmptyDatabaseSnapshot()))
+    expect(fields['data.' + key]).toBeDefined();
+  expect(fields['data.set_logs[].exercise_execution_id'].referencia).toBe('data.exercise_executions[].id');
+  expect(fields['data.daily_checkins[].creatina_tomada'].tipo).toBe('boolean');
+  expect(fields['data.daily_checkins[].braco_esquerdo_cm'].unidade).toBe('cm');
 });

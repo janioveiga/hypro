@@ -1,3 +1,4 @@
+import releases from '@/releases.json';
 import plan from '@/schemas/plano_ativo.schema.json';
 import { recordSchema } from './backupRecords';
 import { measurementLabels } from '../types/measurements';
@@ -411,10 +412,19 @@ export function describeExport(payload: unknown) {
   return {
     ...payload,
     dicionario: {
-      versao: 1,
+      versao: 1, // Format version, independent of the app release.
+      versao_app: releases[0].version,
+      revisao: releases[0].code,
       convencao:
         'Cada caminho identifica um campo. [] indica cada item da lista e :: indica o conteúdo JSON de um plano serializado. O tipo é o esperado quando preenchido. null indica valor ausente ou não aplicável.',
       campos: fields,
     },
   };
+}
+
+// Never query a user profile or infer types from stored values.
+export function storageDictionary() {
+  const dictionary = describeExport({ scope: 'complete', data: {} }).dicionario;
+  delete dictionary.campos.scope;
+  return dictionary;
 }

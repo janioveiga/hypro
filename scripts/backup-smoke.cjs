@@ -37,6 +37,18 @@ const assert = require('node:assert/strict');
     await source.locator('.body-panel button[type=submit]').click();
     await source.getByText('Medidas salvas', { exact: true }).waitFor();
     await click(source, 'Configurações do GymBay');
+    const [downloaded] = await Promise.all([
+      source.waitForEvent('download'),
+      click(source, 'Exportar dicionário de dados'),
+    ]);
+    const release = require('../src/releases.json')[0];
+    assert.equal(downloaded.suggestedFilename(), `GymBay-${release.version}-dicionario.json`);
+    const dictionary = JSON.parse(readFileSync(await downloaded.path(), 'utf8'));
+    assert.equal(dictionary.versao_app, release.version);
+    assert.equal(dictionary.revisao, release.code);
+    assert(!JSON.stringify(dictionary).includes('32.75'));
+    assert.equal(dictionary.campos['data.daily_checkins[].braco_direito_cm'].tipo,'number');
+    console.log('PASS standalone dictionary',release.version,Object.keys(dictionary.campos).length);
     for (const full of [true, false]) {
       await click(
         source,

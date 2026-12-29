@@ -1,3 +1,4 @@
+import { useVisibleClock } from '../useVisibleClock';
 import { timing, shift, useListMotion } from '@/components/movement';
 import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
 import {Choice} from '@/components/Choice';
@@ -162,19 +163,14 @@ export const CardioTab: React.FC = () => {
   const activeMeta = useMemo(() => activeTimer?.kind === 'cardio'
     ? activeTimer.cardio_meta ?? readLegacyMeta(activeTimer)
     : null, [activeTimer]);
-  const [nowIso, setNowIso] = useState<string>(() => new Date().toISOString());
   const [saving, setSaving] = useState(false);
 
   const isCardioRunning = activeTimer?.kind === 'cardio';
 
-  useEffect(() => {
-    if (!isCardioRunning) return;
-    const id = window.setInterval(() => {
-      setNowIso(new Date().toISOString());
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [isCardioRunning]);
-
+  const clockTimer = isCardioRunning ? activeTimer : null;
+  const now = useVisibleClock(clockTimer && !clockTimer.paused_at
+    ? Date.parse(clockTimer.started_at) + (clockTimer.accumulated_paused_ms || 0) : null);
+  const nowIso = new Date(now).toISOString();
   const timerMetrics = useMemo(() => {
     if (!isCardioRunning || !activeTimer) return null;
     return computeElapsedTimerSec(activeTimer, nowIso);
@@ -217,7 +213,6 @@ export const CardioTab: React.FC = () => {
       duracaoMetaMin: targetMin,
       prolonging: false,
     });
-    setNowIso(new Date().toISOString());
   };
 
   const handleStartAlternative = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -272,7 +267,6 @@ export const CardioTab: React.FC = () => {
       prolonging: false,
     });
     setEntry(null);
-    setNowIso(new Date().toISOString());
   };
 
   const currentMeta = (): ActiveCardioMeta => activeMeta ?? {

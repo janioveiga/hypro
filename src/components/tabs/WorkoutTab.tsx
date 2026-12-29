@@ -1,3 +1,5 @@
+import { useShallow } from 'zustand/react/shallow';
+import { useVisibleClock } from '../useVisibleClock';
 import { useExerciseDrag } from './useExerciseDrag';
 import { exitMenu, celebration, timing, shift, useMotionOff } from '@/components/movement';
 import {Expand} from '@/components/Expand';
@@ -24,6 +26,12 @@ import type { ExerciseExecutionLog } from '@/core/types/logs';
 import { useBayGymStore } from '@/state/useBayGymStore';
 import { ActiveExerciseRunner } from './ActiveExerciseRunner';
 
+function ElapsedMinutes({start}: {start:string}) {
+  const origin = Date.parse(start);
+  const now = useVisibleClock(origin, 60000);
+  return <> · {Math.max(0, Math.floor((now-origin)/60000))} minutos de treino</>;
+}
+
 export const WorkoutTab: React.FC = () => {
   const {
     activePlan,
@@ -47,7 +55,31 @@ export const WorkoutTab: React.FC = () => {
     toggleExerciseDisabled,
     finishWorkoutSession,
     setActiveTab,
-  } = useBayGymStore();
+  } = useBayGymStore(useShallow(s => ({
+    activePlan: s.activePlan,
+    todayIso: s.todayIso,
+    lastWorkingLoads: s.lastWorkingLoads,
+    resolvedDay: s.resolvedDay,
+    selectedSessionId: s.selectedSessionId,
+    disabledExercises: s.disabledExercises,
+    activeWorkoutSession: s.activeWorkoutSession,
+    exerciseExecutions: s.exerciseExecutions,
+    setLogs: s.setLogs,
+    activeExerciseExecutionId: s.activeExerciseExecutionId,
+    painAdvisories: s.painAdvisories,
+    doubleProgressionReady: s.doubleProgressionReady,
+    selectSessionForToday: s.selectSessionForToday,
+    getEffectiveSessionForToday: s.getEffectiveSessionForToday,
+    ensureActiveWorkoutSession: s.ensureActiveWorkoutSession,
+    openExerciseRunner: s.openExerciseRunner,
+    resumeExercise: s.resumeExercise,
+    reorderExercise: s.reorderExercise,
+    swapExerciseForToday: s.swapExerciseForToday,
+    completeExerciseDirect: s.completeExerciseDirect,
+    toggleExerciseDisabled: s.toggleExerciseDisabled,
+    finishWorkoutSession: s.finishWorkoutSession,
+    setActiveTab: s.setActiveTab,
+  })));
 
   const reducedMotion = useMotionOff();
   const finishingRef = useRef(false);
@@ -67,7 +99,7 @@ export const WorkoutTab: React.FC = () => {
     executionId: string;
     prescribed: ResolvedExercise;
   } | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+
   const swapDialogRef = useRef<HTMLDialogElement | null>(null);
 
   const closeSwap=()=>{
@@ -76,12 +108,6 @@ export const WorkoutTab: React.FC = () => {
     const anim=exitMenu(dialog)
     anim.onfinish=()=>setSwapTarget(null)
   }
-  useEffect(() => {
-    if (!activeWorkoutSession || activeWorkoutSession.status !== 'in_progress') return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [activeWorkoutSession]);
-
   useEffect(() => {
     const dialog = swapDialogRef.current;
     if (!dialog) return;
@@ -144,11 +170,6 @@ export const WorkoutTab: React.FC = () => {
       prescribed,
     }));
   }, [effectiveSession, sessionExecutions, prescribedById]);
-
-  const elapsedWorkoutMin = useMemo(() => {
-    if (!activeWorkoutSession || activeWorkoutSession.status !== 'in_progress') return null;
-    return Math.max(0, Math.floor((nowMs - Date.parse(activeWorkoutSession.started_at)) / 60_000));
-  }, [activeWorkoutSession, nowMs]);
 
   const sessionSetCount = useMemo(() => {
     const ids = new Set(sessionExecutions.map((execution) => execution.id));
@@ -332,7 +353,7 @@ export const WorkoutTab: React.FC = () => {
         {done ? null : effectiveSession ? (
           <p>
             {orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
-            {elapsedWorkoutMin !== null && <> · {elapsedWorkoutMin} minutos de treino</>}
+            {activeWorkoutSession?.status === 'in_progress' && <ElapsedMinutes start={activeWorkoutSession.started_at} />}
           </p>
         ) : (
           <p>

@@ -1,3 +1,5 @@
+import { useShallow } from 'zustand/react/shallow';
+import { useVisibleClock } from '../useVisibleClock';
 import {Expand} from '@/components/Expand';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -86,7 +88,18 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     activeWorkoutSession,
     clearActiveTimer,
     logSet,
-  } = useBayGymStore();
+  } = useBayGymStore(useShallow(s => ({
+    setLogs: s.setLogs,
+    activeTimer: s.activeTimer,
+    lastWorkingLoads: s.lastWorkingLoads,
+    painAdvisories: s.painAdvisories,
+    startSetTimer: s.startSetTimer,
+    finishSetAndStartRest: s.finishSetAndStartRest,
+    finishExercise: s.finishExercise,
+    activeWorkoutSession: s.activeWorkoutSession,
+    clearActiveTimer: s.clearActiveTimer,
+    logSet: s.logSet,
+  })));
 
   const executedExId = execution.substituted_exercicio_id ?? execution.exercicio_id;
   const catalogEx = getCatalogExercise(executedExId);
@@ -237,7 +250,6 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     }
   };
   const endExercise = () => save(() => finishExercise(execution.id));
-  const [nowIso, setNowIso] = useState<string>(() => new Date().toISOString());
 
   // 1-Hand Pre-filled Logger State
   const [cargaKg, setCargaKg] = useState<number>(currentSlot.suggestedLoadKg ?? workingReferenceLoad);
@@ -292,14 +304,10 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     existingSets,
   ]);
 
-  // 500ms tick driven strictly from persisted timestamps (screen-lock safe!)
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setNowIso(new Date().toISOString());
-    }, 500);
-    return () => window.clearInterval(id);
-  }, []);
-
+  const clockTimer = runnerTimer;
+  const now = useVisibleClock(clockTimer && !clockTimer.paused_at
+    ? Date.parse(clockTimer.started_at) + (clockTimer.accumulated_paused_ms || 0) : null);
+  const nowIso = new Date(now).toISOString();
   const timerMetrics = useMemo(() => {
     if (!activeTimer) return null;
     return computeElapsedTimerSec(activeTimer, nowIso);

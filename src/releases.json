@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.60",
+    "code": 63,
+    "description": "Evita treinos duplicados ao iniciar, recupera a sessão selecionada e mantém o exercício visível ao voltar"
+  },
+  {
     "version": "2.59",
     "code": 62,
     "description": "Exporta o dicionário de dados sem informações pessoais, com revisão automática por versão"

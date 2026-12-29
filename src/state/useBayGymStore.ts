@@ -552,6 +552,14 @@ export interface BayGymState {
   importBackup: (rawJson: string,mode?:RestoreMode) => Promise<BackupImportSummary>;
 }
 
+// Share the first write across the exercise list, drag and quick actions.
+const startingWorkouts = new WeakMap<HyproRepository, Promise<WorkoutSessionLog>>();
+
+function runningToday(sessions: WorkoutSessionLog[], date: string, version?: number) {
+  return sessions.filter(ws => ws.plan_version === version &&
+    ws.date.slice(0, 10) === date && ws.status === 'in_progress');
+}
+
 export const useBayGymStore = create<BayGymState>((set, get) => ({
   initialized: false,
   loading: false,
@@ -669,16 +677,6 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       const todaySleepLog = recentSleepLogs.find((s) => s.date.slice(0, 10) === todayIso) ?? null;
       const todayCheckin = recentCheckins.find((c) => c.date.slice(0, 10) === todayIso) ?? null;
 
-      // Resume any in-progress session from today
-      const activeWorkoutSession =
-        workoutSessions.find(
-          (ws) => ws.plan_version === activePlan?.versao && ws.date.slice(0, 10) === todayIso && ws.status === 'in_progress'
-        ) ??
-        workoutSessions.find(
-          (ws) => ws.plan_version === activePlan?.versao && ws.date.slice(0, 10) === todayIso && ws.status === 'completed'
-        ) ??
-        null;
-
       const derived = computeDerived({
         plan: activePlan,
         todayIso,
@@ -698,6 +696,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       const saved = preferences.session;
       const selection = saved?.date === todayIso && saved.version === activePlan?.versao
         ? saved.id : null;
+      const running = runningToday(workoutSessions, todayIso, activePlan?.versao);
+      const activeWorkoutSession =
+        [...running].reverse().find(ws => ws.sessao_id === selection) ?? running.at(-1) ??
+        [...workoutSessions].reverse().find(ws => ws.plan_version === activePlan?.versao &&
+          ws.date.slice(0, 10) === todayIso && ws.status === 'completed' &&
+          (!selection || ws.sessao_id === selection)) ?? null;
       const selectedSessionId =
         activeWorkoutSession?.sessao_id ?? selection ?? derived.resolvedDay?.session?.sessao_id ?? null;
       const proposal = preferences.proposal;
@@ -1021,7 +1025,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
   selectSessionForToday: (sessaoId) => {
     localStorage.setItem(preferenceKeys.session,JSON.stringify({date:get().todayIso,id:sessaoId,version:get().activePlan?.versao ?? 0}));
-    set({ selectedSessionId: sessaoId });
+    const state = get();
+    const running = runningToday(state.workoutSessions, state.todayIso, state.activePlan?.versao);
+    const session = running.reverse().find(ws => ws.sessao_id === sessaoId);
+    set({ selectedSessionId: sessaoId, activeExerciseExecutionId: null,
+      activeWorkoutSession: session ?? state.activeWorkoutSession });
+
   },
 
   getEffectiveSessionForToday: () => {
@@ -1056,16 +1065,19 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       null;
     if (!targetSessaoId) return null;
 
-    if (
-      state.activeWorkoutSession &&
-      state.activeWorkoutSession.date === state.todayIso &&
-      state.activeWorkoutSession.sessao_id === targetSessaoId &&
-      state.activeWorkoutSession.status === 'in_progress'
-    ) {
-      return state.activeWorkoutSession;
-    }
-
     const repo = getRepo();
+    const pending = startingWorkouts.get(repo);
+    if (pending) {
+      const started = await pending;
+      return started.sessao_id === targetSessaoId ? started : get().ensureActiveWorkoutSession(targetSessaoId);
+    }
+    const previous = runningToday(state.workoutSessions, state.todayIso, state.activePlan.versao)
+      .reverse().find(ws => ws.sessao_id === targetSessaoId);
+    if (previous) {
+      if (previous.id !== state.activeWorkoutSession?.id)
+        set({ activeWorkoutSession: previous, selectedSessionId: targetSessaoId });
+      return previous;
+    }
     const disabledSet = new Set(state.disabledExercises.map((d) => d.exercicio_id));
     const resolvedSession = resolveSessionById(
       state.activePlan,
@@ -1090,8 +1102,6 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       status: 'in_progress',
     };
 
-    await repo.saveWorkoutSession(sessionLog);
-
     const newExecs: ExerciseExecutionLog[] = resolvedSession.exercicios.map((ex, idx) => ({
       id: genId('ex'),
       session_id: sessionLog.id,
@@ -1109,18 +1119,21 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       prescribed_rest_seg: ex.descanso_alvo_seg,
     }));
 
-    for (const ex of newExecs) {
-      await repo.saveExerciseExecution(ex);
-    }
-
-    set({
-      activeWorkoutSession: sessionLog,
-      selectedSessionId: resolvedSession.sessao_id,
-      workoutSessions: [...state.workoutSessions, sessionLog],
-      exerciseExecutions: [...state.exerciseExecutions, ...newExecs],
+    const start = repo.saveWorkoutSession(sessionLog, newExecs).then(() => {
+      set(latest => ({
+        activeWorkoutSession: sessionLog,
+        selectedSessionId: resolvedSession.sessao_id,
+        workoutSessions: [...latest.workoutSessions, sessionLog],
+        exerciseExecutions: [...latest.exerciseExecutions, ...newExecs],
+      }));
+      return sessionLog;
     });
-
-    return sessionLog;
+    startingWorkouts.set(repo, start);
+    try {
+      return await start;
+    } finally {
+      startingWorkouts.delete(repo);
+    }
   },
 
   openExerciseRunner: (executionId) => {

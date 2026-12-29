@@ -103,7 +103,7 @@ export interface HyproRepository {
   getClinicalFlags(): Promise<ClinicalFlagRecord[]>;
 
   // 5. Workout Sessions
-  saveWorkoutSession(session: WorkoutSessionLog): Promise<void>;
+  saveWorkoutSession(session: WorkoutSessionLog, initialExercises?: ExerciseExecutionLog[]): Promise<void>;
   getWorkoutSessions(fromDate?: string, toDate?: string): Promise<WorkoutSessionLog[]>;
   getWorkoutSessionById(id: string): Promise<WorkoutSessionLog | null>;
 

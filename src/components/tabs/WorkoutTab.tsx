@@ -82,6 +82,21 @@ export const WorkoutTab: React.FC = () => {
   })));
 
   const reducedMotion = useMotionOff();
+  const opening = useRef(false);
+  const [starting, setStarting] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const lastRunner = useRef<string | null>(null);
+  React.useLayoutEffect(() => {
+    const previous = lastRunner.current;
+    lastRunner.current = activeExerciseExecutionId;
+    if (activeExerciseExecutionId) {
+      document.documentElement.scrollTop = 0;
+    } else if (previous) {
+      const button = document.getElementById('open-exercise-' + previous);
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+    }
+  }, [activeExerciseExecutionId]);
   const finishingRef = useRef(false);
   const summaryRef = useRef<HTMLElement | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -209,25 +224,27 @@ export const WorkoutTab: React.FC = () => {
     prescribed: ResolvedExercise,
     existingExec?: ExerciseExecutionLog
   ) => {
-    let targetExec = existingExec;
-    if (!targetExec) {
-      const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
-      if (!ws) return;
-      const latestExecs = useBayGymStore.getState().exerciseExecutions;
-      targetExec = latestExecs.find(
-        (e) => e.session_id === ws.id && e.exercicio_id === prescribed.exercicio_id
-      );
-    }
-    if (targetExec) {
-      if (targetExec.encerramento && activeWorkoutSession?.status === 'in_progress') {
-        try {
-          await resumeExercise(targetExec.id);
-        } catch {
-          setFinishError(true);
-        }
-      } else {
-        openExerciseRunner(targetExec.id);
+    if (opening.current) return;
+    opening.current = true;
+    setStarting(true);
+    setOpenError(null);
+    try {
+      let target = existingExec;
+      if (!target) {
+        const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
+        target = useBayGymStore.getState().exerciseExecutions.find(
+          e => e.session_id === ws?.id && e.exercicio_id === prescribed.exercicio_id
+        );
       }
+      if (!target) throw new Error('Exercício indisponível');
+      if (target.encerramento && activeWorkoutSession?.status === 'in_progress')
+        await resumeExercise(target.id);
+      else openExerciseRunner(target.id);
+    } catch {
+      setOpenError(prescribed.exercicio_id);
+    } finally {
+      opening.current = false;
+      setStarting(false);
     }
   };
 
@@ -353,7 +370,7 @@ export const WorkoutTab: React.FC = () => {
         {done ? null : effectiveSession ? (
           <p>
             {orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
-            {activeWorkoutSession?.status === 'in_progress' && <ElapsedMinutes start={activeWorkoutSession.started_at} />}
+            {activeWorkoutSession?.status === 'in_progress' && activeWorkoutSession.sessao_id === effectiveSession.sessao_id && <ElapsedMinutes start={activeWorkoutSession.started_at} />}
           </p>
         ) : (
           <p>
@@ -481,7 +498,8 @@ export const WorkoutTab: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      disabled={isDisabled || isDirectDone}
+                      id={exec ? 'open-exercise-' + exec.id : undefined}
+                      disabled={starting || isDisabled || isDirectDone}
                       onClick={() => handleOpenRunner(prescribed, exec)}
                       className="bay-btn bay-btn-primary"
                     >
@@ -489,6 +507,9 @@ export const WorkoutTab: React.FC = () => {
                       {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}</>}
                     </button>
                   </div>
+                  {openError === prescribed.exercicio_id && (
+                    <p role="alert">Não foi possível abrir o exercício. Confira o armazenamento e tente novamente.</p>
+                  )}
                   {/* Double Progression Banner */}
                   {readyForLoadUp && !isDisabled && (
                     <div className="flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl bg-[#FFEDD5] border-2 border-[#111318] text-[#7C2D12]">

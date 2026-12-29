@@ -301,8 +301,18 @@ export class SqliteHyproRepository implements HyproRepository {
     return parseRows<ClinicalFlagRecord>(res.values);
   }
 
-  async saveWorkoutSession(session: WorkoutSessionLog): Promise<void> {
+  async saveWorkoutSession(session: WorkoutSessionLog, initialExercises?: ExerciseExecutionLog[]): Promise<void> {
     const db = await this.getDb();
+    if (initialExercises) {
+      await db.executeSet([{
+        statement: 'INSERT INTO workout_sessions (id, date, started_at, payload_json) VALUES (?, ?, ?, ?)',
+        values: [session.id, session.date.slice(0,10), session.started_at, JSON.stringify(session)],
+      }, ...initialExercises.map(row => ({
+        statement: 'INSERT INTO exercise_executions (id, session_id, ordem_executada, payload_json) VALUES (?, ?, ?, ?)',
+        values: [row.id, row.session_id, row.ordem_executada, JSON.stringify(row)],
+      }))], true);
+      return;
+    }
     await db.run(
       'INSERT OR REPLACE INTO workout_sessions (id, date, started_at, payload_json) VALUES (?, ?, ?, ?)',
       [session.id, session.date.slice(0, 10), session.started_at, JSON.stringify(session)]

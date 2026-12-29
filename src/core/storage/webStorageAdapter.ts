@@ -267,14 +267,18 @@ export class WebHyproRepository implements HyproRepository {
     return structuredClone(this.memorySnapshot.clinical_flags);
   }
 
-  async saveWorkoutSession(session: WorkoutSessionLog): Promise<void> {
+  async saveWorkoutSession(session: WorkoutSessionLog, initialExercises?: ExerciseExecutionLog[]): Promise<void> {
     await this.ensureLoaded();
-    this.memorySnapshot.workout_sessions = upsertByKey(
-      this.memorySnapshot.workout_sessions,
-      structuredClone(session),
-      (s) => s.id
-    );
-    await this.persist();
+    await this.queueWrite(async () => {
+      const current = this.memorySnapshot;
+      const sessions = upsertByKey(current.workout_sessions, structuredClone(session), s => s.id);
+      const exercises = initialExercises
+        ? [...current.exercise_executions, ...structuredClone(initialExercises)]
+        : current.exercise_executions;
+      await this.writeSnapshot({ ...current, workout_sessions: sessions, exercise_executions: exercises });
+      current.workout_sessions = sessions;
+      if (initialExercises) current.exercise_executions = exercises;
+    });
   }
 
   async getWorkoutSessions(fromDate?: string, toDate?: string): Promise<WorkoutSessionLog[]> {

@@ -39,7 +39,7 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
         json,
       );
       setMessage(
-        'Anamnese salva. Peça o plano_ativo.json ao agente e use Importar na tela inicial.',
+        'Anamnese salva. Use a skill planejamento_inicial. Na tela inicial, importe a proposta em JSON e confira o plano antes de aplicar.',
       );
     } catch (e) {
       setError(

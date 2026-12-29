@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.10",
+    "code": 113,
+    "description": "Integra as duas skills externas e orienta a conferência das propostas"
+  },
+  {
     "version": "3.9",
     "code": 112,
     "description": "Verifica planejamento, revisão e restauração da memória em dois armazenamentos"

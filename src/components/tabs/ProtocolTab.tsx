@@ -224,11 +224,11 @@ export function ProtocolTab() {
             O que pedir ao agente?
           </summary>
           <p className="mt-2 select-text">
-            Use a skill de revisão periódica e mantenha o intervalo escolhido,
-            inclusive se for nulo. Use os agregados e o resumo para avaliar a
-            janela de revisão e consulte o histórico completo quando precisar.
-            Respeite os exercícios bloqueados. Se faltarem pesagens, não estime uma nova meta calórica. Entregue o plano completo como arquivo plano_ativo.json, seguindo o
-            esquema 1.1.0.
+            Use a skill revisao com este arquivo. Confira o contexto científico,
+            as edições manuais e a execução no período escolhido. Preserve a
+            agenda opcional e os exercícios bloqueados. Se faltarem pesagens,
+            não estime uma nova meta calórica. Devolva a proposta em JSON com o
+            protocolo, as fontes verificadas, as incertezas e o resumo das decisões.
           </p>
         </details>
       </div>

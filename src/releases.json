@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.88",
+    "code": 91,
+    "description": "Permite escolher os cartões de Hoje sem mudar as metas ou o registro da rotina"
+  },
+  {
     "version": "2.87",
     "code": 90,
     "description": "Documenta a visibilidade dos indicadores no dicionário e na cópia completa"

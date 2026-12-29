@@ -1,5 +1,5 @@
 import {useShallow} from 'zustand/react/shallow';
-import { WeeklyFocus } from "@/components/WeeklyFocus";
+
 import {
   AnimatePresence,
   MotionConfig,
@@ -8,8 +8,8 @@ import {
 import { motionMs, timing, shift, systemReduced, useMotionLevel } from "@/components/movement";
 import { History, BookOpen } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
-import { EnergyToday } from "@/components/Energy";
-import { DayCards } from "@/components/DayCards";
+
+import { DailyOverview } from "@/components/DayCards";
 import {
   AccountPicker,
   isSignedOut,
@@ -404,11 +404,7 @@ const ActiveAccount: React.FC = () => {
             </div>
           )}
           {baseTab === "treino" && !activeExerciseExecutionId && (
-            <div className="daily-overview">
-              <WeeklyFocus />
-              {state.activeWorkoutSession?.status !== "in_progress" && <DayCards />}
-              <EnergyToday />
-            </div>
+            <DailyOverview training={state.activeWorkoutSession?.status === "in_progress"} />
           )}
           <AnimatePresence>
             {expanded && (

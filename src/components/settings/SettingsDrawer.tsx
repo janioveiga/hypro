@@ -1,3 +1,4 @@
+import { MonitoringPanel } from './MonitoringPanel';
 import {BackupPanel} from '../BackupPanel';
 import { startSettingsDrag } from './settingsScroll';
 import releases from '@/releases.json';
@@ -229,7 +230,7 @@ export const SettingsDrawer: React.FC = () => {
             </div>
           )}
 
-          <Appearance/><AccountSwitcher/><AiConnection/>
+          <Appearance/><MonitoringPanel/><AccountSwitcher/><AiConnection/>
           {/* 3. Avatar Operação Big Hero Picker */}
           <section className="space-y-2.5 border-t border-[#111318]/15 pt-4" aria-label="Avatar Operação Big Hero">
             <h2 className="font-display font-bold text-sm">Avatar Operação Big Hero (7 skins)</h2>

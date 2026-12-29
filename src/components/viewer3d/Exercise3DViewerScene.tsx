@@ -44,17 +44,6 @@ function releaseScene(root: THREE.Object3D) {
   });
 }
 
-function hasWebGL(): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return Boolean(gl);
-  } catch {
-    return false;
-  }
-}
 
 /**
  * STRICTLY OBJECTIVE & TECHNICAL 3D Exercise Biomechanics Viewer.
@@ -90,7 +79,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
   const [speed, setSpeed] = useState<0.5 | 1>(1);
   const [loading, setLoading] = useState(true);
   const [fallbackToMap, setFallbackToMap] = useState<boolean>(
-    () => !resolvedHas3D || !resolvedGlbPath || !hasWebGL()
+    () => !resolvedHas3D || !resolvedGlbPath || typeof WebGL2RenderingContext === 'undefined'
   );
 
   const wake = useRef<(() => void) | null>(null);
@@ -99,7 +88,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
   isPlayingRef.current = isPlaying;
 
   useEffect(() => {
-    setFallbackToMap(!resolvedHas3D || !resolvedGlbPath || !hasWebGL());
+    setFallbackToMap(!resolvedHas3D || !resolvedGlbPath || typeof WebGL2RenderingContext === 'undefined');
   }, [resolvedHas3D, resolvedGlbPath, exercicioId]);
 
   useEffect(() => {
@@ -178,9 +167,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
         // Auto-frame and ground the anatomical figure cleanly
         const box = new THREE.Box3().setFromObject(loadedModel);
         const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
         box.getSize(size);
-        box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z, 0.001);
         const scale = 1.75 / maxDim;
@@ -236,23 +223,30 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
     }, () => clock.start());
     controls.addEventListener('change', frames.request);
     wake.current = frames.request;
+    let renderedWidth = width;
     const handleResize = () => {
       if (!container || disposed) return;
       const w = Math.max(container.clientWidth || width, 200);
+      if (renderedWidth === w) return;
+      renderedWidth = w;
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
       frames.request();
     };
-    window.addEventListener('resize', handleResize);
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(handleResize);
+    if (resize) resize.observe(container);
+    else window.addEventListener('resize', handleResize);
 
 
     return () => {
       disposed = true;
       controls.removeEventListener('change', frames.request);
       frames.dispose();
+      resize?.disconnect();
       window.removeEventListener('resize', handleResize);
       mixerRef.current?.stopAllAction();
+      if (loadedModel) mixerRef.current?.uncacheRoot(loadedModel);
       mixerRef.current = null;
       controls.dispose();
       controlsRef.current = null;
@@ -260,6 +254,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
       wake.current = null;
       releaseScene(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     };
   }, [fallbackToMap, resolvedGlbPath, compact]);

@@ -16,17 +16,6 @@ interface Baymax3DCompanionProps {
   onFistBump?: () => void;
 }
 
-function canCreateWebGLContext(): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return Boolean(gl);
-  } catch {
-    return false;
-  }
-}
 
 function getAccentHex(mood: AvatarInsight['mood'], themeMode?: PhysiologicalThemeMode): number {
   const effective = mood !== 'neutro' ? mood : themeMode ?? 'turbo';
@@ -63,7 +52,7 @@ const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const reduced = useMotionOff();
   const bumpRef = useRef<number>(0);
-  const [webglReady, setWebglReady] = useState<boolean>(() => canCreateWebGLContext());
+  const [webglReady, setWebglReady] = useState<boolean>(() => typeof WebGL2RenderingContext !== 'undefined');
   const [bumpCaption, setBumpCaption] = useState<string | null>(null);
   const tierInfo = getArmorTierForLevel(level);
 
@@ -359,20 +348,26 @@ const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
       return moved || !reduced;
     }, () => clock.start());
     controls.addEventListener('change', frames.request);
+    let renderedWidth = width;
     const handleResize = () => {
       if (!container) return;
       const w = Math.max(container.clientWidth || width, 120);
+      if (renderedWidth === w) return;
+      renderedWidth = w;
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
       frames.request();
     };
-    window.addEventListener('resize', handleResize);
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(handleResize);
+    if (resize) resize.observe(container);
+    else window.addEventListener('resize', handleResize);
 
 
     return () => {
       controls.removeEventListener('change', frames.request);
       frames.dispose();
+      resize?.disconnect();
       window.removeEventListener('resize', handleResize);
       controls.dispose();
       scene.traverse((obj) => {
@@ -386,6 +381,7 @@ const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
         }
       });
       renderer.dispose();
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     };
   }, [webglReady, level, mood, themeMode, compact, tierInfo.tier, reduced]);

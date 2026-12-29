@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.39",
+    "code": 42,
+    "description": "Evita contextos gráficos de sondagem e libera o WebGL ao fechar cada cena"
+  },
+  {
     "version": "2.38",
     "code": 41,
     "description": "Agrupa o histórico por dia e evita recalcular gráficos fora de hora"

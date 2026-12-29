@@ -86,3 +86,39 @@ body .shell .body-value input {
     grid-column: span 2;
   }
 }
+.measurement-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.measurement-progress h3 {
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+.measurement-progress .metrics-card {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.measurement-progress button:disabled {
+  opacity: 0.55;
+}
+@media (min-width: 1080px) and (min-height: 541px) {
+  .body-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 24px;
+  }
+  .body-panel header {
+    grid-column: 1/-1;
+  }
+  .body-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .body-fields label:nth-child(-n + 2) {
+    grid-column: auto;
+  }
+}

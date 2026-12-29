@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.56",
+    "code": 59,
+    "description": "Compara a evolução por medida e período sem preencher os dias ausentes"
+  },
+  {
     "version": "2.55",
     "code": 58,
     "description": "Permite registrar e corrigir dez medidas opcionais por data em Métricas"

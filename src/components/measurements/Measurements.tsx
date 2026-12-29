@@ -1,3 +1,4 @@
+import { Progress } from './Progress';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, Ruler } from 'lucide-react';
 import { useBayGymStore } from '@/state/useBayGymStore';
@@ -112,6 +113,7 @@ export default function Measurements({ back }: { back: () => void }) {
           </button>
         </fieldset>
       </form>
+      <Progress />
     </section>
   );
 }

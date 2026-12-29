@@ -59,7 +59,7 @@ interface MetricCardProps {
   color: string;
 }
 
-function MetricCard({ title, icon: Icon, value, format, points, caption, color }: MetricCardProps) {
+export function MetricCard({ title, icon: Icon, value, format, points, caption, color }: MetricCardProps) {
   const headingId = useId();
   const plot = useRef<HTMLDivElement>(null);
   const maximum = Math.max(0, ...points.map((point) => point.value ?? 0));

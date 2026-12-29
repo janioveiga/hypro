@@ -43,3 +43,25 @@ it('saves a decimal measurement on a chosen date without changing existing check
   expect(await repo.getDailyCheckins()).toHaveLength(2);
   expect(await repo.getGamificationEvents()).toHaveLength(0);
 });
+it('compares observations in date order, excluding gaps and never mixing body sites', () => {
+  const recentCheckins = [
+    withMeasurements(undefined, todayIso, todayIso, { braco_direito_cm: 32.5 }),
+    withMeasurements(undefined, '2027-01-03', todayIso, {
+      braco_esquerdo_cm: 29,
+    }),
+    withMeasurements(undefined, '2027-01-01', todayIso, {
+      braco_direito_cm: 31,
+    }),
+  ];
+  useBayGymStore.setState({ todayIso, recentCheckins });
+  render(<Measurements back={vi.fn()} />);
+  fireEvent.click(
+    screen.getByRole('combobox', { name: 'Medida para comparar' }),
+  );
+  fireEvent.click(screen.getByRole('option', { name: 'Braço direito' }));
+  expect(screen.getByText(/\+1,5 cm/)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: /10 de janeiro de 2027 · 32,5 cm/ }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /3 de janeiro/ })).toBeNull();
+});

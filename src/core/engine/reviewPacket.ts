@@ -1,3 +1,4 @@
+import { scientificMemory } from './scientificMemory';
 import { planFields, snapshotFields } from '../storage/exportFields';
 import { reviewPeriod, type ManualPeriod } from '@/core/engine/reviewSchedule';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
@@ -69,6 +70,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
 
   return {
     periodo: { inicio, fim },
+    ...scientificMemory(snapshot.plan_versions, active.version),
     historico: { inicio: inicioHistorico, fim: fimHistorico },
     dados_completos: dadosCompletos,
     plano_ativo: plano,

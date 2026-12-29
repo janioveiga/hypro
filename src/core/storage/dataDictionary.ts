@@ -26,6 +26,7 @@ const labels: Record<string, string> = {
   contrato:'Versão do formato de intercâmbio com o agente',
   catalogo_versao:'Versão do catálogo de exercícios',
   versao_base:'Revisão local do plano usado como base',
+  versao_contexto:'Versão interna que originou o último dossiê científico',
   contexto_anterior:'Dossiê científico da última proposta aplicada',
   monitoramento:'Visibilidade dos indicadores, sem inferir aderência',
   pmid:'Identificador da publicação no PubMed',
@@ -343,7 +344,7 @@ indexSchema(plan, 'plano_ativo', types);
 
 function expected(path: string, key: string, value: unknown) {
   if (key==='contexto_anterior') return 'object';
-  if (key==='versao_base') return 'number';
+  if (key==='versao_base'||key==='versao_contexto') return 'number';
   const lookup = path
     .replace(/^dados_completos(?=\.|$)/, 'data')
     .replace(/^(perfil_usuario|perfil)(?=\.|$)/, 'data.user_profile')

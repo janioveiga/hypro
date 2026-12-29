@@ -74,7 +74,7 @@ export function ProtocolTab() {
       const share = {
         ...reviewForSharing(packet,includeIdentity) as object,
         tarefa:'revisao', contrato:'1.0.0', catalogo_versao:'gymbay-3.0',
-        monitoramento, versao_base:packet.plano_ativo.versao, contexto_anterior:null
+        monitoramento, versao_base:packet.plano_ativo.versao
       };
       validateExchange('revisao',share);
       const { history, details } = logSummary(data);

@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.6",
+    "code": 109,
+    "description": "Recupera o contexto científico após edição manual e restauração de cópia completa"
+  },
+  {
     "version": "3.5",
     "code": 108,
     "description": "Exige confirmação inicial e mostra diferenças calculadas pelo aplicativo"

@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.42",
+    "code": 45,
+    "description": "Estabilização de desempenho com testes repetidos de navegação, exercícios e uso de memória"
+  },
+  {
     "version": "2.41",
     "code": 44,
     "description": "Elimina verificações periódicas por registro e cancela avisos ao sair da tela"

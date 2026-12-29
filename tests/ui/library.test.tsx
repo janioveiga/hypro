@@ -10,3 +10,12 @@ it('searches canonical names regardless of case, accents and word order', () => 
   expect(searchCatalog('zzz')).toEqual([]);
   expect(EXERCISE_CATALOG.every((e) => equipment[e.equipamento])).toBe(true);
 });
+import { muscles } from '@/components/library/catalog';
+it('selects primary muscles, not secondary groups', () => {
+  for (const key of Object.keys(muscles)) {
+    const group = searchCatalog('', key);
+    expect(group.length).toBeGreaterThan(0);
+    expect(group.every((item) => item.grupo_primario === key)).toBe(true);
+  }
+  expect(searchCatalog('supino', 'triceps')).toEqual([]);
+});

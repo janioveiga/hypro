@@ -28,9 +28,10 @@ const index = EXERCISE_CATALOG.map((item) => ({
   item,
   keywords: fold(item.nome),
 })).sort((a, b) => a.keywords.localeCompare(b.keywords, 'pt-BR'));
-export function searchCatalog(query: string) {
+export function searchCatalog(query: string, muscle = '') {
   const terms = fold(query).trim().split(/\s+/);
   return index
+    .filter(({ item }) => !muscle || item.grupo_primario === muscle)
     .filter(({ keywords }) => terms.every((term) => keywords.includes(term)))
     .map((entry) => entry.item);
 }

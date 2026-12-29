@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.45",
+    "code": 48,
+    "description": "Filtra a biblioteca pelos nove grupos musculares principais"
+  },
+  {
     "version": "2.44",
     "code": 47,
     "description": "Abre a biblioteca com busca por nome nos 48 exercícios de Treinos"

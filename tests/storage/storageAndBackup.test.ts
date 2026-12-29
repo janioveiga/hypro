@@ -346,7 +346,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     });
     expect(Object.keys(source)).toHaveLength(18);
     for(const entry of Object.values(source))expect(Array.isArray(entry)?entry.length>0:!!entry).toBe(true);
-    expect(parsed.settings).toEqual({accountName:null,...settings});
+    expect(parsed.settings).toEqual({accountName:null,monitoring:null,...settings});
     const verify=(data:object,parent:string)=>{
       for(const [name,value] of Object.entries(data)){
         const field=parent+'.'+name;

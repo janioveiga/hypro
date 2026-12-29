@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.86",
+    "code": 89,
+    "description": "Separa por perfil as preferências de monitoramento e valida as opções na restauração"
+  },
+  {
     "version": "2.85",
     "code": 88,
     "description": "Abre o ciclo de monitoramento e reserva a ampliação das demonstrações 3D para uma etapa futura"

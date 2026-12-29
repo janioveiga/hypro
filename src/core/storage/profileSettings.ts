@@ -1,3 +1,4 @@
+import { isMonitoring, type Monitoring } from "./monitoring";
 import {
   accountStorageName,
   activeAccountId,
@@ -10,6 +11,7 @@ import type { BayGymAvatarId } from "@/components/avatar/BayGymAvatars";
 import type { Format } from "../ai/provider";
 
 export const keys = {
+  monitoring: accountStorageName("gymbay.monitoring.v1"),
   showCalories: accountStorageName("gymbay.showCalories"),
   appearance: accountStorageName("gymbay.appearance.v1"),
   avatar: accountStorageName("baygym_avatar_id"),
@@ -18,6 +20,7 @@ export const keys = {
   provider: accountStorageName("gymbay.provider"),
 };
 export interface PersonalSettings {
+  monitoring?: Partial<Monitoring>;
   showCalories?: boolean;
   accountName?: string;
   appearance?: { color: string; movement: string; mode: string };
@@ -45,6 +48,7 @@ export function validateSettings(value: unknown): PersonalSettings {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw invalid;
   const settings = value as PersonalSettings;
+  if (settings.monitoring !== undefined && !isMonitoring(settings.monitoring)) throw invalid;
   if (settings.showCalories !== undefined && typeof settings.showCalories !== "boolean") throw invalid;
   const {
     avatar,

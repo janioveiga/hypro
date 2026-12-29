@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.4",
+    "code": 107,
+    "description": "Unifica a validação dos planos iniciais e revisados e mantém o arquivo original"
+  },
+  {
     "version": "3.3",
     "code": 106,
     "description": "Identifica o plano de origem e o período escolhido na revisão externa"

@@ -10,7 +10,7 @@ import {clientFor, decodeConnection, testConnection} from '@/core/ai/provider';
 import type { HistoryEdit } from '@/core/engine/history';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import { accountStorageName } from '@/core/storage/localAccounts';
-import { findForbiddenSecretKey } from '@/core/storage/backupService';
+import { parseProposal } from '@/core/engine/protocolExchange';
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -1012,14 +1012,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         };
       }
 
-      if (findForbiddenSecretKey(parsed)) throw Error('Remova as chaves de acesso do arquivo.');
-      const upgraded =
-        parsed && parsed.schema_version === '1.0.0' ? upgradeV1ToV1_1(parsed) : parsed;
-      const check = validatePlanoAtivo(upgraded, { enforceCatalog: false });
-      if (!check.valid || !check.plan) {
-        throw new Error(`Plano inválido: ${check.errors.join('; ')}`);
-      }
-
+      const saved = await repo.getPlanVersions();
+      const active = saved.find(p=>p.is_active);
+      const {plan,report,summary}=parseProposal(rawJson,active?JSON.parse(active.plan_json):null,
+        new Set((await repo.getDisabledExercises()).map(d=>d.exercicio_id)));
+      const check={plan};
       const nowIso = new Date().toISOString();
       check.plan.versao = nextRevision(await repo.getPlanVersions());
       const existingProfile = await repo.getUserProfile();
@@ -1034,8 +1031,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         trigger_event: 'planejamento_inicial',
         original_json: rawJson,
         plan_json: JSON.stringify(check.plan),
-        report_markdown: 'Plano importado manualmente via JSON.',
-        summary_diff_markdown: `Versão v${check.plan.versao} importada.`,
+        report_markdown: report,
+        summary_diff_markdown: summary || `Versão v${check.plan.versao} importada.`,
         is_active: true,
       }, existingProfile ?? profileFromProtocol(check.plan,nowIso));
 
@@ -1984,29 +1981,15 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const state = get();
     const current = state.activePlan;
     if (!current) throw new Error('Selecione um plano inicial antes da revisão.');
-    let input;
-    try {
-      input = JSON.parse(text.replace(/^\uFEFF/, ''));
-    } catch {
-      throw new Error('Não foi possível ler o arquivo. Selecione o plano em formato JSON.');
-    }
-    if (!input || typeof input !== 'object' || 'backup_version' in input) {
-      throw new Error('Escolha o plano atualizado. Para restaurar uma cópia, abra Configurações.');
-    }
-    if (findForbiddenSecretKey(input)) throw new Error('Remova as chaves de acesso do arquivo.');
-    const check = validatePlanoAtivo(input.plano_ativo ?? input, {
-      enforceCatalog: true,
-      disabledExerciseIds: new Set(state.disabledExercises.map(item => item.exercicio_id)),
-    });
-    if (!check.valid || !check.plan) throw new Error('Plano inválido. ' + check.errors.slice(0, 3).join(' '));
+    const check = parseProposal(text,current,new Set(state.disabledExercises.map(d=>d.exercicio_id)));
     const history = check.plan.historico_ajustes.find(entry => entry.versao === check.plan!.versao);
     const next = { ...check.plan, versao: nextRevision(state.planVersions),
       ...schedule(current.intervalo_revisao_dias, getTodayIsoLocal()) };
     const proposal: PendingPlanProposal = {
       previousPlan: current, proposedPlan: next, originalJson: text,
       triggerEvent: history?.tipo_evento === 'replanejamento_perfil' ? 'replanejamento_perfil' : 'revisao_periodica',
-      reportMarkdown: typeof input.relatorio_tecnico_markdown === 'string' ? input.relatorio_tecnico_markdown : 'Plano importado manualmente.',
-      summaryDiffMarkdown: typeof input.resumo_diferencas_markdown === 'string' ? input.resumo_diferencas_markdown : history?.resumo_alteracoes.join('\n') ?? '',
+      reportMarkdown: check.report,
+      summaryDiffMarkdown: check.summary,
     };
     localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({pendingPlanProposal:proposal,reviewOpen:true});

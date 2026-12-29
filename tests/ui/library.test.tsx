@@ -46,3 +46,42 @@ it('opens instructions on demand and restores the selected result and query', ()
   expect(document.activeElement).toBe(button);
   expect((field as HTMLInputElement).value).toBe('supino');
 });
+import { exerciseHistory } from '@/core/engine/exerciseHistory';
+const session = {
+  id: 's1',
+  date: '2026-10-01',
+  started_at: '2026-10-01T09:00:00Z',
+};
+const execution = {
+  id: 'e',
+  session_id: 's1',
+  exercicio_id: 'a',
+  substituted_exercicio_id: 'b',
+  concluido_direto: false,
+};
+const set = {
+  id: 'set',
+  exercise_execution_id: 'e',
+  set_index: 1,
+  carga_kg: 10,
+  reps_feitas: 12,
+  status_serie: 'concluida',
+  tipo_serie: 'trabalho',
+} as const;
+it('attributes sets to the substitute, skipping untouched exercises and grouping sessions in reverse date order', () => {
+  const next = { ...session, id: 's2', date: '2026-10-02' };
+  const direct = {
+    ...execution,
+    id: 'e2',
+    session_id: 's2',
+    concluido_direto: true,
+  };
+  const log = [{ ...set, id: 'set2', set_index: 2 }, set];
+  const executions = [execution, direct, { ...execution, id: 'unused' }];
+  expect(exerciseHistory('a', [session, next], executions, log)).toEqual([]);
+  const visits = exerciseHistory('b', [session, next], executions, log);
+  expect(visits.map((v) => v.session.id)).toEqual(['s2', 's1']);
+  expect(visits[1].entries).toEqual([{ execution, sets: [set, log[0]] }]);
+  expect(visits[0].entries[0].sets).toEqual([]);
+  expect(log[0].set_index).toBe(2);
+});

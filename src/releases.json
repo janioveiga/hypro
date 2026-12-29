@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.48",
+    "code": 51,
+    "description": "Agrupa séries e cargas por exercício executado e sessão, preservando substituições"
+  },
+  {
     "version": "2.47",
     "code": 50,
     "description": "Mostra orientações e abre o modelo 3D ou mapa muscular sob demanda"

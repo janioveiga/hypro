@@ -1,3 +1,4 @@
+import { ExerciseLog } from './ExerciseLog';
 import { Exercise3DViewer } from '../viewer3d/Exercise3DViewer';
 import type { ExerciseCatalogItem } from '@/core/types/catalog';
 import { Choice } from '../Choice';
@@ -38,6 +39,7 @@ export default function Library() {
             <p>{selected.cues_padrao}</p>
             <Demonstration item={selected} />
           </section>
+          <ExerciseLog id={selected.exercicio_id} />
         </div>
       )}
       <div className="library-scroll" hidden={!!selected}>

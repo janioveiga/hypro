@@ -185,3 +185,37 @@ body .shell .library-card {
 .library-scroll[hidden] {
   display: none !important;
 }
+.library-card b {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.library-log {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.library-log > article {
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.library-log h4 {
+  color: var(--brand);
+}
+.library-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  margin-top: 12px;
+}
+.library-set span,
+.library-log p {
+  color: var(--muted-ink);
+}
+body .shell .library-detail summary::after {
+  content: none !important;
+}

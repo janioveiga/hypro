@@ -1,6 +1,7 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import {
+  defaults,
   indicators,
   type Indicator,
   type Monitoring,
@@ -19,7 +20,7 @@ const groups: { title: string; keys: Indicator[] }[] = [
   },
 ];
 
-export function MonitoringPanel() {
+export function MonitoringPanel({ metricsOnly = false }: { metricsOnly?: boolean }) {
   const selected = useMonitoring();
   const [error, fail] = useState(false);
   function apply(next: Monitoring) {
@@ -30,18 +31,26 @@ export function MonitoringPanel() {
       fail(true);
     }
   }
+  const activeGroups = metricsOnly ? groups.slice(1) : groups;
+  const fields = activeGroups.flatMap(group => group.keys);
+  const changed = fields.some(key => selected[key] !== defaults[key]);
+  function reset() {
+    const next = { ...selected };
+    for (const key of fields) next[key] = defaults[key];
+    apply(next);
+  }
   return (
     <section className="monitoring-panel">
       <details>
         <summary>
           <SlidersHorizontal size={19} aria-hidden="true" />
-          Monitoramento
+          {metricsOnly ? 'Escolher indicadores' : 'Monitoramento'}
         </summary>
         <p>
           Escolha o que aparece nos painéis. Ocultar um indicador mantém os
           registros e as metas do protocolo.
         </p>
-        {groups.map(({ title, keys }) => (
+        {activeGroups.map(({ title, keys }) => (
           <fieldset className="calorie-pref" key={title}>
             <legend>{title}</legend>
             {keys.map((key) => (
@@ -58,6 +67,9 @@ export function MonitoringPanel() {
             ))}
           </fieldset>
         ))}
+        <button type="button" disabled={!changed} onClick={reset} className="bay-btn bay-btn-soft w-full">
+          Restaurar indicadores padrão
+        </button>
         {error && (
           <p role="alert">
             Não foi possível salvar a preferência neste aparelho.

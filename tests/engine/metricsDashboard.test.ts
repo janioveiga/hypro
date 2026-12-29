@@ -156,7 +156,8 @@ it('uses the target saved on each set, and excludes special techniques from auto
     ...workSet,
     meta_individual: { tipo_serie:'trabalho', carga_alvo_kg:20, reps_alvo:8, rir_alvo:2, descanso_seg:75 },
   };
-  const one = {...execution, prescribed_sets:1};
+  const one = {...execution, prescribed_sets:1, substituted_exercicio_id:null};
+  expect(isDoubleProgressionReady({...one, substituted_exercicio_id:"outro"},[customized])).toBe(false);
   expect(isDoubleProgressionReady(one,[customized])).toBe(true);
   expect(isDoubleProgressionReady(one,[{...customized, reps_feitas:7}])).toBe(false);
   expect(isDoubleProgressionReady(one,[{...customized, rir_real:1}])).toBe(false);

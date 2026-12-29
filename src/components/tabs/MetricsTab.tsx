@@ -1,3 +1,5 @@
+import { MonitoringPanel } from '../settings/MonitoringPanel';
+import { useShowCalories } from '../CaloriePreference';
 import { useMonitoring } from '../settings/useMonitoring';
 import { indicators, type Indicator } from '@/core/storage/monitoring';
 import {lazy,Suspense} from 'react';
@@ -239,6 +241,7 @@ export function MetricCard({ title, icon: Icon, value, format, points, caption, 
 
 export function MetricsTab() {
   const visible = useMonitoring();
+  const energy = useShowCalories();
   const todayIso = useBayGymStore((state) => state.todayIso);
   const workoutSessions = useBayGymStore((state) => state.workoutSessions);
   const exerciseExecutions = useBayGymStore((state) => state.exerciseExecutions);
@@ -314,7 +317,7 @@ export function MetricsTab() {
             </div>
           </div>
           <button type="button" className="bay-btn bay-btn-soft" onClick={()=>setBody(true)}><Ruler size={18}/>Medidas corporais</button>
-          <div
+          {(shown.length > 0 || energy) && <div
             role="group"
             aria-label="Período das métricas"
             className="metrics-range"
@@ -330,9 +333,11 @@ export function MetricsTab() {
                 {days} dias
               </button>
             ))}
-          </div>
+          </div>}
         </div>
+        <MonitoringPanel metricsOnly />
       </header>
+      {!shown.length && !energy && <p role="status" className="bay-card p-4">Os indicadores estão ocultos. Escolha o que deseja acompanhar acima.</p>}
 
       {plotted.length > 0 && (
         <p className="metrics-legend">

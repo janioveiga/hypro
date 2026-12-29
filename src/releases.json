@@ -1,5 +1,10 @@
 [
   {
+    "version": "2.96",
+    "code": 99,
+    "description": "Oferece seleção direta em Métricas e restauração dos indicadores sem apagar registros"
+  },
+  {
     "version": "2.95",
     "code": 98,
     "description": "Usa metas individuais na progressão e exibe a prescrição no histórico e na revisão"

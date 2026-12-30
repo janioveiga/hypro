@@ -1,3 +1,4 @@
+import { forecastLoad } from '@/core/engine/loadForecast';
 import {Choice} from '../Choice';
 import {setRatings,type SetRating} from '@/core/types/logs';
 import type { IndividualSet } from '@/core/types/protocol';
@@ -84,7 +85,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   onClose,
 }) => {
   const {
-    setLogs,
+    setLogs, workoutSessions, exerciseExecutions,
     activeTimer,
     lastWorkingLoads,
     painAdvisories,
@@ -96,6 +97,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     logSet,
   } = useBayGymStore(useShallow(s => ({
     setLogs: s.setLogs,
+    workoutSessions: s.workoutSessions, exerciseExecutions: s.exerciseExecutions,
     activeTimer: s.activeTimer,
     lastWorkingLoads: s.lastWorkingLoads,
     painAdvisories: s.painAdvisories,
@@ -368,6 +370,21 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     }),
     [execution, currentSlot]
   );
+
+  const forecast = useMemo(() => {
+    if (currentSlot.isExtra || currentSlot.tipo === 'aquecimento' ||
+        loggedByIndex.has(currentSlot.setIndex) || activeWorkoutSession?.override_type_applied ||
+        (painAdvisory && (painAdvisory.zone !== 'verde' || painAdvisory.latestPainScore)) ||
+        dorScore || redFlags.length) return null;
+    return forecastLoad({
+      workoutSessions, exerciseExecutions, setLogs, execution,
+      setIndex: currentSlot.setIndex, type: currentSlot.tipo,
+      workIndex: currentSlot.setIndex - prescribed.aquecimento_resolvido.length,
+      ...proximityTarget,
+    });
+  }, [currentSlot, loggedByIndex, activeWorkoutSession, painAdvisory, dorScore,
+    redFlags.length, workoutSessions, exerciseExecutions, setLogs, execution,
+    prescribed.aquecimento_resolvido.length, proximityTarget]);
 
   const liveProximity = useMemo(() => {
     return evaluateSetProximity(
@@ -737,7 +754,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">Carga sugerida</span>
+                <span className="block text-[10px] font-bold text-[#525866]">{target?.carga_alvo_kg != null ? 'Meta do plano' : 'Carga de referência'}</span>
                 <span className="font-mono-num text-base font-bold">
                   {currentSlot.suggestedLoadKg ?? workingReferenceLoad} quilos
                 </span>
@@ -751,6 +768,14 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 <span className="font-mono-num text-base font-bold">{currentSlot.restSeg} segundos</span>
               </div>
             </div>
+
+            {forecast?.kg != null && (
+              <div className="bay-card p-3 text-sm" role="status">
+                <strong>Previsão de carga · {forecast.kg.toLocaleString('pt-BR')} kg</strong>
+                <p>{forecast.reason}</p>
+                <p>Baseada em {forecast.sessions} {forecast.sessions === 1 ? 'sessão' : 'sessões'}.</p>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-2">
               <button
@@ -802,6 +827,12 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
         {/* STAGE 3: 1-Hand Fast Logger (while rest timer runs!) */}
         {phase === 'logging' && (
           <form id={formId} onSubmit={handleSaveSet} className="space-y-4">
+            {forecast?.kg != null && (
+              <button type="button" className="bay-btn bay-btn-soft w-full"
+                onClick={() => setCargaKg(forecast.kg!)}>
+                Usar previsão de {forecast.kg.toLocaleString('pt-BR')} kg
+              </button>
+            )}
             {/* Carga em quilogramas */}
             <div className="space-y-1.5">
               <label htmlFor="set-carga" className="block text-xs font-bold">

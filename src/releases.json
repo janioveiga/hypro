@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.13",
+    "code": 116,
+    "description": "Sugere carga opcional por série com histórico, esforço e segurança"
+  },
+  {
     "version": "3.12",
     "code": 115,
     "description": "Uniformiza o tempo total da sessão e identifica estimativas na conclusão"

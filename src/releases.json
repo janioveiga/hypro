@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.12",
+    "code": 115,
+    "description": "Uniformiza o tempo total da sessão e identifica estimativas na conclusão"
+  },
+  {
     "version": "3.11",
     "code": 114,
     "description": "Separa avaliação de carga e nota livre por série, com histórico, revisão e backup"

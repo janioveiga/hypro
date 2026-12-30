@@ -1,3 +1,4 @@
+import { historyWorkoutTime } from '@/core/engine/history';
 import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import { useExerciseDrag } from './useExerciseDrag';
@@ -186,12 +187,16 @@ export const WorkoutTab: React.FC = () => {
     }));
   }, [effectiveSession, sessionExecutions, prescribedById]);
 
-  const sessionSetCount = useMemo(() => {
+  const sessionSets = useMemo(() => {
     const ids = new Set(sessionExecutions.map((execution) => execution.id));
     return setLogs.filter(
       (set) => ids.has(set.exercise_execution_id) && set.status_serie !== 'pulada'
-    ).length;
+    );
   }, [sessionExecutions, setLogs]);
+  const sessionSetCount = sessionSets.length;
+  const sessionTiming = activeWorkoutSession?.status === 'completed'
+    ? historyWorkoutTime(activeWorkoutSession, sessionExecutions, sessionSets) : null;
+  const minutes = sessionTiming?.seconds == null ? null : Math.max(1, Math.round(sessionTiming.seconds / 60));
 
   const handleFinish = async () => {
     if (finishingRef.current || activeWorkoutSession?.status !== 'in_progress') return;
@@ -384,7 +389,7 @@ export const WorkoutTab: React.FC = () => {
           <p>Hoje vamos conferir quantas repetições ainda cabem em cada série.</p>
         )}
         {done && !showSummary && (
-            <p>Treino concluído{activeWorkoutSession.tempo_total_treino_min ? ' em ' + activeWorkoutSession.tempo_total_treino_min + (activeWorkoutSession.tempo_total_treino_min === 1 ? ' minuto' : ' minutos') : ''}.</p>
+            <p>Treino concluído{minutes ? ' em ' + minutes + (minutes === 1 ? ' minuto' : ' minutos') : ''}.</p>
           )}
       </section>
       {showSummary && activeWorkoutSession?.status === 'completed' && (
@@ -409,10 +414,10 @@ export const WorkoutTab: React.FC = () => {
           <div className="my-4 grid grid-cols-2 gap-3">
             <div className="rounded-2xl bg-[#f5f7ff] p-3">
               <strong className="block text-xl text-[#315df5]">
-                {activeWorkoutSession.tempo_total_treino_min ?? '—'}
+                {minutes ?? '—'}
               </strong>
               <span className="text-sm text-slate-600">
-                {activeWorkoutSession.tempo_total_treino_min === 1 ? 'minuto' : 'minutos'}
+                {minutes === 1 ? 'minuto' : 'minutos'}{sessionTiming?.estimated ? ' · estimativa' : ' · tempo total'}
               </span>
             </div>
             <div className="rounded-2xl bg-[#f1fbfa] p-3">

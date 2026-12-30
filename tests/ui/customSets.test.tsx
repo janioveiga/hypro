@@ -96,7 +96,10 @@ it('uses distinct prescriptions, persists real results, reloads and restores the
     await click('Registrar série sem cronômetro');
     await click(/^Salvar Série 3/);
     cleanup();
+    vi.setSystemTime(new Date('2027-01-11T14:42:00Z'));
+    await state().finishWorkoutSession();
     await state().init();
+    expect(state().workoutSessions[0].tempo_total_treino_min).toBe(42);
     expect(state().setLogs).toHaveLength(2);
     const file = JSON.parse(await exportBackupJson(db.repo));
     expect(
@@ -108,6 +111,7 @@ it('uses distinct prescriptions, persists real results, reloads and restores the
     expect(file.dicionario.campos['data.set_logs[].observacao_padrao'].tipo).toBe('string');
     const dest = new WebHyproRepository({ forceMemory: true });
     await validateAndImportBackupJson(dest, JSON.stringify(file));
+    expect(await dest.getWorkoutSessions()).toEqual(await db.repo.getWorkoutSessions());
     expect(await dest.getAllSetLogs()).toEqual(await db.repo.getAllSetLogs());
     expect(await dest.getLastWorkingLoadsByExercise()).toEqual({});
   } finally {

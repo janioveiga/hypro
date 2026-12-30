@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.14",
+    "code": 117,
+    "description": "Adiciona relatórios diários e exportação por datas e campos com prévia"
+  },
+  {
     "version": "3.13",
     "code": 116,
     "description": "Sugere carga opcional por série com histórico, esforço e segurança"

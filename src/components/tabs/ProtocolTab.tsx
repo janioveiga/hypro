@@ -1,3 +1,4 @@
+import { DailyReports } from '../DailyReports';
 import { useMonitoring } from '../settings/useMonitoring';
 import { validateExchange } from '@/core/protocol/exchange';
 import {describeExport} from '@/core/storage/dataDictionary';
@@ -117,6 +118,7 @@ export function ProtocolTab() {
         </p>
       </div>
       <ReviewActions />
+      <DailyReports />
       <div className="bay-card p-4 space-y-3">
         <h2 className="font-display text-lg font-bold">
           1. Envie os dados ao agente

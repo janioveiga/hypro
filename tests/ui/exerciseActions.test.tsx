@@ -161,3 +161,39 @@ it('requires an explicit choice to stop a timer that no longer has a reachable e
     state().exerciseExecutions[0].id,
   );
 });
+
+it('only applies a decimal load forecast on request and saves the resulting set', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const session = (await state().ensureActiveWorkoutSession('seg_upper_a'))!;
+  const ex = state().exerciseExecutions[0];
+  const started_at = '2026-12-28T14:00:00Z';
+  const finished_at = '2026-12-28T14:30:00Z';
+  useBayGymStore.setState({
+    workoutSessions: [...state().workoutSessions, {
+      ...session, id: 'past', started_at, finished_at, date: '2026-12-28',
+      status: 'completed', tempo_total_treino_min: 30,
+    }],
+    exerciseExecutions: [...state().exerciseExecutions, {
+      ...ex, id: 'previous', session_id: 'past', prescribed_sets: 1,
+    }],
+    setLogs: [{
+      id: 'old', exercise_execution_id: 'previous', set_index: 1,
+      tipo_serie: 'trabalho', status_serie: 'concluida', carga_kg: 30.3,
+      reps_feitas: ex.prescribed_reps_max, rir_real: ex.prescribed_rir_min,
+      amplitude_rom: 'completa', tempo_execucao_serie_seg: 20, descanso_real_seg: 60,
+      fadiga_alta_serie: false, dor_0_10: null, red_flags: [], started_at, finished_at,
+    }],
+  });
+  state().openExerciseRunner(ex.id);
+  render(<WorkoutTab />);
+  fireEvent.click(screen.getByRole('button', {name: /^Série 1\b/}));
+  expect(screen.getByText(/Previsão de carga · 30,3 kg/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Registrar série sem cronômetro'));
+  const field = screen.getByLabelText('Carga em quilogramas');
+  expect(field).not.toHaveValue(30.3);
+  fireEvent.click(screen.getByText('Usar previsão de 30,3 kg'));
+  expect(field).toHaveValue(30.3);
+  expect(field).toBeValid();
+  await act(async () => { fireEvent.click(screen.getByRole('button', {name: /^Salvar Série 1/})); });
+  expect((await repo.getAllSetLogs())[0]?.carga_kg).toBe(30.3);
+});

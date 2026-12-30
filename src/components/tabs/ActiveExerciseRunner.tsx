@@ -852,7 +852,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   id="set-carga"
                   name="carga_kg"
                   type="number"
-                  step={target ? "any" : "0.5"}
+                  step="any"
                   min={0}
                   value={cargaKg}
                   onChange={(e) => setCargaKg(Math.max(0, Number(e.target.value)))}

@@ -97,7 +97,17 @@ export interface ExerciseExecutionLog {
   prescribed_rest_seg: number;
 }
 
+export const setRatings = {
+  facil: 'Fácil',
+  adequada: 'Adequada',
+  dificil: 'Difícil',
+  falha_tecnica: 'Perdi a técnica',
+} as const;
+export type SetRating = keyof typeof setRatings;
+
 export interface SetLog {
+  observacao_padrao?: SetRating | null;
+  observacao_personalizada?: string | null;
   meta_individual?: IndividualSet;
   id: string;
   exercise_execution_id: string;

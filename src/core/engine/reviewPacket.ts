@@ -143,6 +143,7 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
               tempo_execucao_serie_seg,
               amplitude_rom,
               fadiga_alta_serie,
+              observacao_padrao, observacao_personalizada,
               dor_0_10,
               red_flags,
             }) => ({
@@ -157,6 +158,8 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
               tempo_execucao_serie_seg,
               amplitude_rom,
               fadiga_alta_serie,
+              observacao_padrao: observacao_padrao ?? null,
+              observacao_personalizada: observacao_personalizada ?? null,
               dor_0_10,
               red_flags,
             })

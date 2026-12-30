@@ -84,7 +84,7 @@ export function reviewForSharing(packet: Review, includeIdentity: boolean) {
       return value;
     const masked = value.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/gu, '[e-mail]');
     // Never replace clinical codes or units that happen to match a nickname.
-    const freeText = /^(nome|nome_refeicao|objetivo_principal|preferencias_rotina|descricao|observacao|motivo|note|nota_excecao_texto|message|label|text_prompt|error_message|equipamentos|substitution_reason|.*_markdown)$/;
+    const freeText = /^(nome|nome_refeicao|objetivo_principal|preferencias_rotina|descricao|observacao|observacao_personalizada|motivo|note|nota_excecao_texto|message|label|text_prompt|error_message|equipamentos|substitution_reason|.*_markdown)$/;
     return pattern && freeText.test(key) ? masked.replace(pattern, '[perfil]') : masked;
   }
   return JSON.parse(

@@ -1,3 +1,5 @@
+import {Choice} from '../Choice';
+import {setRatings,type SetRating} from '@/core/types/logs';
 import type { IndividualSet } from '@/core/types/protocol';
 import { setLabels } from '@/core/types/logs';
 import { TimerNotice } from './TimerNotice';
@@ -292,6 +294,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     plannedReserve
   );
   const [rom, setRom] = useState<RomRating>('completa');
+  const [rating, setRating] = useState<SetRating | null>(null);
+  const [note, setNote] = useState('');
   const [fadigaAlta, setFadigaAlta] = useState(false);
   const [showPainPanel, setShowPainPanel] = useState(false);
   const [dorScore, setDorScore] = useState<number | null>(null);
@@ -300,6 +304,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   // Update defaults when switching slots
   useEffect(() => {
     const existing = loggedByIndex.get(currentSlot.setIndex);
+    setRating(existing?.observacao_padrao ?? null);
+    setNote(existing?.observacao_personalizada ?? '');
     if (existing) {
       setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad);
       setReps(existing.reps_feitas ?? plannedReps);
@@ -464,6 +470,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       descanso_real_seg: restSec,
       amplitude_rom: rom,
       fadiga_alta_serie: fadigaAlta,
+      ...(rating ? {observacao_padrao: rating} : {}),
+      ...(note.trim() ? {observacao_personalizada: note.trim()} : {}),
       dor_0_10: dorScore,
       red_flags: redFlags,
       started_at: rest?.set_execution?.started_at ?? rest?.started_at ?? previous?.started_at ?? savedAt,
@@ -938,6 +946,19 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               />
             </label>
 
+            <div className="space-y-2">
+              <label className="block font-bold">Observação padrão
+                <Choice aria-label="Observação padrão" value={rating ?? ''} onChange={e=>setRating((e.target.value || null) as SetRating | null)}>
+                  <option value="">Sem avaliação</option>
+                  {Object.entries(setRatings).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+                </Choice>
+              </label>
+              <p className="text-xs">A avaliação ajuda a sugerir a próxima carga.</p>
+              <label className="block font-bold">Observação personalizada
+                <textarea className="bay-input w-full" rows={2} value={note} onChange={e=>setNote(e.target.value)}
+                  placeholder="Opcional, para histórico e revisão" />
+              </label>
+            </div>
             {/* Collapsible Discreet Pain Scale (Baymax: "De 0 a 10, como está a dor?") */}
             <div className="rounded-xl border-2 border-[#111318]/25 bg-white overflow-hidden">
               <button

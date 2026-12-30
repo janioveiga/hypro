@@ -117,6 +117,8 @@ const tables = {
     started_at: timestamp,
     finished_at: timestampOrNull,
   }), {
+    observacao_padrao: nullable(choices('facil','adequada','dificil','falha_tecnica')),
+    observacao_personalizada: stringOrNull,
     meta_individual: planSchema.properties.mesociclo_ativo.properties.metas_diarias_e_por_serie
       .properties.sessoes_treino.items.properties.exercicios.items.properties.series_personalizadas.items,
   }),

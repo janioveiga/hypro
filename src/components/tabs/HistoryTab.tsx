@@ -37,7 +37,7 @@ function Choice({ name, label, value, options }: {
 
 const intensityOptions = [['Z2', 'Zona 2'], ['moderada', 'Moderada'], ['alta', 'Alta']] as const;
 const statusLabels = { in_progress: 'Em andamento', completed: 'Concluído', abandoned: 'Interrompido' };
-import { setLabels as setLabel } from '@/core/types/logs';
+import { setRatings, type SetRating, setLabels as setLabel } from '@/core/types/logs';
 
 function fieldsFor(edit: HistoryEdit) {
   switch (edit.kind) {
@@ -54,7 +54,9 @@ function fieldsFor(edit: HistoryEdit) {
         <Choice name="range" label="Amplitude de movimento" value={edit.record.amplitude_rom ?? ''} options={[
           ['', 'Sem registro'], ['completa', 'Completa'], ['parcial', 'Parcial'], ['comprometida', 'Comprometida'],
         ]} />
-        <label className="history-checkbox"><input name="fatigue" type="checkbox" defaultChecked={edit.record.fadiga_alta_serie} /> Muita fadiga</label>
+        <Choice name="rating" label="Observação padrão" value={edit.record.observacao_padrao ?? ''} options={[['','Sem avaliação'], ...Object.entries(setRatings)]} />
+        <label>Observação personalizada<textarea className="bay-input w-full" name="setNote" defaultValue={edit.record.observacao_personalizada ?? ''} /></label>
+        <label className="history-checkbox"><input name="fatigue"  type="checkbox" defaultChecked={edit.record.fadiga_alta_serie} /> Muita fadiga</label>
       </>;
     case 'cardio':
       return <>
@@ -106,6 +108,8 @@ function applyForm(edit: HistoryEdit, form: FormData): HistoryEdit {
     case 'set': return { ...edit, record: {
       ...edit.record, carga_kg: optional('load'), reps_feitas: optional('reps'), rir_real: optional('reserve'),
       tempo_execucao_serie_seg: optional('execution'), descanso_real_seg: optional('rest'),
+      observacao_padrao: (text('rating') || null) as SetRating | null,
+      observacao_personalizada: text('setNote').trim() || null,
       dor_0_10: optional('pain'), amplitude_rom: (text('range') as RomRating) || null, fadiga_alta_serie: form.has('fatigue'),
     } };
     case 'cardio': return { ...edit, record: {
@@ -269,6 +273,8 @@ export default function HistoryTab() {
                             {set.meta_individual && <p>Meta · {set.meta_individual.reps_alvo} repetições
                               {set.meta_individual.carga_alvo_kg !== null && ' com ' + set.meta_individual.carga_alvo_kg.toLocaleString('pt-BR') + ' kg'}
                               {' · '}{set.meta_individual.rir_alvo} em reserva · {set.meta_individual.descanso_seg} segundos de descanso</p>}
+                            {set.observacao_padrao && <p>Avaliação · {setRatings[set.observacao_padrao]}</p>}
+                            {set.observacao_personalizada && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{set.observacao_personalizada}</p>}
                             <p>Execução {duration(set.tempo_execucao_serie_seg).toLowerCase()} · Descanso {duration(set.descanso_real_seg).toLowerCase()}</p>
                           </div>
                           <EditButton label={`Editar série ${set.set_index}`} onClick={() => edit({ kind: 'set', record: set })} />

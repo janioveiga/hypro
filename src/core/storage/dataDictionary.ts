@@ -89,6 +89,8 @@ const labels: Record<string, string> = {
   status_serie: 'Série concluída, pulada ou extra',
   tempo_execucao_serie_seg: 'Tempo de execução da série',
   descanso_real_seg: 'Descanso registrado após a série',
+  observacao_padrao: 'Percepção estruturada da série para previsão de carga',
+  observacao_personalizada: 'Nota livre da série para histórico e análise',
   fadiga_alta_serie: 'Fadiga alta durante a série',
   is_alternativo: 'Cardio alternativo ao prescrito',
   origem_registro: 'Método usado para registrar a atividade ou refeição',

@@ -79,6 +79,9 @@ it('uses distinct prescriptions, persists real results, reloads and restores the
     vi.setSystemTime(new Date('2027-01-11T14:00:25Z'));
     await click('Finalizar série e iniciar descanso');
     expect(state().activeTimer?.target_sec).toBe(75);
+    fireEvent.click(screen.getByRole('combobox',{name:'Observação padrão'}));
+    fireEvent.click(screen.getByRole('option',{name:'Difícil'}));
+    fireEvent.change(screen.getByLabelText('Observação personalizada'), {target:{value:'Ajustei o banco'}});
     await click(/^Salvar Série 2/);
     expect(state().setLogs[0]).toMatchObject({
       tipo_serie: 'drop_set',
@@ -86,6 +89,8 @@ it('uses distinct prescriptions, persists real results, reloads and restores the
       reps_feitas: 15,
       rir_real: 1,
       meta_individual: ex.series_personalizadas[1],
+      observacao_padrao:'dificil',
+      observacao_personalizada:'Ajustei o banco',
     });
     await click(/^Série 3 · Até a falha/);
     await click('Registrar série sem cronômetro');
@@ -97,6 +102,10 @@ it('uses distinct prescriptions, persists real results, reloads and restores the
     expect(
       file.dicionario.campos['data.set_logs[].meta_individual.carga_alvo_kg'],
     ).toMatchObject({ tipo: 'number', unidade: 'kg' });
+    expect(file.data.set_logs.find((s:{tipo_serie:string})=>s.tipo_serie==='ate_falha')).toMatchObject({
+      observacao_padrao:null, observacao_personalizada:null,
+    });
+    expect(file.dicionario.campos['data.set_logs[].observacao_padrao'].tipo).toBe('string');
     const dest = new WebHyproRepository({ forceMemory: true });
     await validateAndImportBackupJson(dest, JSON.stringify(file));
     expect(await dest.getAllSetLogs()).toEqual(await db.repo.getAllSetLogs());

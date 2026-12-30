@@ -74,7 +74,9 @@ export function snapshotFields(data: HyproDatabaseSnapshot) {
       ...row,
       encerramento: row.encerramento ?? null,
     })),
-    set_logs: data.set_logs.map(row => ({ ...row, meta_individual: row.meta_individual ?? null })),
+    set_logs: data.set_logs.map(row => ({ ...row, meta_individual: row.meta_individual ?? null,
+      observacao_padrao: row.observacao_padrao ?? null,
+      observacao_personalizada: row.observacao_personalizada ?? null })),
     daily_checkins: data.daily_checkins.map(row=>({
       ...row,...Object.fromEntries(extraKeys.map(key=>[key,row[key]??null])),
     })),
@@ -109,7 +111,11 @@ export function decodeExportFields(data: unknown) {
   if (Array.isArray(data.exercise_executions))
     for (const row of data.exercise_executions) removeNull(row, 'encerramento');
   if (Array.isArray(data.set_logs))
-    for (const row of data.set_logs) removeNull(row, 'meta_individual');
+    for (const row of data.set_logs) {
+      removeNull(row, 'meta_individual');
+      removeNull(row, 'observacao_padrao');
+      removeNull(row, 'observacao_personalizada');
+    }
   if(Array.isArray(data.daily_checkins))
     for(const row of data.daily_checkins)for(const key of extraKeys)removeNull(row,key);
   if (Array.isArray(data.cardio_logs))

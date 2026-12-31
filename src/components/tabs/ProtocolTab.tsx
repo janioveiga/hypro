@@ -17,6 +17,7 @@ import { Download, FileUp } from 'lucide-react';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import type { HyproBackupEnvelope } from '@/core/storage/backupService';
 import { saveJsonFile } from '@/core/storage/saveJsonFile';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 import { ReviewActions } from './ReviewActions';
 
@@ -28,7 +29,16 @@ export function ProtocolTab() {
     previewManualPlan,
     pendingPlanProposal,
     setReviewOpen,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      activePlan: s.activePlan,
+      todayIso: s.todayIso,
+      exportBackup: s.exportBackup,
+      previewManualPlan: s.previewManualPlan,
+      pendingPlanProposal: s.pendingPlanProposal,
+      setReviewOpen: s.setReviewOpen,
+    }))
+  );
   const monitoramento = useMonitoring();
   const fileInput = useRef<HTMLInputElement>(null);
   const [custom, setCustom] = useState<ManualPeriod>();
@@ -222,6 +232,7 @@ export function ProtocolTab() {
           </Expand>
           {!preview && (
             <button
+              type="button"
               disabled={busy}
               onClick={() => download()}
               className="bay-btn bay-btn-primary w-full"
@@ -268,6 +279,7 @@ export function ProtocolTab() {
             }}
           />
           <button
+            type="button"
             disabled={busy}
             onClick={() => fileInput.current?.click()}
             className="bay-btn bay-btn-ink w-full"
@@ -281,6 +293,7 @@ export function ProtocolTab() {
           )}
           {pendingPlanProposal && (
             <button
+              type="button"
               onClick={() => setReviewOpen(true)}
               className="bay-btn bay-btn-soft w-full"
             >

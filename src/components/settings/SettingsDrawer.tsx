@@ -18,6 +18,7 @@ import {
   BayGymAvatarBadge,
 } from '@/components/avatar/BayGymAvatars';
 import { DAYS_OF_WEEK, type DayOfWeek, type DurationPerDayMap } from '@/core/types/protocol';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
@@ -39,7 +40,17 @@ export const SettingsDrawer: React.FC = () => {
     setSelectedAvatar,
     updateUserProfile,
     generateProfileReplanProposal,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      settingsOpen: s.settingsOpen,
+      selectedAvatarId: s.selectedAvatarId,
+      userProfile: s.userProfile,
+      setSettingsOpen: s.setSettingsOpen,
+      setSelectedAvatar: s.setSelectedAvatar,
+      updateUserProfile: s.updateUserProfile,
+      generateProfileReplanProposal: s.generateProfileReplanProposal,
+    }))
+  );
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 

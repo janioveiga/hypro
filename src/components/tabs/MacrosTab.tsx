@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { compressImageToJpegBase64, type MealEstimationResult } from '@/core/ai/macroVisionService';
 import type { MealFoodItem, MealOrigin } from '@/core/types/logs';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 type EntryMode = 'manual' | 'texto' | 'foto';
@@ -47,7 +48,24 @@ export const MacrosTab: React.FC = () => {
     saveMealFavorite,
     deleteMealFavorite,
     syncPendingAiQueue,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      todayIso: s.todayIso,
+      resolvedDay: s.resolvedDay,
+      hasAiKey: s.hasAiKey,
+      todayMeals: s.todayMeals,
+      yesterdayMeals: s.yesterdayMeals,
+      mealFavorites: s.mealFavorites,
+      pendingAiQueue: s.pendingAiQueue,
+      addMealLog: s.addMealLog,
+      deleteMealLog: s.deleteMealLog,
+      estimateMealWithAi: s.estimateMealWithAi,
+      copyYesterdayMeals: s.copyYesterdayMeals,
+      saveMealFavorite: s.saveMealFavorite,
+      deleteMealFavorite: s.deleteMealFavorite,
+      syncPendingAiQueue: s.syncPendingAiQueue,
+    }))
+  );
 
   const target = resolvedDay?.nutrition ?? {
     calorias_kcal: 2400,

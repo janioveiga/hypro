@@ -13,6 +13,7 @@ import {
   type Format,
   type Configuration,
 } from "@/core/ai/provider";
+import { useShallow } from "zustand/react/shallow";
 import { useBayGymStore } from "@/state/useBayGymStore";
 
 export function AiConnection({
@@ -21,7 +22,15 @@ export function AiConnection({
   onDraftChange?: (key: string) => void;
 }) {
   const { userProfile, hasAiKey, saveApiKey, clearApiKey, testApiKey } =
-    useBayGymStore();
+    useBayGymStore(
+      useShallow((s) => ({
+        userProfile: s.userProfile,
+        hasAiKey: s.hasAiKey,
+        saveApiKey: s.saveApiKey,
+        clearApiKey: s.clearApiKey,
+        testApiKey: s.testApiKey,
+      }))
+    );
   const [config, setConfig] = useState(() => {
     const format = localStorage.getItem(settingsKeys.provider) as Format;
     const base = preset(

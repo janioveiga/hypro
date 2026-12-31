@@ -437,13 +437,6 @@ body .appbar button.profile {
   background: transparent;
   color: var(--ink);
 }
-body .bay-btn.bay-btn-soft,
-body .bay-btn.bay-btn-soft:hover:not(:disabled) {
-  background: var(--tint);
-  color: var(--brand);
-  border-color: var(--line);
-  box-shadow: 0 3px var(--line);
-}
 body .bay-btn.bay-btn-ink,
 body .bay-btn.bay-btn-primary:hover:not(:disabled) {
   background: var(--solid);

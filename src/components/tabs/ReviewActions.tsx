@@ -1,9 +1,20 @@
 import { useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 export function ReviewActions() {
-  const s = useBayGymStore();
+  const s = useBayGymStore(
+    useShallow((state) => ({
+      planVersions: state.planVersions,
+      userProfile: state.userProfile,
+      reviewDue: state.reviewDue,
+      activePlan: state.activePlan,
+      hasAiKey: state.hasAiKey,
+      setSettingsOpen: state.setSettingsOpen,
+      generatePeriodicReviewProposal: state.generatePeriodicReviewProposal,
+    }))
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const reports = s.planVersions
@@ -25,6 +36,7 @@ export function ReviewActions() {
             cota.
           </p>
           <button
+            type="button"
             className="bay-btn bay-btn-primary w-full"
             disabled={busy}
             onClick={async () => {

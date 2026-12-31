@@ -17,6 +17,7 @@ import { BAYGYM_BADGES, getArmorTierForLevel } from '@/components/avatar/BayGymA
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import { computeLevelFromXp } from '@/core/engine/gamificationEngine';
 import type { ExceptionType } from '@/core/types/logs';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 const FATIGUE_ANCHORS: Array<{
@@ -92,7 +93,26 @@ export const SelfAssessmentTab: React.FC = () => {
     disabledExercises,
     saveDailyCheckin,
     toggleExerciseDisabled,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      todayIso: s.todayIso,
+      userProfile: s.userProfile,
+      activePlan: s.activePlan,
+      todayCheckin: s.todayCheckin,
+      recentCheckins: s.recentCheckins,
+      workoutSessions: s.workoutSessions,
+      exerciseExecutions: s.exerciseExecutions,
+      setLogs: s.setLogs,
+      allCardioLogs: s.allCardioLogs,
+      allMealLogs: s.allMealLogs,
+      allHydrationLogs: s.allHydrationLogs,
+      recentSleepLogs: s.recentSleepLogs,
+      gamification: s.gamification,
+      disabledExercises: s.disabledExercises,
+      saveDailyCheckin: s.saveDailyCheckin,
+      toggleExerciseDisabled: s.toggleExerciseDisabled,
+    }))
+  );
 
   const [fatigue, setFatigue] = useState<1 | 2 | 3 | 4 | 5 | null>(
     todayCheckin?.fadiga_1_5 ?? null

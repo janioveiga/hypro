@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.18",
+    "code": 121,
+    "description": "Reorganiza Hoje com treino no topo, painel compacto unificado com progresso, retomada de sessão e grade em duas colunas"
+  },
+  {
     "version": "3.17",
     "code": 120,
     "description": "Consolida sistema visual com escala tipográfica, espaçamentos, sombras contidas, cabeçalho limpo e estados padronizados"

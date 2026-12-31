@@ -8,18 +8,28 @@ import { useRef } from 'react';
 import { useSequence } from './movement';
 import { Droplets, MoonStar, Utensils } from 'lucide-react';
 import { useBayGymStore } from '@/state/useBayGymStore';
-export function DailyOverview({ training }: { training: boolean }) {
+export function DailyOverview({ training: _training = false }: { training?: boolean }) {
   const options = useMonitoring();
   const calories = useShowCalories();
-  const habits =
-    !training &&
-    (options.waterToday || options.sleepToday || options.proteinToday);
-  if (!options.focusToday && !habits && !calories) return null;
+  const habitCount =
+    (options.waterToday ? 1 : 0) +
+    (options.proteinToday ? 1 : 0) +
+    (options.sleepToday ? 1 : 0);
+  const totalItems = habitCount + (calories ? 1 : 0);
+  if (!options.focusToday && totalItems === 0) return null;
   return (
     <div className="daily-overview">
       {options.focusToday && <WeeklyFocus />}
-      {habits && <DayCards options={options} />}
-      {calories && <EnergyToday />}
+      {totalItems > 0 && (
+        <section
+          className="today-panel bay-card"
+          aria-label="Acompanhamento de hoje"
+          data-items={totalItems}
+        >
+          {habitCount > 0 && <DayCards options={options} />}
+          {calories && <EnergyToday embedded />}
+        </section>
+      )}
     </div>
   );
 }
@@ -68,16 +78,20 @@ function DayCards({ options }: { options: Monitoring }) {
     v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return (
     <div className="day-cards" data-count={visibleCards.length} ref={cardsRef}>
-      {visibleCards.map(({ tab, label, value, goal, unit, icon: Icon }) => (
+      {visibleCards.map(({ tab, label, value, goal, unit, icon: Icon }) => {
+        const pct = Math.min(100, (100 * (value ?? 0)) / Math.max(0.1, goal));
+        return (
           <button
+            type="button"
             aria-label={'Ver meta de ' + label.toLowerCase()}
             key={tab}
+            data-habit={tab}
             onClick={() => {
               s.setActiveTab(tab);
             }}
           >
-            <i>
-              <Icon size={21} />
+            <i aria-hidden="true">
+              <Icon size={18} />
             </i>
             <b>{label}</b>
             <span>
@@ -93,17 +107,19 @@ function DayCards({ options }: { options: Monitoring }) {
                 </>
               )}
             </span>
-            <div>
-              <div
-                style={{
-                  width:
-                    Math.min(100, (100 * (value ?? 0)) / Math.max(0.1, goal)) +
-                    '%',
-                }}
-              />
+            <div
+              className="habit-progress"
+              role="progressbar"
+              aria-label={`Progresso de ${label.toLowerCase()}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(pct)}
+            >
+              <div style={{ width: pct + '%' }} />
             </div>
           </button>
-        ))}
+        );
+      })}
     </div>
   );
 }

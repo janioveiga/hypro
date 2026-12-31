@@ -9,7 +9,6 @@ import { motionMs, timing, shift, systemReduced, useMotionLevel } from "@/compon
 import { History, BookOpen } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
 
-import { DailyOverview } from "@/components/DayCards";
 import {
   AccountPicker,
   isSignedOut,
@@ -193,7 +192,7 @@ function useMounted(open: boolean) {
 const ActiveAccount: React.FC = () => {
   const state = useBayGymStore(useShallow((s) => ({
     libraryOrigin:s.libraryOrigin,initialized:s.initialized, init:s.init, activeTab:s.activeTab, activePlan:s.activePlan,
-    themeMode:s.themeMode, activeExerciseExecutionId:s.activeExerciseExecutionId,
+    themeMode:s.themeMode,
     gamification:s.gamification, settingsOpen:s.settingsOpen, reviewOpen:s.reviewOpen,
     setActiveTab:s.setActiveTab, selectedAvatarId:s.selectedAvatarId, reviewDue:s.reviewDue,
     setReviewOpen:s.setReviewOpen, setSettingsOpen:s.setSettingsOpen, error:s.error,
@@ -205,7 +204,6 @@ const ActiveAccount: React.FC = () => {
     activeTab,
     activePlan,
     themeMode,
-    activeExerciseExecutionId,
     gamification,
   } = state;
   const settingsMounted = useMounted(state.settingsOpen),
@@ -403,9 +401,6 @@ const ActiveAccount: React.FC = () => {
             <div role="alert" className="bay-card p-4 text-sm">
               {state.error} <button onClick={state.clearError}>Fechar</button>
             </div>
-          )}
-          {baseTab === "treino" && !activeExerciseExecutionId && (
-            <DailyOverview training={state.activeWorkoutSession?.status === "in_progress"} />
           )}
           <AnimatePresence>
             {expanded && (

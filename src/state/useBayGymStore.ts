@@ -79,7 +79,36 @@ import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 export type BayGymTabId = 'biblioteca' | 'historico' | 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
 
 const AVATAR_STORAGE_KEY = accountStorageName('baygym_avatar_id');
+const LAST_EXERCISE_KEY = accountStorageName('gymbay.lastExercise.v1');
 const REST_NOTIFICATION_ID = 42001;
+
+type LastExercisePointer = { sessionId: string; executionId: string };
+function readLastExercise(): LastExercisePointer | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(LAST_EXERCISE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.sessionId === 'string' && typeof parsed?.executionId === 'string') {
+      return { sessionId: parsed.sessionId, executionId: parsed.executionId };
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  return null;
+}
+function writeLastExercise(pointer: LastExercisePointer | null): void {
+  try {
+    if (!pointer) globalThis.localStorage?.removeItem(LAST_EXERCISE_KEY);
+    else globalThis.localStorage?.setItem(LAST_EXERCISE_KEY, JSON.stringify(pointer));
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+export function getLastExerciseForSession(sessionId: string): string | null {
+  const pointer = readLastExercise();
+  return pointer?.sessionId === sessionId ? pointer.executionId : null;
+}
 
 let repoInstance: HyproRepository | null = null;
 function getRepo(): HyproRepository {
@@ -1167,6 +1196,16 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   openExerciseRunner: (executionId) => {
+    if (executionId) {
+      const state = get();
+      const ws = state.activeWorkoutSession;
+      if (
+        ws?.status === 'in_progress' &&
+        state.exerciseExecutions.some((e) => e.id === executionId && e.session_id === ws.id)
+      ) {
+        writeLastExercise({ sessionId: ws.id, executionId });
+      }
+    }
     set({ activeExerciseExecutionId: executionId });
   },
 
@@ -1603,6 +1642,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     );
 
     await triggerBayHaptic('heavy');
+    writeLastExercise(null);
 
     set({
       activeWorkoutSession: completed,
@@ -2193,6 +2233,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     });
     localStorage.removeItem(preferenceKeys.proposal);
     localStorage.removeItem(preferenceKeys.session);
+    writeLastExercise(null);
     set({ pendingPlanProposal: null, reviewOpen: false, activeExerciseExecutionId:null, selectedSessionId:null });
     await get().init();
     await triggerBayHaptic('heavy');

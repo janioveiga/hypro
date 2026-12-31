@@ -123,6 +123,7 @@ export function Choice({
             e.preventDefault();
             e.stopPropagation();
             setOpen(false);
+            button.current?.focus();
           }
           if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
             e.preventDefault();

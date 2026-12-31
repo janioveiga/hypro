@@ -118,169 +118,197 @@ export function ProtocolTab() {
         </p>
       </div>
       <ReviewActions />
-      <DailyReports />
-      <div className="bay-card p-4 space-y-3">
-        <h2 className="font-display text-lg font-bold">
-          1. Envie os dados ao agente
-        </h2>
-        <p className="text-sm">
-          O arquivo leva todo o histórico. As datas abaixo valem apenas para o
-          resumo e os cálculos desta exportação.
-        </p>
-        <details className="text-sm space-y-2">
-          <summary className="font-bold">Período do resumo</summary>
-          <fieldset className="grid gap-3 sm:grid-cols-2" disabled={busy}>
-            <label className="min-w-0">
-              Data inicial
-              <input
-                type="date"
-                className="bay-input w-full min-w-0"
-                max={todayIso}
-                value={selected.inicio}
-                onChange={(e) =>
-                  choose({ ...selected, inicio: e.target.value })
-                }
-              />
-            </label>
-            <label className="min-w-0">
-              Data final
-              <input
-                type="date"
-                className="bay-input w-full min-w-0"
-                max={todayIso}
-                value={selected.fim}
-                onChange={(e) => choose({ ...selected, fim: e.target.value })}
-              />
-            </label>
-          </fieldset>
-          <p>
-            As duas datas contam. O calendário de revisões permanece igual. A
-            tendência do peso considera de 28 a 40 dias até a data final.
+
+      <section className="protocol-section space-y-3" aria-label="Revisão com agente">
+        <div className="space-y-1">
+          <span className="protocol-badge bay-pill bg-[var(--tint)] text-[var(--ink)]">Revisão com agente</span>
+          <p className="text-xs text-[var(--muted-ink)]">
+            Arquivo para análise e proposta de novo plano. Não substitui um backup restaurável.
           </p>
-          {custom && (
+        </div>
+
+        <div className="bay-card p-4 space-y-3">
+          <h2 className="font-display text-lg font-bold">
+            1. Envie os dados ao agente
+          </h2>
+          <p className="text-sm">
+            O arquivo leva todo o histórico. As datas abaixo valem apenas para o
+            resumo e os cálculos desta exportação.
+          </p>
+          <details className="text-sm space-y-2">
+            <summary className="font-bold">Período do resumo</summary>
+            <fieldset className="grid gap-3 sm:grid-cols-2" disabled={busy}>
+              <label className="min-w-0">
+                Data inicial
+                <input
+                  type="date"
+                  className="bay-input w-full min-w-0"
+                  max={todayIso}
+                  value={selected.inicio}
+                  onChange={(e) =>
+                    choose({ ...selected, inicio: e.target.value })
+                  }
+                />
+              </label>
+              <label className="min-w-0">
+                Data final
+                <input
+                  type="date"
+                  className="bay-input w-full min-w-0"
+                  max={todayIso}
+                  value={selected.fim}
+                  onChange={(e) => choose({ ...selected, fim: e.target.value })}
+                />
+              </label>
+            </fieldset>
+            <p>
+              As duas datas contam. O calendário de revisões permanece igual. A
+              tendência do peso considera de 28 a 40 dias até a data final.
+            </p>
+            {custom && (
+              <button
+                type="button"
+                disabled={busy}
+                className="bay-btn bay-btn-soft w-full"
+                onClick={() => choose()}
+              >
+                Restaurar período padrão
+              </button>
+            )}
+          </details>
+          <p className="text-sm font-semibold">
+            {selected.inicio && selected.fim
+              ? dateRange(selected.inicio, selected.fim)
+              : 'Informe as duas datas.'}
+          </p>
+          <button
+            type="button"
+            role="switch"
+            aria-label="Incluir nome e identificadores locais"
+            aria-checked={includeIdentity}
+            disabled={busy}
+            className="bay-btn bay-btn-soft w-full"
+            onClick={() => {
+              setPreview(null);
+              setIncludeIdentity(!includeIdentity);
+            }}
+          >
+            Incluir identificação · {includeIdentity ? 'Sim' : 'Não'}
+          </button>
+          <p className="text-sm" role="status">
+            {includeIdentity
+              ? 'O arquivo incluirá o nome do perfil e os identificadores locais.'
+              : 'Os identificadores locais serão substituídos por códigos.'}{' '}
+            O histórico contém dados de saúde. Textos livres ainda podem
+            identificar você. Confira o arquivo antes de compartilhar.
+          </p>
+          {error && (
+            <p role="alert" className="text-sm break-words">
+              {error}
+            </p>
+          )}
+          <Expand>
+            {preview && (
+              <ExportPreview
+                file={preview}
+                busy={busy}
+                confirm={confirmExport}
+                cancel={() => {
+                  choose();
+                  setIncludeIdentity(false);
+                }}
+              />
+            )}
+          </Expand>
+          {!preview && (
             <button
-              type="button"
               disabled={busy}
-              className="bay-btn bay-btn-soft w-full"
-              onClick={() => choose()}
+              onClick={() => download()}
+              className="bay-btn bay-btn-primary w-full"
             >
-              Restaurar período padrão
+              <Download size={18} /> Exportar para o agente
             </button>
           )}
-        </details>
-        <p className="text-sm font-semibold">
-          {selected.inicio && selected.fim
-            ? dateRange(selected.inicio, selected.fim)
-            : 'Informe as duas datas.'}
-        </p>
-        <button
-          type="button"
-          role="switch"
-          aria-label="Incluir nome e identificadores locais"
-          aria-checked={includeIdentity}
-          disabled={busy}
-          className="bay-btn bay-btn-soft w-full"
-          onClick={() => {
-            setPreview(null);
-            setIncludeIdentity(!includeIdentity);
-          }}
-        >
-          Incluir identificação · {includeIdentity ? 'Sim' : 'Não'}
-        </button>
-        <p className="text-sm" role="status">
-          {includeIdentity
-            ? 'O arquivo incluirá o nome do perfil e os identificadores locais.'
-            : 'Os identificadores locais serão substituídos por códigos.'}{' '}
-          O histórico contém dados de saúde. Textos livres ainda podem
-          identificar você. Confira o arquivo antes de compartilhar.
-        </p>
-        {error && (
-          <p role="alert" className="text-sm break-words">
-            {error}
+          <details className="text-sm">
+            <summary className="cursor-pointer font-bold">
+              O que pedir ao agente?
+            </summary>
+            <p className="mt-2 select-text">
+              Use a skill revisao com este arquivo. Confira o contexto científico,
+              as edições manuais e a execução no período escolhido. Preserve a
+              agenda opcional e os exercícios bloqueados. Se faltarem pesagens,
+              não estime uma nova meta calórica. Devolva a proposta em JSON com o
+              protocolo, as fontes verificadas, as incertezas e o resumo das decisões.
+            </p>
+          </details>
+        </div>
+
+        <div className="bay-card p-4 space-y-3">
+          <h2 className="font-display text-lg font-bold">
+            2. Confira o novo plano
+          </h2>
+          <p className="text-sm">
+            Escolha o arquivo JSON que o agente devolveu. Você poderá comparar as
+            mudanças antes de confirmar.
           </p>
-        )}
-        <Expand>
-          {preview && (
-            <ExportPreview
-              file={preview}
-              busy={busy}
-              confirm={confirmExport}
-              cancel={() => {
-                choose();
-                setIncludeIdentity(false);
-              }}
-            />
-          )}
-        </Expand>
-        {!preview && (
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            aria-label="Importar plano atualizado"
+            accept="application/json,.json"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file)
+                void perform(
+                  async () => previewManualPlan(await file.text()),
+                  true,
+                );
+            }}
+          />
           <button
             disabled={busy}
-            onClick={() => download()}
-            className="bay-btn bay-btn-primary w-full"
+            onClick={() => fileInput.current?.click()}
+            className="bay-btn bay-btn-ink w-full"
           >
-            <Download size={18} /> Exportar para o agente
+            <FileUp size={18} /> Importar plano atualizado
           </button>
-        )}
-        <details className="text-sm">
-          <summary className="cursor-pointer font-bold">
-            O que pedir ao agente?
-          </summary>
-          <p className="mt-2 select-text">
-            Use a skill revisao com este arquivo. Confira o contexto científico,
-            as edições manuais e a execução no período escolhido. Preserve a
-            agenda opcional e os exercícios bloqueados. Se faltarem pesagens,
-            não estime uma nova meta calórica. Devolva a proposta em JSON com o
-            protocolo, as fontes verificadas, as incertezas e o resumo das decisões.
-          </p>
-        </details>
-      </div>
-      <div className="bay-card p-4 space-y-3">
-        <h2 className="font-display text-lg font-bold">
-          2. Confira o novo plano
-        </h2>
-        <p className="text-sm">
-          Escolha o arquivo JSON que o agente devolveu. Você poderá comparar as
-          mudanças antes de confirmar.
-        </p>
-        <input
-          ref={fileInput}
-          type="file"
-          hidden
-          aria-label="Importar plano atualizado"
-          accept="application/json,.json"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (file)
-              void perform(
-                async () => previewManualPlan(await file.text()),
-                true,
-              );
-          }}
-        />
-        <button
-          disabled={busy}
-          onClick={() => fileInput.current?.click()}
-          className="bay-btn bay-btn-ink w-full"
-        >
-          <FileUp size={18} /> Importar plano atualizado
-        </button>
-        {importError && (
-          <p role="alert" className="text-sm break-words">
-            {importError}
-          </p>
-        )}
-        {pendingPlanProposal && (
-          <button
-            onClick={() => setReviewOpen(true)}
-            className="bay-btn bay-btn-soft w-full"
-          >
-            Rever proposta pendente
-          </button>
-        )}
-      </div>
+          {importError && (
+            <p role="alert" className="text-sm break-words">
+              {importError}
+            </p>
+          )}
+          {pendingPlanProposal && (
+            <button
+              onClick={() => setReviewOpen(true)}
+              className="bay-btn bay-btn-soft w-full"
+            >
+              Rever proposta pendente
+            </button>
+          )}
+        </div>
+      </section>
 
-      <BackupPanel id="protocol-backup-import" />
+      <section className="protocol-section space-y-2" aria-label="Relatório diário">
+        <div className="space-y-1">
+          <span className="protocol-badge bay-pill bg-[var(--tint)] text-[var(--ink)]">Relatório diário</span>
+          <p className="text-xs text-[var(--muted-ink)]">
+            Recorte analítico para leitura ou análise externa, sem restaurar uma conta.
+          </p>
+        </div>
+        <DailyReports />
+      </section>
+
+      <section className="protocol-section space-y-2" aria-label="Backup restaurável">
+        <div className="space-y-1">
+          <span className="protocol-badge bay-pill bg-[var(--tint)] text-[var(--ink)]">Backup restaurável</span>
+          <p className="text-xs text-[var(--muted-ink)]">
+            Use estas cópias para guardar, restaurar ou migrar seus registros neste aparelho.
+          </p>
+        </div>
+        <BackupPanel id="protocol-backup-import" />
+      </section>
     </section>
   );
 }

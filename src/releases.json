@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.21",
+    "code": 124,
+    "description": "Adiciona dica temporária na navegação, atalhos no Histórico vazio, separação clara no Protocolo, seções em Configurações e retorno de foco com botão Voltar do Android"
+  },
+  {
     "version": "3.20",
     "code": 123,
     "description": "Reorganiza Métricas em grupos semânticos com grade compacta, orientação inicial, tendências com histórico mínimo, origem por toque e relatórios diários"

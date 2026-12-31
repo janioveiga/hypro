@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { exitMenu, motionMs } from '@/components/movement';
+import { useReturnFocus } from '@/components/dialogFocus';
 import { parseProposal } from '@/core/engine/protocolExchange';
 import { schedule } from '@/core/engine/reviewSchedule';
 import { getTodayIsoLocal, useBayGymStore, type BayGymState } from '@/state/useBayGymStore';
@@ -38,6 +39,7 @@ export function InitialPlanPreview({ preview, dismiss }: {
   preview: ReturnType<typeof prepareInitialPreview>;
   dismiss: () => void;
 }) {
+  useReturnFocus(true);
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

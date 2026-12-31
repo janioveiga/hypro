@@ -25,6 +25,7 @@ import type {
   CardioIntensity,
   CardioTrainingRelation,
 } from '@/core/types/logs';
+import { useShallow } from 'zustand/react/shallow';
 import { TimerBusyError, useBayGymStore } from '@/state/useBayGymStore';
 
 const CARDIO_META_STORAGE_KEY = 'baygym_active_cardio_meta';
@@ -115,7 +116,23 @@ export const CardioTab: React.FC = () => {
     prolongCardio,
     clearActiveTimer,
     saveCardioLog,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      todayIso: s.todayIso,
+      activePlan: s.activePlan,
+      resolvedDay: s.resolvedDay,
+      activeWorkoutSession: s.activeWorkoutSession,
+      workoutSessions: s.workoutSessions,
+      activeTimer: s.activeTimer,
+      todayCardioLogs: s.todayCardioLogs,
+      allCardioLogs: s.allCardioLogs,
+      startCardioTimer: s.startCardioTimer,
+      toggleCardioTimerPause: s.toggleCardioTimerPause,
+      prolongCardio: s.prolongCardio,
+      clearActiveTimer: s.clearActiveTimer,
+      saveCardioLog: s.saveCardioLog,
+    }))
+  );
 
   const prescription =
     activePlan?.mesociclo_ativo.metas_diarias_e_por_serie.cardio_prescricao ??

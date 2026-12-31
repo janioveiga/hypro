@@ -18,6 +18,7 @@ import {
 import { DAYS_OF_WEEK, type DayOfWeek, type MetaObjetivo } from '@/core/types/protocol';
 import type { UserProfile } from '@/core/types/logs';
 import { DEFAULT_FAST_MODEL, DEFAULT_PROTOCOL_MODEL } from '@/core/ai';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore, getTodayIsoLocal } from '@/state/useBayGymStore';
 import { AccountSwitcher, getActiveAccountName } from '@/components/accounts/AccountSwitcher';
 import { Welcome } from './Welcome';
@@ -119,7 +120,19 @@ function fresh(): UserProfile {
   };
 }
 export function OnboardingFlow() {
-  const store = useBayGymStore();
+  const store = useBayGymStore(
+    useShallow((s) => ({
+      activePlan: s.activePlan,
+      completeOnboardingWithAi: s.completeOnboardingWithAi,
+      completeOnboardingWithDemo: s.completeOnboardingWithDemo,
+      generateProfileReplanProposal: s.generateProfileReplanProposal,
+      hasAiKey: s.hasAiKey,
+      saveApiKey: s.saveApiKey,
+      saveCustomPlan: s.saveCustomPlan,
+      setActiveTab: s.setActiveTab,
+      userProfile: s.userProfile,
+    }))
+  );
   const current = store.activePlan;
   const [p, set] = useState<UserProfile>(() => store.userProfile ?? fresh());
   const [draft, setDraft] = useState<MeasurementDraft>(() => Object.fromEntries(

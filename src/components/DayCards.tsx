@@ -7,6 +7,7 @@ import { DataFade } from './DataFade';
 import { useRef } from 'react';
 import { useSequence } from './movement';
 import { Droplets, MoonStar, Utensils } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 export function DailyOverview({ training: _training = false }: { training?: boolean }) {
   const options = useMonitoring();
@@ -35,7 +36,16 @@ export function DailyOverview({ training: _training = false }: { training?: bool
 }
 
 function DayCards({ options }: { options: Monitoring }) {
-  const s = useBayGymStore();
+  const s = useBayGymStore(
+    useShallow((state) => ({
+      todayIso: state.todayIso,
+      resolvedDay: state.resolvedDay,
+      todayHydrationLogs: state.todayHydrationLogs,
+      todayMeals: state.todayMeals,
+      todaySleepLog: state.todaySleepLog,
+      setActiveTab: state.setActiveTab,
+    }))
+  );
   const cardsRef = useRef<HTMLDivElement>(null);
   useSequence(cardsRef, 'button', s.todayIso);
   const day = s.resolvedDay;

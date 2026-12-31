@@ -1,14 +1,38 @@
 import { Expand } from "./Expand";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Circle, CircleCheck } from "lucide-react";
 import { timing } from "./movement";
 import { DataFade } from "./DataFade";
 import { AnimatePresence, motion } from "framer-motion";
+import { useShallow } from "zustand/react/shallow";
 import { weeklyFocus } from "@/core/engine/focus";
 import { useBayGymStore } from "@/state/useBayGymStore";
 export function WeeklyFocus() {
-  const state = useBayGymStore();
-  const { days, average } = weeklyFocus(state);
+  const state = useBayGymStore(
+    useShallow((s) => ({
+      todayIso: s.todayIso,
+      planVersions: s.planVersions,
+      activePlan: s.activePlan,
+      workoutSessions: s.workoutSessions,
+      allCardioLogs: s.allCardioLogs,
+      allHydrationLogs: s.allHydrationLogs,
+      recentSleepLogs: s.recentSleepLogs,
+      recentCheckins: s.recentCheckins,
+    }))
+  );
+  const { days, average } = useMemo(
+    () => weeklyFocus(state),
+    [
+      state.todayIso,
+      state.planVersions,
+      state.activePlan,
+      state.workoutSessions,
+      state.allCardioLogs,
+      state.allHydrationLogs,
+      state.recentSleepLogs,
+      state.recentCheckins,
+    ]
+  );
   const [selected, pick] = useState("");
   const day =
     days.find((d) => d.date === selected) ??

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { HydrationMode } from '@/core/types/logs';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 function shiftIsoDays(baseIso: string, delta: number): string {
@@ -27,7 +28,16 @@ export const HydrationTab: React.FC = () => {
     allHydrationLogs,
     addHydration,
     deleteHydrationLog,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      todayIso: s.todayIso,
+      resolvedDay: s.resolvedDay,
+      todayHydrationLogs: s.todayHydrationLogs,
+      allHydrationLogs: s.allHydrationLogs,
+      addHydration: s.addHydration,
+      deleteHydrationLog: s.deleteHydrationLog,
+    }))
+  );
 
   const metaMl = resolvedDay?.hydrationMetaMl ?? 2500;
   const consumedMl = useMemo(

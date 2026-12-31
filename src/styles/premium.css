@@ -181,13 +181,6 @@ body .shell .daily-overview .gb-week button {min-height:56px}
   body .shell.gymbay .profile small i {width:32px}
 }
 body .shell .daily-overview {container:overview / inline-size}
-@container overview (width < 17rem) {
-  body .shell .daily-overview .day-cards {grid-template-columns:1fr}
-  body .shell .daily-overview .day-cards button {display:grid;grid-template-columns:auto 1fr auto;align-items:center;padding:8px 16px;gap:8px}
-  body .shell .daily-overview .day-cards button i {grid-row:1/3}
-  body .shell .daily-overview .day-cards button > div {grid-column:2/-1}
-  body .shell .daily-overview .day-cards span.habit-unit {display:inline}
-}
 @media (max-width:899px) and (min-height:541px) {
  body .shell.gymbay .rail {container:bottom-nav / inline-size;display:flex;flex-wrap:wrap;justify-content:center}
  body .shell.gymbay .rail > button {flex:1 1 0;}
@@ -567,11 +560,6 @@ body :is(.exercise-list > article, .exercise-runner, .flyout, .gb-options, .shad
   transition-property: color, background-color, box-shadow;
 }
 
-body #root .appbar .library-shortcut[aria-current="page"] {
-  background: var(--solid);
-  color: white;
-}
-body #root .appbar .library-shortcut[aria-current="page"] svg {color:inherit}
 body .shell.gymbay .appbar {flex-wrap:wrap}
 @media(max-width:399px) {
   body .shell.gymbay .appbar {gap:4px}
@@ -813,7 +801,6 @@ body #root .exercise-runner button[data-set-slot][aria-pressed="true"] {
   --type-display: clamp(1.375rem, 2.4vw, 1.75rem);
   --type-title: clamp(1.125rem, 1.8vw, 1.25rem);
   --type-subtitle: 1rem;
-  --type-body: 1rem;
   --type-support: 0.75rem;
 }
 
@@ -836,7 +823,7 @@ body #root .session .plans > .bay-card {
 body #root .clinical-studio {
   background: var(--clinical-bg);
   color: var(--clinical-ink);
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
 /* A2: Five typographic levels, >=16px body/controls, >=12px support text */
@@ -911,6 +898,9 @@ body #root .shell.gymbay .appbar .library-shortcut[aria-current="page"]:focus-vi
   background: var(--solid);
   color: #ffffff;
 }
+body #root .shell.gymbay .appbar .library-shortcut[aria-current="page"] svg {
+  color: inherit;
+}
 body #root .shell.gymbay .appbar .library-shortcut[aria-current="page"]:focus-visible {
   outline: 3px solid var(--brand) !important;
   outline-offset: 2px;
@@ -972,7 +962,7 @@ body #root .exercise-runner button[data-set-slot][aria-pressed="true"]:disabled 
 body #root .shell.gymbay .session .plans > summary {
   background: rgb(255 255 255 / 16%);
   color: #ffffff;
-  box-shadow: none !important;
+  box-shadow: none;
   min-height: 48px;
 }
 body #root .shell.gymbay .session .plans > summary:hover {
@@ -1131,10 +1121,10 @@ body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit
 body #root .shell.gymbay .today-panel .energy-embedded {
   padding: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 body #root .shell.gymbay .today-panel .day-cards + .energy-embedded {
-  box-shadow: inset 0 1px 0 var(--line-soft) !important;
+  box-shadow: inset 0 1px 0 var(--line-soft);
 }
 body #root .shell.gymbay .today-panel .energy-row-embedded summary {
   display: grid;
@@ -1303,11 +1293,6 @@ body #root .exercise-runner .runner-rest-banner {
   padding: 10px 12px;
   border-radius: 16px;
 }
-@media (max-width: 343px) {
-  body #root .exercise-runner .runner-rest-banner {
-    flex-wrap: wrap;
-  }
-}
 
 /* C3: Primary Load & Reps focus card */
 body #root .exercise-runner .runner-primary-inputs {
@@ -1316,7 +1301,7 @@ body #root .exercise-runner .runner-primary-inputs {
   padding: 12px;
   border-radius: 16px;
   background: var(--surface-subtle);
-  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 body #root .exercise-runner .runner-primary-inputs label {
   font-size: 0.9375rem;
@@ -1354,9 +1339,12 @@ body #root .exercise-runner .runner-save-bar {
   border-radius: 16px;
   background: var(--surface);
   border-top: 1px solid var(--line-soft);
-  box-shadow: 0 -6px 18px rgb(0 0 0 / 12%) !important;
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 12%);
 }
 @media (max-width: 343px) {
+  body #root .exercise-runner .runner-rest-banner {
+    flex-wrap: wrap;
+  }
   html:has(.runner-save-bar) {
     scroll-padding-block-end: calc(204px + env(safe-area-inset-bottom));
   }
@@ -1379,7 +1367,7 @@ body #root .exercise-runner .runner-save-bar {
     margin-inline: 0;
     background: transparent;
     border-top: 0;
-    box-shadow: none !important;
+    box-shadow: none;
   }
 }
 
@@ -1388,7 +1376,7 @@ body #root .exercise-runner .runner-optional-details {
   border-radius: 16px;
   background: var(--surface-subtle);
   padding: 4px 12px;
-  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 body #root .exercise-runner .runner-optional-details > summary {
   font-size: 0.875rem;
@@ -1450,7 +1438,7 @@ body #root .exercise-runner .runner-forecast {
   border-radius: 16px;
   background: var(--tint);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 body #root .exercise-runner .runner-forecast p {
   font-size: 0.8125rem;

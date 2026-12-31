@@ -4,6 +4,7 @@ import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 const SLEEP_QUALITY_META: Array<{
@@ -31,7 +32,15 @@ function shortDayLabel(iso: string): string {
 }
 
 export const SleepTab: React.FC = () => {
-  const { todayIso, resolvedDay, todaySleepLog, recentSleepLogs, saveSleepLog } = useBayGymStore();
+  const { todayIso, resolvedDay, todaySleepLog, recentSleepLogs, saveSleepLog } = useBayGymStore(
+    useShallow((s) => ({
+      todayIso: s.todayIso,
+      resolvedDay: s.resolvedDay,
+      todaySleepLog: s.todaySleepLog,
+      recentSleepLogs: s.recentSleepLogs,
+      saveSleepLog: s.saveSleepLog,
+    }))
+  );
 
   const sleepMeta = resolvedDay?.sleepMeta ?? { min: 7, ideal: 8 };
 

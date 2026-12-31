@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import type { PlanoAtivo } from '@/core/types/protocol';
+import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
 function collectExerciseIds(plan: PlanoAtivo): Set<string> {
@@ -49,7 +50,19 @@ export const SeasonRecapModal: React.FC = () => {
     computeLocalReviewAggregates,
     installPendingPlanProposal,
     discardPendingPlanProposal,
-  } = useBayGymStore();
+  } = useBayGymStore(
+    useShallow((s) => ({
+      activePlan: s.activePlan,
+      reviewOpen: s.reviewOpen,
+      reviewDue: s.reviewDue,
+      setActiveTab: s.setActiveTab,
+      pendingPlanProposal: s.pendingPlanProposal,
+      setReviewOpen: s.setReviewOpen,
+      computeLocalReviewAggregates: s.computeLocalReviewAggregates,
+      installPendingPlanProposal: s.installPendingPlanProposal,
+      discardPendingPlanProposal: s.discardPendingPlanProposal,
+    }))
+  );
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [installing, setInstalling] = useState(false);

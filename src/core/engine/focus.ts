@@ -13,7 +13,19 @@ export function progress(items: Record<string, boolean>) {
     qualified: total > 0 && done * 5 >= 4 * total,
   };
 }
-export function weeklyFocus(state: BayGymState) {
+export type WeeklyFocusState = Pick<
+  BayGymState,
+  | "todayIso"
+  | "planVersions"
+  | "activePlan"
+  | "workoutSessions"
+  | "allCardioLogs"
+  | "allHydrationLogs"
+  | "recentSleepLogs"
+  | "recentCheckins"
+>;
+
+export function weeklyFocus(state: WeeklyFocusState) {
   const today = new Date(state.todayIso + "T12:00:00Z");
   const monday = today.getTime() - ((today.getUTCDay() + 6) % 7) * 86400000;
   const plans = state.planVersions

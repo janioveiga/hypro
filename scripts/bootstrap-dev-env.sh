@@ -8,7 +8,7 @@ echo "Java: $(java -version 2>&1 | head -n 1 || echo 'MISSING (need JDK 21 for A
 echo "ANDROID_HOME: ${ANDROID_HOME:-unset}"
 
 echo "==> Installing npm dependencies..."
-npm install
+npm ci
 
 if [ -f "node_modules/esbuild/install.js" ]; then
   echo "==> Ensuring esbuild native binary is ready..."

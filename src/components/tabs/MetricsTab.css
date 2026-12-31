@@ -211,12 +211,12 @@ body .metrics-dashboard {
   height: clamp(76px, 11vh, 110px);
 }
 .metrics-chart + div {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted-ink);
 }
 .metric-details {
   padding-top: 10px;
-  min-height: 42px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -228,7 +228,8 @@ body .metrics-dashboard {
   overflow-y: auto;
   scrollbar-width: none;
 }
-.metrics-grid .metrics-icon {
+.metrics-grid .metrics-icon,
+.metrics-body-grid .metrics-icon {
   color: var(--brand);
 }
 .metrics-chart .metrics-bar:not(.metrics-bar-missing) {
@@ -236,28 +237,133 @@ body .metrics-dashboard {
   border-radius: 8px 8px 3px 3px;
   width: min(69%, 32px);
 }
-/* Keep charts and compact summaries on separate rows at any selection size. */
+
+/* 3.20 D1–D5: Domínios semânticos, grade compacta 2 colunas, sparkline e meta */
+.metrics-domains {
+  display: grid;
+  gap: 20px;
+  margin-top: 12px;
+}
+.metrics-domain {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.metrics-dashboard .metrics-domain > .metrics-domain-title {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.metrics-domain > .energy-history {
+  margin-top: 0;
+}
+body .metrics-dashboard .metrics-empty-guide {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  background: var(--tint);
+  color: var(--ink);
+}
+.metrics-empty-guide p {
+  font-size: 0.875rem;
+  color: var(--muted-ink);
+  margin: 0;
+}
+.metric-sparkline-wrap {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.metric-sparkline {
+  width: 100%;
+  height: 28px;
+  color: var(--metric-color, var(--brand));
+  display: block;
+}
+.metric-trend-text,
+.metric-trend-hint,
+.metrics-day-meta {
+  font-size: 0.75rem;
+  color: var(--muted-ink);
+  line-height: 1.35;
+  margin: 0;
+}
+.metric-trend-hint {
+  margin-top: 6px;
+}
+.metric-meta-details {
+  margin-top: auto;
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+}
+.metrics-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.metrics-body-grid .metrics-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: clamp(12px, 2cqi, 21px);
+}
 .metric-group {
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: inherit;
+  gap: 12px;
 }
-@container (min-width: 575px) {
-  .metric-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric-group > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container (min-width: 340px) and (max-width: 921px) {
+  .metric-group:not(:has(section[data-chart="true"])),
+  .metrics-body-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-group:not(:has(section[data-chart="true"])) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 480px) {
+  .metric-group:not(:has(section[data-chart="true"])) .metrics-card,
+  .metrics-body-grid .metrics-card {
+    padding: 12px;
+  }
+  .metric-group:not(:has(section[data-chart="true"])) .metric-label,
+  .metrics-body-grid .metric-label {
+    gap: 8px;
+  }
+}
+@container (min-width: 560px) {
+  .metric-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-group > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 @container (min-width: 922px) {
-  .metric-group { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .metric-group > section.metrics-card[data-chart] { grid-column: span 2; }
-  /* A remainder of one becomes two balanced pairs, except a singleton. */
+  .metrics-body-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metric-group {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .metric-group > section.metrics-card {
+    grid-column: span 2;
+  }
   .metric-group > section.metrics-card:nth-child(3n + 1):nth-last-child(2),
   .metric-group > section.metrics-card:nth-child(3n + 1):nth-last-child(2) ~ section,
   .metric-group > section.metrics-card:nth-child(3n + 1):nth-last-child(4),
   .metric-group > section.metrics-card:nth-child(3n + 1):nth-last-child(4) ~ section {
     grid-column: span 3;
   }
-  .metric-group > section.metrics-card[data-chart]:only-child { grid-column: 1 / -1; }
+  .metric-group > section.metrics-card:only-child {
+    grid-column: 1 / -1;
+  }
 }
 @container (max-width: 365px) {
   .metrics-range {

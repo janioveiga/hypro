@@ -1,5 +1,4 @@
 import { forecastLoad } from '@/core/engine/loadForecast';
-import {Choice} from '../Choice';
 import {setRatings,type SetRating} from '@/core/types/logs';
 import type { IndividualSet } from '@/core/types/protocol';
 import { setLabels } from '@/core/types/logs';
@@ -300,6 +299,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   const [note, setNote] = useState('');
   const [fadigaAlta, setFadigaAlta] = useState(false);
   const [showPainPanel, setShowPainPanel] = useState(false);
+  const [focusMode, setFocusMode] = useState(true);
   const [dorScore, setDorScore] = useState<number | null>(null);
   const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
 
@@ -416,6 +416,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       await persistFinishedRest();
       await startSetTimer(execution.id, currentSlot.setIndex, 45);
       setRestSnapshot(null);
+      setFocusMode(true);
       setPhase('executing');
     } catch (error) {
       setTimerError(error instanceof TimerBusyError ? error.message :
@@ -524,254 +525,295 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     setRedFlags((prev) => (prev.includes(rf) ? prev.filter((x) => x !== rf) : [...prev, rf]));
   };
 
+  const inFocus = phase === 'executing' && focusMode;
+  const rirSummary = target
+    ? `${target.rir_alvo} ${target.rir_alvo === 1 ? 'repetição' : 'repetições'} em reserva`
+    : `${execution.prescribed_rir_min} a ${execution.prescribed_rir_max} repetições em reserva`;
+  const setsSummary = target
+    ? `${target.reps_alvo} repetições`
+    : `${execution.prescribed_sets}× ${execution.prescribed_reps_min}–${execution.prescribed_reps_max}`;
+
+  const painChip = painAdvisory && painAdvisory.zone !== 'verde' && painAdvisory.discreetNotice && (
+    <div
+      role="note"
+      className={`text-xs px-3 py-2 rounded-xl border font-medium flex items-start gap-2 ${
+        painAdvisory.zone === 'vermelho'
+          ? 'bg-rose-50 border-rose-300 text-rose-900'
+          : 'bg-amber-50 border-amber-300 text-amber-900'
+      }`}
+    >
+      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+      <span>{painAdvisory.discreetNotice}</span>
+    </div>
+  );
+
   return (
     <motion.fieldset
       disabled={saving}
       data-direct-selection
+      data-focus-mode={inFocus ? 'true' : undefined}
       initial={{ opacity: 0, scale: simple ? 1 : 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={timing('expand')}
-      className="exercise-runner min-w-0 space-y-3.5 pb-6"
+      className="exercise-runner min-w-0 space-y-2.5 pb-6"
     >
-      {/* Top Runner Header */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="bay-btn bay-btn-soft text-xs px-3"
-          aria-label="Voltar para lista de exercícios"
-        >
-          Voltar
-        </button>
+      {/* C1/C2: Compact Header (hidden while focus mode is active during execution) */}
+      {!inFocus && (
+        <>
+          <div className="runner-header bay-card">
+            <div className="runner-header-actions">
+              <button
+                type="button"
+                onClick={onClose}
+                className="bay-btn bay-btn-soft text-xs px-3"
+                aria-label="Voltar para lista de exercícios"
+              >
+                Voltar
+              </button>
 
-        <button
-          type="button"
-          onClick={() => setShow3D((v) => !v)}
-          aria-expanded={show3D}
-          data-model
-          className="bay-btn bay-btn-soft text-xs px-3"
-        >
-          <Dumbbell className="w-4 h-4 text-[var(--brand)]" />
-          {show3D ? 'Ocultar demonstração' : 'Ver demonstração'}
-        </button>
-      </div>
-
-      {/* Exercise Title Card */}
-      <div className="bay-card p-4 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="font-display font-bold text-lg leading-tight">{displayName}</h2>
-            {execution.substituted_exercicio_id && (
-              <p className="text-[11px] font-semibold text-[#525866] mt-0.5">
-                Troca de hoje no lugar de {prescribed.nome}
-              </p>
-            )}
-          </div>
-          <span className="bay-pill bg-[#EEF1F8] text-[#111318] shrink-0">
-            {target ? target.reps_alvo + ' repetições' :
-              <>{execution.prescribed_sets}× {execution.prescribed_reps_min}–{execution.prescribed_reps_max}</>}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-          <span className="bay-pill bg-white">
-            {target ? target.rir_alvo : execution.prescribed_rir_min + ' a ' + execution.prescribed_rir_max}
-            {target?.rir_alvo === 1 ? ' repetição em reserva' : ' repetições em reserva'}
-          </span>
-          <span className="bay-pill bg-white">
-            Descanso de {target ? target.descanso_seg : prescribed.descanso_min_seg != null && prescribed.descanso_max_seg != null ? `${prescribed.descanso_min_seg} a ${prescribed.descanso_max_seg}` : execution.prescribed_rest_seg} segundos
-          </span>
-          {!prescribed.series_personalizadas && incluirCalibracaoRir &&
-            Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
-              <span className="bay-pill bg-[#DBEAFE] text-[#1E3A8A]">
-                Última série com zero ou uma repetição em reserva
-              </span>
-            )}
-        </div>
-
-        {/* Discreet Pain Gate Chip (NEVER blocking!) */}
-        {painAdvisory && painAdvisory.zone !== 'verde' && painAdvisory.discreetNotice && (
-          <div
-            role="note"
-            className={`text-xs px-3 py-2 rounded-xl border font-medium flex items-start gap-2 ${
-              painAdvisory.zone === 'vermelho'
-                ? 'bg-rose-50 border-rose-300 text-rose-900'
-                : 'bg-amber-50 border-amber-300 text-amber-900'
-            }`}
-          >
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{painAdvisory.discreetNotice}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Collapsible Objective 3D Viewer / Anatomical Map */}
-      <Expand>{show3D && (
-        <Exercise3DViewer
-          exercicioId={executedExId}
-          nome={displayName}
-          grupoPrimario={primaryGroup}
-          gruposSinergistas={synergists}
-          possuiModelo3d={catalogEx?.possui_modelo_3d ?? prescribed.possui_modelo_3d}
-          glbAssetPath={catalogEx?.glb_asset_path}
-          cues={catalogEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
-          compact
-        />
-      )}</Expand>
-
-      {/* Persistent Rest Banner (continues counting across screen locks & while filling form!) */}
-      {phase !== 'executing' && isRestTimerActive && timerMetrics && (
-        <motion.div
-          initial={{ opacity: 0, scale: simple ? 1 : 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className={`bay-card-sm p-3.5 flex items-center justify-between gap-3 ${
-            timerMetrics.exceededSec > 0 ? 'bg-[#FEF3C7]' : 'bg-[#D1FAE5]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <Clock className="w-5 h-5 text-[#111318]" />
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wide">
-                {timerMetrics.exceededSec > 0
-                  ? 'Tempo de descanso excedido'
-                  : 'Descanso em andamento'}
-              </p>
-              <p className="font-mono-num text-xl font-bold leading-none mt-0.5">
-                {timerMetrics.exceededSec > 0
-                  ? `+${formatMmSs(timerMetrics.exceededSec)}`
-                  : formatMmSs(timerMetrics.remainingSec)}
-                <span className="text-xs font-sans font-semibold text-[#525866] ml-2">
-                  total {formatMmSs(timerMetrics.elapsedSec)}
-                </span>
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {phase === 'executing' && !focusMode && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusMode(true)}
+                    className="bay-btn bay-btn-soft text-xs px-3"
+                  >
+                    Modo concentração
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShow3D((v) => !v)}
+                  aria-expanded={show3D}
+                  data-model
+                  className="bay-btn bay-btn-soft text-xs px-3"
+                >
+                  <Dumbbell className="w-4 h-4 text-[var(--brand)]" />
+                  {show3D ? 'Ocultar demonstração' : 'Ver demonstração'}
+                </button>
+              </div>
             </div>
+
+            <div className="runner-header-meta">
+              <div className="min-w-0">
+                <h2 className="font-display font-bold leading-tight">{displayName}</h2>
+                {execution.substituted_exercicio_id && (
+                  <p className="text-xs font-semibold text-[var(--muted-ink)] mt-0.5">
+                    Troca de hoje no lugar de {prescribed.nome}
+                  </p>
+                )}
+              </div>
+              <span className="bay-pill bg-[var(--tint)] text-[var(--ink)] shrink-0">
+                {currentSlot.label}
+              </span>
+            </div>
+
+            <div className="runner-meta-line">
+              <span>{setsSummary}</span>
+              <span aria-hidden="true">·</span>
+              <span>{rirSummary}</span>
+              {!prescribed.series_personalizadas && incluirCalibracaoRir &&
+                Boolean(catalogEx?.permite_serie_calibracao ?? prescribed.permite_serie_calibracao) && (
+                  <span className="bay-pill bg-[#DBEAFE] text-[#1E3A8A]">
+                    Última série: 0–1 em reserva
+                  </span>
+                )}
+            </div>
+
+            {/* Discreet Pain Gate Chip (NEVER blocking!) */}
+            {painChip}
           </div>
 
-          <button
-            type="button"
-            onClick={() => save(async () => { await persistFinishedRest(); await clearActiveTimer(); })}
-            className="bay-btn bay-btn-soft text-xs px-3 min-h-[38px]"
-          >
-            Encerrar descanso
-          </button>
-        </motion.div>
+          {/* Collapsible Objective 3D Viewer / Anatomical Map */}
+          <Expand>{show3D && (
+            <Exercise3DViewer
+              exercicioId={executedExId}
+              nome={displayName}
+              grupoPrimario={primaryGroup}
+              gruposSinergistas={synergists}
+              possuiModelo3d={catalogEx?.possui_modelo_3d ?? prescribed.possui_modelo_3d}
+              glbAssetPath={catalogEx?.glb_asset_path}
+              cues={catalogEx?.cues_padrao ?? prescribed.notas_tecnicas_biomecanica}
+              compact
+            />
+          )}</Expand>
+
+          {/* Persistent Rest Banner (continues counting across screen locks & while filling form!) */}
+          {phase !== 'executing' && isRestTimerActive && timerMetrics && (
+            <motion.div
+              initial={{ opacity: 0, scale: simple ? 1 : 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className={`runner-rest-banner bay-card-sm ${
+                timerMetrics.exceededSec > 0 ? 'bg-[#FEF3C7] text-[#111318]' : 'bg-[#D1FAE5] text-[#064E3B]'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Clock className="w-4 h-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide truncate">
+                    {timerMetrics.exceededSec > 0
+                      ? 'Tempo de descanso excedido'
+                      : 'Descanso em andamento'}
+                  </p>
+                  <p className="font-mono-num text-lg font-bold leading-none mt-0.5">
+                    {timerMetrics.exceededSec > 0
+                      ? `+${formatMmSs(timerMetrics.exceededSec)}`
+                      : formatMmSs(timerMetrics.remainingSec)}
+                    <span className="text-xs font-sans font-semibold opacity-80 ml-2">
+                      total {formatMmSs(timerMetrics.elapsedSec)}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => save(async () => { await persistFinishedRest(); await clearActiveTimer(); })}
+                className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
+              >
+                Encerrar descanso
+              </button>
+            </motion.div>
+          )}
+
+          {/* Set Slots Selector Strip + Extra Set button (hidden during logging when all buttons are disabled) */}
+          {phase !== 'logging' && (
+            <div className="w-full min-w-0 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[var(--muted-ink)]">Séries deste exercício</span>
+                <button
+                  type="button"
+                  disabled={phase !== 'idle'}
+                  onClick={() => {
+                    setExtraCount((c) => c + 1);
+                    setSelectedSetIndex(slots.length + 1);
+                    setPhase('idle');
+                  }}
+                  className="bay-pill bg-[var(--surface)] hover:bg-[var(--tint)] cursor-pointer text-[var(--ink)]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Série extra
+                </button>
+              </div>
+
+              <div className="flex w-full min-w-0 gap-2 overflow-x-auto pt-1 px-1 pb-2">
+                {slots.map((slot) => {
+                  const done = loggedByIndex.get(slot.setIndex);
+                  const active = slot.setIndex === currentSlot.setIndex;
+                  const isSkipped = done?.status_serie === 'pulada';
+                  const isExtra = slot.isExtra || done?.status_serie === 'extra';
+
+                  return (
+                    <button
+                      key={slot.setIndex}
+                      type="button"
+                      disabled={phase !== 'idle'}
+                      aria-pressed={active} data-set-slot data-selected={active || undefined}
+                      onClick={() => setSelectedSetIndex(slot.setIndex)}
+                      className={`shrink-0 min-h-[48px] px-3 py-1.5 rounded-xl border-2 text-left relative ${
+                        active
+                          ? 'set-slot-active text-white shadow-[0_3px_0_var(--ink)]'
+                          : done
+                            ? isSkipped
+                              ? 'bg-slate-200 border-[#111318] text-slate-600 line-through'
+                              : 'bg-[#D1FAE5] border-[#111318] text-[#064E3B]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs font-bold leading-tight">
+                        {active && <span className="selection-cue" aria-hidden="true" />}
+                        {slot.label}
+                        {isExtra && ' · Extra'}
+                      </span>
+                      <span className="block text-xs font-mono-num opacity-90">
+                        {done
+                          ? isSkipped
+                            ? 'Pulada'
+                            : `${done.carga_kg ?? 0} quilos · ${done.reps_feitas ?? 0} repetições`
+                          : slot.suggestedLoadKg != null
+                            ? `${slot.suggestedLoadKg} quilos · ${slot.repsLabel} repetições`
+                            : slot.repsLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Set Slots Selector Strip + Extra Set button */}
-      <div className="w-full min-w-0 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[#525866]">Séries deste exercício</span>
-          <button
-            type="button"
-            disabled={phase !== 'idle'}
-            onClick={() => {
-              setExtraCount((c) => c + 1);
-              setSelectedSetIndex(slots.length + 1);
-              setPhase('idle');
-            }}
-            className="bay-pill bg-white hover:bg-[#EEF1F8] cursor-pointer text-[#111318]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Série extra
-          </button>
-        </div>
-
-        <div className="flex w-full min-w-0 gap-2 overflow-x-auto pt-1 px-1 pb-2">
-          {slots.map((slot) => {
-            const done = loggedByIndex.get(slot.setIndex);
-            const active = slot.setIndex === currentSlot.setIndex;
-            const isSkipped = done?.status_serie === 'pulada';
-            const isExtra = slot.isExtra || done?.status_serie === 'extra';
-
-            return (
-              <button
-                key={slot.setIndex}
-                type="button"
-                disabled={phase !== 'idle'}
-                aria-pressed={active} data-set-slot data-selected={active || undefined}
-                onClick={() => setSelectedSetIndex(slot.setIndex)}
-                className={`shrink-0 min-h-[48px] px-3 py-1.5 rounded-xl border-2 text-left relative ${
-                  active
-                    ? 'set-slot-active border-[var(--brand)] text-white shadow-[0_3px_0_var(--ink)]'
-                    : done
-                      ? isSkipped
-                        ? 'bg-slate-200 border-[#111318] text-slate-600 line-through'
-                        : 'bg-[#D1FAE5] border-[#111318] text-[#064E3B]'
-                      : 'bg-white border-[#111318] text-[#111318]'
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-[12px] font-bold leading-tight">
-                  {active && <span className="selection-cue" aria-hidden="true" />}
-                  {slot.label}
-                  {isExtra && ' · Extra'}
-                </span>
-                <span className="block text-[10px] font-mono-num opacity-90">
-                  {done
-                    ? isSkipped
-                      ? 'Pulada'
-                      : `${done.carga_kg ?? 0} quilos · ${done.reps_feitas ?? 0} repetições`
-                    : slot.suggestedLoadKg != null
-                      ? `${slot.suggestedLoadKg} quilos · ${slot.repsLabel} repetições`
-                      : slot.repsLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Main Active Set Stage */}
-      <div className="bay-card p-4 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-[#525866]">
-              {currentSlot.tipo === 'aquecimento'
-                ? 'Aquecimento'
-                : currentSlot.tipo === 'calibracao'
-                  ? 'Calibração com zero ou uma repetição em reserva'
-                  : currentSlot.isExtra
-                    ? 'Série extra'
-                    : target ? 'Série válida' : 'Série de trabalho'}
-            </p>
-            <h3 className="font-display font-bold text-lg">{currentSlot.label}</h3>
-            {currentSlot.tipo === 'drop_set' && <p className="text-sm">Ao reduzir a carga, registre a inicial e some as repetições de toda a série.</p>}
-            {currentSlot.tipo === 'ate_falha' && <p className="text-sm">Ajuste a reserva ao esforço real, mesmo se parar antes da falha.</p>}
-          </div>
+      <div className="runner-stage bay-card p-4 space-y-3">
+        {inFocus ? (
+          <>
+            <div className="runner-focus-bar">
+              <div className="min-w-0">
+                <strong className="truncate">{displayName}</strong>
+                <small>{currentSlot.label}</small>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFocusMode(false)}
+                className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
+              >
+                Sair da concentração
+              </button>
+            </div>
+            {painChip}
+          </>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              {currentSlot.tipo !== 'aquecimento' && (
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted-ink)]">
+                  {currentSlot.tipo === 'calibracao'
+                    ? 'Calibração com zero ou uma repetição em reserva'
+                    : currentSlot.isExtra
+                      ? 'Série extra'
+                      : target ? 'Série válida' : 'Série de trabalho'}
+                </p>
+              )}
+              <h3 className="font-display font-bold text-lg">{currentSlot.label}</h3>
+              {currentSlot.tipo === 'drop_set' && <p className="text-sm">Ao reduzir a carga, registre a inicial e some as repetições de toda a série.</p>}
+              {currentSlot.tipo === 'ate_falha' && <p className="text-sm">Ajuste a reserva ao esforço real, mesmo se parar antes da falha.</p>}
+            </div>
 
-          {phase === 'idle' && (
-            <button
-              type="button"
-              onClick={() => save(handleSkipSet)}
-              className="bay-btn bay-btn-soft text-xs px-3"
-            >
-              <SkipForward className="w-3.5 h-3.5" />
-              Pular
-            </button>
-          )}
-        </div>
+            {phase === 'idle' && (
+              <button
+                type="button"
+                onClick={() => save(handleSkipSet)}
+                className="bay-btn bay-btn-soft text-xs px-3"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                Pular
+              </button>
+            )}
+          </div>
+        )}
 
         {/* STAGE 1: Ready to Start */}
         {phase === 'idle' && (
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">{target?.carga_alvo_kg != null ? 'Meta do plano' : 'Carga de referência'}</span>
+              <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line-soft)]">
+                <span className="block text-xs font-bold text-[var(--muted-ink)]">{target?.carga_alvo_kg != null ? 'Meta do plano' : 'Carga de referência'}</span>
                 <span className="font-mono-num text-base font-bold">
                   {currentSlot.suggestedLoadKg ?? workingReferenceLoad} quilos
                 </span>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">Meta de repetições</span>
+              <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line-soft)]">
+                <span className="block text-xs font-bold text-[var(--muted-ink)]">Meta de repetições</span>
                 <span className="font-mono-num text-base font-bold">{currentSlot.repsLabel}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#F5F6FA] border border-[#111318]/20">
-                <span className="block text-[10px] font-bold text-[#525866]">Descanso</span>
+              <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line-soft)]">
+                <span className="block text-xs font-bold text-[var(--muted-ink)]">Descanso</span>
                 <span className="font-mono-num text-base font-bold">{currentSlot.restSeg} segundos</span>
               </div>
             </div>
 
             {forecast?.kg != null && (
-              <div className="bay-card p-3 text-sm" role="status">
+              <div className="runner-forecast text-sm" role="status">
                 <strong>Previsão de carga · {forecast.kg.toLocaleString('pt-BR')} kg</strong>
                 <p>{forecast.reason}</p>
                 <p>Baseada em {forecast.sessions} {forecast.sessions === 1 ? 'sessão' : 'sessões'}.</p>
@@ -827,81 +869,92 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
         {/* STAGE 3: 1-Hand Fast Logger (while rest timer runs!) */}
         {phase === 'logging' && (
-          <form id={formId} onSubmit={handleSaveSet} className="space-y-4">
+          <form id={formId} onSubmit={handleSaveSet} className="runner-form space-y-4">
+            {/* C7: Integrated Forecast + optional load application without altering plan targets */}
             {forecast?.kg != null && (
-              <button type="button" className="bay-btn bay-btn-soft w-full"
-                onClick={() => setCargaKg(forecast.kg!)}>
-                Usar previsão de {forecast.kg.toLocaleString('pt-BR')} kg
-              </button>
-            )}
-            {/* Carga em quilogramas */}
-            <div className="space-y-1.5">
-              <label htmlFor="set-carga" className="block text-xs font-bold">
-                Carga em quilogramas
-              </label>
-              <div className="load-step-row">
+              <div className="runner-forecast text-sm" role="status">
+                <strong>Previsão de carga · {forecast.kg.toLocaleString('pt-BR')} kg</strong>
+                <p>{forecast.reason}</p>
+                <p>Baseada em {forecast.sessions} {forecast.sessions === 1 ? 'sessão' : 'sessões'}.</p>
                 <button
                   type="button"
-                  onClick={() => setCargaKg((v) => Math.max(0, Math.round((v - 2.5) * 10000) / 10000))}
-                  className="bay-btn bay-btn-soft load-step-btn min-h-[48px] min-w-[48px] font-mono-num text-sm"
-                  aria-label="Diminuir carga em 2,5 quilogramas"
+                  className="bay-btn bay-btn-soft w-full mt-1"
+                  onClick={() => setCargaKg(forecast.kg!)}
                 >
-                  −2,5
-                </button>
-                <input
-                  id="set-carga"
-                  name="carga_kg"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min={0}
-                  value={cargaKg}
-                  onChange={(e) => setCargaKg(Math.max(0, Number(e.target.value)))}
-                  className="bay-input text-center font-mono-num font-bold text-lg min-w-0"
-                />
-                <button
-                  type="button"
-                  onClick={() => setCargaKg((v) => Math.round((v + 2.5) * 10000) / 10000)}
-                  className="bay-btn bay-btn-soft load-step-btn min-h-[48px] min-w-[48px] font-mono-num text-sm"
-                  aria-label="Aumentar carga em 2,5 quilogramas"
-                >
-                  +2,5
+                  Usar previsão de {forecast.kg.toLocaleString('pt-BR')} kg
                 </button>
               </div>
-            </div>
+            )}
 
-            {/* Reps */}
-            <div className="space-y-1.5">
-              <label htmlFor="set-reps" className="block text-xs font-bold">
-                Repetições feitas · Meta de {currentSlot.repsLabel}
-              </label>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setReps((r) => Math.max(0, r - 1))}
-                  className="bay-btn bay-btn-soft px-4 min-h-[48px]"
-                  aria-label="Diminuir 1 repetição"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <input
-                  id="set-reps"
-                  name="reps_feitas"
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={reps}
-                  onChange={(e) => setReps(Math.max(0, Number(e.target.value)))}
-                  className="bay-input text-center font-mono-num font-bold text-lg"
-                />
-                <button
-                  type="button"
-                  onClick={() => setReps((r) => r + 1)}
-                  className="bay-btn bay-btn-soft px-4 min-h-[48px]"
-                  aria-label="Aumentar 1 repetição"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
+            {/* C3: Emphasized Primary Inputs (Load & Reps) */}
+            <div className="runner-primary-inputs">
+              <div className="space-y-1.5">
+                <label htmlFor="set-carga" className="block">
+                  Carga em quilogramas
+                </label>
+                <div className="load-step-row">
+                  <button
+                    type="button"
+                    onClick={() => setCargaKg((v) => Math.max(0, Math.round((v - 2.5) * 10000) / 10000))}
+                    className="bay-btn bay-btn-soft load-step-btn min-h-[48px] min-w-[48px] font-mono-num text-sm"
+                    aria-label="Diminuir carga em 2,5 quilogramas"
+                  >
+                    −2,5
+                  </button>
+                  <input
+                    id="set-carga"
+                    name="carga_kg"
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    min={0}
+                    value={cargaKg}
+                    onChange={(e) => setCargaKg(Math.max(0, Number(e.target.value)))}
+                    className="bay-input text-center font-mono-num font-bold text-xl min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCargaKg((v) => Math.round((v + 2.5) * 10000) / 10000)}
+                    className="bay-btn bay-btn-soft load-step-btn min-h-[48px] min-w-[48px] font-mono-num text-sm"
+                    aria-label="Aumentar carga em 2,5 quilogramas"
+                  >
+                    +2,5
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="set-reps" className="block">
+                  Repetições feitas · Meta de {currentSlot.repsLabel}
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReps((r) => Math.max(0, r - 1))}
+                    className="bay-btn bay-btn-soft px-4 min-h-[48px]"
+                    aria-label="Diminuir 1 repetição"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <input
+                    id="set-reps"
+                    name="reps_feitas"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={reps}
+                    onChange={(e) => setReps(Math.max(0, Number(e.target.value)))}
+                    className="bay-input text-center font-mono-num font-bold text-xl"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setReps((r) => r + 1)}
+                    className="bay-btn bay-btn-soft px-4 min-h-[48px]"
+                    aria-label="Aumentar 1 repetição"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -912,7 +965,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   Repetições em reserva · Meta de {proximityTarget.rirMin === proximityTarget.rirMax
                     ? proximityTarget.rirMin : proximityTarget.rirMin + ' a ' + proximityTarget.rirMax}
                 </legend>
-                <div className="grid grid-cols-6 gap-1.5">
+                <div className="runner-rir-grid">
                   {[0, 1, 2, 3, 4, 5].map((val) => {
                     const active = rir === val;
                     return (
@@ -925,7 +978,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                         className={`min-h-[48px] rounded-xl border-2 font-mono-num text-sm font-bold ${
                           active
                             ? 'option-selected text-white shadow-[0_2px_0_var(--ink)]'
-                            : 'bg-white border-[#111318] text-[#111318]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
                         }`}
                       >
                         {active && <span className="selection-cue" aria-hidden="true" />}
@@ -937,70 +990,112 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               </fieldset>
             )}
 
-            {/* Amplitude ROM */}
-            <fieldset className="space-y-1.5">
-              <legend className="text-xs font-bold">Amplitude de movimento</legend>
-              <div className="rom-options">
-                {(
-                  [
-                    { id: 'completa', label: 'Completa' },
-                    { id: 'parcial', label: 'Parcial' },
-                    { id: 'comprometida', label: 'Comprometida' },
-                  ] as const
-                ).map((opt) => {
-                  const active = rom === opt.id;
-                  return (
+            {/* C5: Grouped optional details (open by default for immediate access, collapsible) */}
+            <details open className="runner-optional-details">
+              <summary>Detalhes opcionais da série</summary>
+              <div className="runner-optional-body">
+                {/* Amplitude ROM */}
+                <fieldset className="space-y-1.5">
+                  <legend className="text-xs font-bold">Amplitude de movimento</legend>
+                  <div className="rom-options">
+                    {(
+                      [
+                        { id: 'completa', label: 'Completa' },
+                        { id: 'parcial', label: 'Parcial' },
+                        { id: 'comprometida', label: 'Comprometida' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = rom === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          data-selected={active || undefined}
+                          onClick={() => setRom(opt.id)}
+                          className={`min-h-[48px] rounded-xl border-2 text-sm font-bold ${
+                            active
+                              ? 'option-selected text-white'
+                              : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
+                          }`}
+                        >
+                          {active && <span className="selection-cue" aria-hidden="true" />}
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Muito Cansado toggle */}
+                <label className="fatigue-toggle flex items-center justify-between gap-3 p-3 rounded-xl border-2 cursor-pointer">
+                  <span className="text-sm font-bold">Senti muita fadiga nesta série</span>
+                  <input
+                    type="checkbox"
+                    checked={fadigaAlta}
+                    onChange={(e) => setFadigaAlta(e.target.checked)}
+                    className="fatigue-checkbox"
+                  />
+                </label>
+
+                {/* C6: 1-tap structured rating chips + explicit Limpar + independent free-text note */}
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-bold">Observação padrão</legend>
+                  <div className="runner-rating-chips">
+                    {Object.entries(setRatings).map(([value, label]) => {
+                      const active = rating === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={active}
+                          data-selected={active || undefined}
+                          onClick={() => setRating(active ? null : (value as SetRating))}
+                          className={`rounded-xl border-2 text-sm font-bold ${
+                            active
+                              ? 'option-selected text-white'
+                              : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
+                          }`}
+                        >
+                          {active && <span className="selection-cue" aria-hidden="true" />}
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-[var(--muted-ink)]">A avaliação ajuda a sugerir a próxima carga.</p>
                     <button
-                      key={opt.id}
                       type="button"
-                      aria-pressed={active}
-                      data-selected={active || undefined}
-                      onClick={() => setRom(opt.id)}
-                      className={`min-h-[48px] rounded-xl border-2 text-sm font-bold ${
-                        active
-                          ? 'option-selected text-white'
-                          : 'bg-white border-[#111318] text-[#111318]'
-                      }`}
+                      onClick={() => setRating(null)}
+                      disabled={rating === null}
+                      className="runner-clear-btn shrink-0"
                     >
-                      {active && <span className="selection-cue" aria-hidden="true" />}
-                      {opt.label}
+                      Limpar
                     </button>
-                  );
-                })}
+                  </div>
+                </fieldset>
+
+                <label className="block text-xs font-bold space-y-1.5">
+                  <span>Observação personalizada</span>
+                  <textarea
+                    className="bay-input w-full font-normal"
+                    rows={2}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Opcional, para histórico e revisão"
+                  />
+                </label>
               </div>
-            </fieldset>
+            </details>
 
-            {/* Muito Cansado toggle */}
-            <label className="fatigue-toggle flex items-center justify-between gap-3 p-3 rounded-xl border-2 cursor-pointer">
-              <span className="text-sm font-bold">Senti muita fadiga nesta série</span>
-              <input
-                type="checkbox"
-                checked={fadigaAlta}
-                onChange={(e) => setFadigaAlta(e.target.checked)}
-                className="fatigue-checkbox"
-              />
-            </label>
-
-            <div className="space-y-2">
-              <label className="block font-bold">Observação padrão
-                <Choice aria-label="Observação padrão" value={rating ?? ''} onChange={e=>setRating((e.target.value || null) as SetRating | null)}>
-                  <option value="">Sem avaliação</option>
-                  {Object.entries(setRatings).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-                </Choice>
-              </label>
-              <p className="text-xs">A avaliação ajuda a sugerir a próxima carga.</p>
-              <label className="block font-bold">Observação personalizada
-                <textarea className="bay-input w-full" rows={2} value={note} onChange={e=>setNote(e.target.value)}
-                  placeholder="Opcional, para histórico e revisão" />
-              </label>
-            </div>
-            {/* Collapsible Discreet Pain Scale (Baymax: "De 0 a 10, como está a dor?") */}
-            <div className="rounded-xl border-2 border-[#111318]/25 bg-white overflow-hidden">
+            {/* C5: Direct Pain Access ALWAYS OUTSIDE optional details */}
+            <div className="rounded-xl border-2 border-[var(--line)] bg-[var(--surface)] overflow-hidden">
               <button
                 type="button"
                 aria-expanded={showPainPanel}
                 onClick={() => setShowPainPanel((v) => !v)}
-                className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-[#525866]"
+                className="w-full px-3 py-2.5 flex items-center justify-between text-xs font-bold text-[var(--muted-ink)] min-h-[48px]"
               >
                 <span>
                   Sentiu algum desconforto? (Opcional{dorScore !== null ? ` · Dor ${dorScore}/10` : ''})
@@ -1008,9 +1103,9 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               </button>
 
               <Expand>{showPainPanel && (
-                <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-slate-200">
-                  <p className="text-xs text-[#525866]">
-                    <strong className="text-[#111318]">Baymax:</strong> “De 0 a 10, como está a sua
+                <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-[var(--line-soft)]">
+                  <p className="text-xs text-[var(--muted-ink)]">
+                    <strong className="text-[var(--ink)]">Baymax:</strong> “De 0 a 10, como está a sua
                     dor durante este exercício?”
                   </p>
                   <div className="grid grid-cols-6 gap-1">
@@ -1021,7 +1116,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                         data-risk={n >= 5 ? 'high' : n >= 3 ? 'medium' : 'low'}
                         aria-pressed={dorScore === n}
                         onClick={() => setDorScore(dorScore === n ? null : n)}
-                        className={`min-h-[38px] rounded-lg border text-xs font-mono-num font-bold ${
+                        className={`min-h-[40px] rounded-lg border text-xs font-mono-num font-bold ${
                           dorScore === n
                             ? n >= 5
                               ? 'bg-rose-600 text-white border-rose-800'
@@ -1037,7 +1132,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-[11px] font-bold text-[#525866]">Sinais de alerta</p>
+                    <p className="text-xs font-bold text-[var(--muted-ink)]">Sinais de alerta</p>
                     <div className="flex flex-wrap gap-1.5">
                       {RED_FLAG_LABELS.map((rf) => {
                         const checked = redFlags.includes(rf.id);
@@ -1047,7 +1142,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                             type="button"
                             data-risk="high" data-independent aria-pressed={checked}
                             onClick={() => toggleRedFlag(rf.id)}
-                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold ${
                               checked
                                 ? 'bg-rose-100 border-rose-500 text-rose-900'
                                 : 'bg-white border-slate-300 text-slate-700'
@@ -1068,9 +1163,9 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               <div
                 className={`p-3 rounded-xl border-2 border-[#111318] ${
                   liveProximity.status === 'na_mosca'
-                    ? 'bg-[#D1FAE5]'
+                    ? 'bg-[#D1FAE5] text-[#064E3B]'
                     : liveProximity.status === 'quase_la'
-                      ? 'bg-[#FEF3C7]'
+                      ? 'bg-[#FEF3C7] text-[#111318]'
                       : 'bg-[var(--tint)] text-[var(--ink)]'
                 }`}
               >
@@ -1086,16 +1181,19 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                   </span>
                   <span className="font-mono-num text-sm font-bold">{liveProximity.score}%</span>
                 </div>
-                <p className="text-[11px] font-medium mt-1 opacity-90">
+                <p className="text-xs font-medium mt-1 opacity-90">
                   {liveProximity.details.map((detail) => detail.replace('Reps', 'Repetições').replace('RIR', 'Repetições em reserva')).join(' · ')}
                 </p>
               </div>
             )}
 
-            <button type="submit" className="bay-btn bay-btn-primary w-full min-h-[52px] text-base">
-              <Check className="w-5 h-5" />
-              Salvar {currentSlot.label}
-            </button>
+            {/* C4: Sticky Save Bar */}
+            <div className="runner-save-bar">
+              <button type="submit" className="bay-btn bay-btn-primary w-full min-h-[52px] text-base">
+                <Check className="w-5 h-5" />
+                Salvar {currentSlot.label}
+              </button>
+            </div>
           </form>
         )}
       </div>

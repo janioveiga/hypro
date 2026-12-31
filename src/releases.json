@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.17",
+    "code": 120,
+    "description": "Consolida sistema visual com escala tipográfica, espaçamentos, sombras contidas, cabeçalho limpo e estados padronizados"
+  },
+  {
     "version": "3.16",
     "code": 119,
     "description": "Corrige ajustes de carga, acesso ao treino, grade de hábitos, amplitude, fadiga, seleção e foco semanal"

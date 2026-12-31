@@ -3,10 +3,12 @@
   --brand: #315bf0;
   --solid: #315bf0;
   --surface: #fff;
+  --surface-subtle: #f1f5fc;
   --paper: #f5f8fe;
   --ink: #142345;
   --muted-ink: #475675;
   --line: #dae3f1;
+  --line-soft: color-mix(in srgb, var(--line) 72%, transparent);
   --tint: color-mix(in srgb, var(--brand) 11%, var(--surface));
   --success-bg: #d1fae5;
   --success-ink: #064e3b;
@@ -30,9 +32,11 @@
   --solid: #315bf0;
   --paper: #0e1627;
   --surface: #192642;
+  --surface-subtle: #131d33;
   --ink: #eff5ff;
   --muted-ink: #c2d0e8;
   --line: #455776;
+  --line-soft: color-mix(in srgb, var(--line) 55%, transparent);
   --tint: color-mix(in srgb, var(--brand) 16%, var(--surface));
   --success-bg: #163c33;
   --success-ink: #a6f4d5;

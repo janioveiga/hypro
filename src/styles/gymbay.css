@@ -208,7 +208,7 @@ body .rail .daily {
 }
 @media (max-width: 520px) {
   body .rail > button {
-    font-size: clamp(9px, 2.5vw, 12px);
+    font-size: 12px;
     padding-inline: 0;
     letter-spacing: -0.25px;
   }

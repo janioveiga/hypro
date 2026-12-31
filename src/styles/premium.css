@@ -806,3 +806,164 @@ body #root .exercise-runner button[data-set-slot][aria-pressed="true"] {
     justify-content: flex-start;
   }
 }
+
+/* 3.17 A1–A6: Sistema visual — tipografia (5 níveis), hierarquia de superfícies,
+   cabeçalho limpo e estados padronizados. */
+:root {
+  --type-display: clamp(1.375rem, 2.4vw, 1.75rem);
+  --type-title: clamp(1.125rem, 1.8vw, 1.25rem);
+  --type-subtitle: 1rem;
+  --type-body: 1rem;
+  --type-support: 0.75rem;
+}
+
+/* A1: Discrete internal separation without stacked drop shadows; preserve floating popovers & clinical alerts */
+body #root :is(.bay-card, .exercise, .fields, .metrics-card, .history-card, .session, .preferences section, dialog)
+  :is(.bay-card, .bay-card-sm, .bay-pill, [class~="border"], [class~="border-2"], [class~="border-dashed"]):not(.plans > .bay-card):not(:where(.clinical-studio, .clinical-studio *)):not(:focus-visible):not(.fatigue-checkbox):not(.option-selected):not(.set-slot-active):not([class*="border-rose"]):not([class*="border-amber"]) {
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+body #root :is(.bay-card, .exercise, .fields, .metrics-card, .history-card, .preferences section, dialog)
+  :is([class*="border-rose"]):not(:focus-visible):not(.option-selected) {
+  box-shadow: inset 0 0 0 1px var(--danger-line) !important;
+}
+body #root :is(.bay-card, .exercise, .fields, .metrics-card, .history-card, .preferences section, dialog)
+  :is([class*="border-amber"]):not(:focus-visible):not(.option-selected) {
+  box-shadow: inset 0 0 0 1px var(--warning-line) !important;
+}
+body #root .session .plans > .bay-card {
+  box-shadow: var(--lift) !important;
+}
+body #root .clinical-studio {
+  background: var(--clinical-bg);
+  color: var(--clinical-ink);
+  box-shadow: none !important;
+}
+
+/* A2: Five typographic levels, >=16px body/controls, >=12px support text */
+body #root :is(h1:not(.session h1):not(dialog h1), .metrics-header h2, .history-tab h1) {
+  font-size: var(--type-display);
+  line-height: 1.2;
+}
+body #root :is(.bay-card, .preferences section, .metrics-card) > :is(h2, .flex > h2) {
+  font-size: var(--type-title);
+  line-height: 1.25;
+}
+body #root :is(h3, .exercise-row h3) {
+  font-size: var(--type-subtitle);
+  line-height: 1.35;
+}
+body #root :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+  font-size: max(1rem, 16px);
+}
+body #root :is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], .text-xs, small, .eyebrow, .bay-pill, .metric-dates):not(:where(input, textarea, .gb-trigger)) {
+  font-size: max(var(--type-support), 12px);
+}
+
+/* A3: Consistent 8 / 16 / 24 / 32px rhythm */
+@media (min-width: 900px) and (min-height: 541px) {
+  body #root .shell.gymbay > main > * + * {
+    margin-block-start: var(--space-3);
+  }
+  body #root :is(.bay-card, .history-card, .metrics-card, .preferences section):not(.gb-focus, .energy-today, .exercise) {
+    padding: var(--space-3);
+  }
+}
+
+/* A4: Reserve vivid --solid for primary actions, hero, active nav, and selections */
+body #root .bay-btn.bay-btn-soft:not(:focus-visible) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+body #root .bay-btn.bay-btn-soft:hover:not(:disabled) {
+  background: var(--tint);
+}
+body #root .bay-btn.bay-btn-soft:focus-visible {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  outline: 3px solid var(--brand) !important;
+  outline-offset: 2px;
+}
+
+/* A5: Clean header icons without resting boxes or shadows (48px target, focus, contrast) */
+body #root .shell.gymbay .appbar button:not(.profile),
+body #root .shell.gymbay .appbar button.profile {
+  background: transparent;
+  box-shadow: none !important;
+  min-width: 48px;
+  min-height: 48px;
+}
+body #root .shell.gymbay .appbar button:not(.profile) {
+  color: var(--brand);
+  position: relative;
+}
+body #root .shell.gymbay .appbar button:not(.profile):not([aria-current="page"]):hover:not(:disabled) {
+  background: var(--tint);
+}
+body #root .shell.gymbay .appbar button:not(.profile):not([aria-current="page"]):focus-visible,
+body #root .shell.gymbay .appbar button.profile:focus-visible {
+  outline: 3px solid var(--brand) !important;
+  outline-offset: 2px;
+  background: var(--tint);
+}
+body #root .shell.gymbay .appbar .library-shortcut[aria-current="page"],
+body #root .shell.gymbay .appbar .library-shortcut[aria-current="page"]:focus-visible {
+  background: var(--solid);
+  color: #ffffff;
+}
+body #root .shell.gymbay .appbar .library-shortcut[aria-current="page"]:focus-visible {
+  outline: 3px solid var(--brand) !important;
+  outline-offset: 2px;
+}
+body #root .shell.gymbay .appbar button:is(.due, [data-due="true"]) {
+  color: var(--danger-ink);
+}
+body #root .shell.gymbay .appbar button:is(.due, [data-due="true"])::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  outline: 2px solid var(--paper);
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+@media (forced-colors: active) {
+  body #root .shell.gymbay .appbar button:is(.due, [data-due="true"])::after {
+    outline-color: Canvas;
+  }
+}
+
+/* A6: Unified states (selected, available, completed, unavailable) with non-color cues */
+body #root [data-ui-state="selected"] {
+  background: var(--solid);
+  color: #ffffff;
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+body #root [data-ui-state="available"]:not(:focus-visible) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+body #root :is(.session[data-finished="true"], [data-ui-state="completed"]):not(:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--success-line) !important;
+}
+body #root :is([data-ui-state="available"], [data-ui-state="completed"]):focus-visible {
+  outline: 3px solid var(--brand) !important;
+  outline-offset: 2px;
+}
+body #root :is(button:disabled, [aria-disabled="true"], [data-ui-state="unavailable"]):not(.gb-week button):not(.metrics-date-step):not(.set-slot-active):not(.option-selected):not([aria-pressed="true"]):not([aria-current="page"]):not(fieldset:disabled button) {
+  opacity: 0.58;
+  cursor: not-allowed;
+  outline: 1px dashed var(--line);
+  outline-offset: -1px;
+  scale: none;
+}
+body #root .exercise-runner button[data-set-slot][aria-pressed="true"]:disabled {
+  opacity: 1;
+  cursor: default;
+}

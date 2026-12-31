@@ -66,12 +66,16 @@ function useEnergy(todayOnly: boolean) {
 function EnergyRow({
   day,
   today = false,
+  embedded = false,
 }: {
   day?: EnergyDay;
   today?: boolean;
+  embedded?: boolean;
 }) {
   const label = today
-    ? 'Saldo estimado de hoje'
+    ? embedded
+      ? 'Saldo estimado'
+      : 'Saldo estimado de hoje'
     : calendar.format(new Date(day!.date));
   const status = !day
     ? 'Sem registros'
@@ -85,7 +89,7 @@ function EnergyRow({
             ' calorias' +
             (day.partial ? ' · parcial' : '');
   return (
-    <details className="energy-row">
+    <details className={embedded ? 'energy-row energy-row-embedded' : 'energy-row'}>
       <summary>
         {today && (
           <span className="energy-icon">
@@ -146,12 +150,23 @@ function EnergyRow({
   );
 }
 
-export const EnergyToday = memo(function EnergyToday() {
-  return useShowCalories() ? <TodayCounter /> : null;
+export const EnergyToday = memo(function EnergyToday({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
+  return useShowCalories() ? <TodayCounter embedded={embedded} /> : null;
 });
 
-function TodayCounter() {
+function TodayCounter({ embedded = false }: { embedded?: boolean }) {
   const rows = useEnergy(true);
+  if (embedded) {
+    return (
+      <div className="energy-today energy-embedded" aria-label="Calorias de hoje">
+        <EnergyRow today embedded day={rows[0]} />
+      </div>
+    );
+  }
   return (
     <section className="bay-card energy-today" aria-label="Calorias de hoje">
       <EnergyRow today day={rows[0]} />

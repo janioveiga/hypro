@@ -24,7 +24,8 @@ import { Exercise3DViewer } from '@/components/viewer3d/Exercise3DViewer';
 import { getCatalogByGroup, getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import type { ResolvedExercise } from '@/core/engine/planResolver';
 import type { ExerciseExecutionLog } from '@/core/types/logs';
-import { useBayGymStore } from '@/state/useBayGymStore';
+import { DailyOverview } from '@/components/DayCards';
+import { getLastExerciseForSession, useBayGymStore } from '@/state/useBayGymStore';
 import { ActiveExerciseRunner } from './ActiveExerciseRunner';
 
 function ElapsedMinutes({start}: {start:string}) {
@@ -39,6 +40,7 @@ export const WorkoutTab: React.FC = () => {
     resolvedDay,
     selectedSessionId,
     disabledExercises,
+    workoutSessions,
     activeWorkoutSession,
     activeTimer,
     exerciseExecutions,
@@ -57,6 +59,7 @@ export const WorkoutTab: React.FC = () => {
     toggleExerciseDisabled,
     finishWorkoutSession,
     setActiveTab,
+    todayIso,
   } = useBayGymStore(useShallow(s => ({
     activePlan: s.activePlan,
     todayIso: s.todayIso,
@@ -64,6 +67,7 @@ export const WorkoutTab: React.FC = () => {
     resolvedDay: s.resolvedDay,
     selectedSessionId: s.selectedSessionId,
     disabledExercises: s.disabledExercises,
+    workoutSessions: s.workoutSessions,
     activeWorkoutSession: s.activeWorkoutSession,
     activeTimer: s.activeTimer,
     exerciseExecutions: s.exerciseExecutions,
@@ -153,14 +157,29 @@ export const WorkoutTab: React.FC = () => {
     [disabledExercises]
   );
 
-  // Executions belonging to active session (if started today for this session)
+  const todayKey = todayIso.slice(0, 10);
+  const matchingSession = useMemo(() => {
+    if (!effectiveSession) return null;
+    if (
+      activeWorkoutSession?.sessao_id === effectiveSession.sessao_id &&
+      activeWorkoutSession.date.slice(0, 10) === todayKey
+    ) {
+      return activeWorkoutSession;
+    }
+    return (
+      workoutSessions
+        .filter((ws) => ws.date.slice(0, 10) === todayKey && ws.sessao_id === effectiveSession.sessao_id)
+        .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0] ?? null
+    );
+  }, [activeWorkoutSession, effectiveSession, todayKey, workoutSessions]);
+
+  // Executions belonging to matching session (today for this selected session)
   const sessionExecutions = useMemo(() => {
-    if (!activeWorkoutSession || !effectiveSession) return [];
-    if (activeWorkoutSession.sessao_id !== effectiveSession.sessao_id) return [];
+    if (!matchingSession || !effectiveSession) return [];
     return exerciseExecutions
-      .filter((e) => e.session_id === activeWorkoutSession.id)
+      .filter((e) => e.session_id === matchingSession.id)
       .sort((a, b) => a.ordem_executada - b.ordem_executada);
-  }, [activeWorkoutSession, effectiveSession, exerciseExecutions]);
+  }, [matchingSession, effectiveSession, exerciseExecutions]);
 
   const prescribedById = useMemo(() => {
     const map = new Map<string, ResolvedExercise>();
@@ -196,12 +215,16 @@ export const WorkoutTab: React.FC = () => {
     );
   }, [sessionExecutions, setLogs]);
   const sessionSetCount = sessionSets.length;
-  const sessionTiming = activeWorkoutSession?.status === 'completed'
-    ? historyWorkoutTime(activeWorkoutSession, sessionExecutions, sessionSets) : null;
+  const sessionTiming = matchingSession?.status === 'completed'
+    ? historyWorkoutTime(matchingSession, sessionExecutions, sessionSets) : null;
   const minutes = sessionTiming?.seconds == null ? null : Math.max(1, Math.round(sessionTiming.seconds / 60));
 
   const handleFinish = async () => {
-    if (finishingRef.current || activeWorkoutSession?.status !== 'in_progress') return;
+    if (
+      finishingRef.current ||
+      matchingSession?.status !== 'in_progress' ||
+      activeWorkoutSession?.id !== matchingSession.id
+    ) return;
     finishingRef.current = true;
     setFinishing(true);
     setFinishError(false);
@@ -245,7 +268,7 @@ export const WorkoutTab: React.FC = () => {
         );
       }
       if (!target) throw new Error('Exercício indisponível');
-      if (target.encerramento && activeWorkoutSession?.status === 'in_progress')
+      if (target.encerramento && matchingSession?.status === 'in_progress' && activeWorkoutSession?.id === matchingSession.id)
         await resumeExercise(target.id);
       else openExerciseRunner(target.id);
     } catch {
@@ -335,24 +358,34 @@ export const WorkoutTab: React.FC = () => {
     }
   }
 
-  const done = activeWorkoutSession?.status === 'completed' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
-  const sessionInProgress = activeWorkoutSession?.status === 'in_progress' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
+  const done = matchingSession?.status === 'completed';
+  const sessionInProgress = matchingSession?.status === 'in_progress';
+  const allDisabled = orderedCards.length > 0 && orderedCards.every(({ prescribed }) => disabledSet.has(prescribed.exercicio_id));
+  const lastOpenedExecId = sessionInProgress && matchingSession ? getLastExerciseForSession(matchingSession.id) : null;
+  const isActionable = (exec: ExerciseExecutionLog | undefined, prescribedId: string) =>
+    !disabledSet.has(prescribedId) && !exec?.concluido_direto && !exec?.encerramento;
   const hasActiveTimer = (exec?: ExerciseExecutionLog) =>
     Boolean(
       exec &&
+      matchingSession &&
+      exec.session_id === matchingSession.id &&
       activeTimer &&
       (activeTimer.kind === 'workout_set' || activeTimer.kind === 'workout_rest') &&
       activeTimer.ref_id.startsWith(`${exec.id}:`)
     );
-  const nextCard = orderedCards.find(({ exec, prescribed }) => hasActiveTimer(exec) && !disabledSet.has(prescribed.exercicio_id) && !exec?.concluido_direto && !exec?.encerramento)
+  const nextCard = orderedCards.find(({ exec, prescribed }) => hasActiveTimer(exec) && isActionable(exec, prescribed.exercicio_id))
+    ?? (lastOpenedExecId
+      ? orderedCards.find(({ exec, prescribed }) => exec?.id === lastOpenedExecId && isActionable(exec, prescribed.exercicio_id))
+      : undefined)
     ?? orderedCards.find(({ exec, prescribed }) => {
-      if (disabledSet.has(prescribed.exercicio_id) || exec?.concluido_direto || exec?.encerramento) return false;
+      if (!isActionable(exec, prescribed.exercicio_id)) return false;
       const count = exec ? setLogs.filter((s) => s.exercise_execution_id === exec.id && s.tipo_serie !== 'aquecimento' && s.status_serie !== 'pulada').length : 0;
       return count < prescribed.series_alvo;
     })
-    ?? orderedCards.find(({ exec, prescribed }) => !disabledSet.has(prescribed.exercicio_id) && !exec?.concluido_direto && !exec?.encerramento);
+    ?? orderedCards.find(({ exec, prescribed }) => isActionable(exec, prescribed.exercicio_id));
   return (
-    <div className="space-y-4 pb-6">
+    <div className="hoje-layout">
+      <div className="hoje-hero space-y-4">
       <section className="session" data-finished={done}>
         <div className="session-art" aria-hidden="true">
           <svg viewBox="0 0 340 154" fill="none">
@@ -392,8 +425,12 @@ export const WorkoutTab: React.FC = () => {
         <h1>{effectiveSession?.nome.split('—').at(-1)?.trim() || 'Dia de descanso'}</h1>
         {done ? null : effectiveSession ? (
           <p>
-            {orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
-            {sessionInProgress && <ElapsedMinutes start={activeWorkoutSession.started_at} />}
+            {orderedCards.length === 0
+              ? 'Este treino ainda não tem exercícios cadastrados.'
+              : allDisabled
+                ? 'Todos os exercícios desta sessão estão desativados. Reative abaixo para treinar.'
+                : <>{orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
+                    {sessionInProgress && matchingSession && <ElapsedMinutes start={matchingSession.started_at} />}</>}
           </p>
         ) : (
           <p>
@@ -424,11 +461,41 @@ export const WorkoutTab: React.FC = () => {
             )}
           </>
         )}
+        {effectiveSession && sessionInProgress && !done && !showSummary && !nextCard && orderedCards.length > 0 && !allDisabled && (
+          <button
+            type="button"
+            disabled={finishing}
+            onClick={handleFinish}
+            className="session-cta bay-btn"
+          >
+            <CheckCircle2 size={16} aria-hidden="true" />
+            {finishing ? 'Finalizando…' : 'Finalizar treino'}
+          </button>
+        )}
+        {effectiveSession && !done && !showSummary && orderedCards.length === 0 && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('protocolo')}
+            className="session-cta bay-btn"
+          >
+            Abrir Protocolo
+          </button>
+        )}
+        {!effectiveSession && resolvedDay?.cardioPrescribedToday && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('cardio')}
+            className="session-cta bay-btn"
+          >
+            <Play size={16} fill="currentColor" aria-hidden="true" />
+            Abrir Cardio
+          </button>
+        )}
         {done && !showSummary && (
             <p>Treino concluído{minutes ? ' em ' + minutes + (minutes === 1 ? ' minuto' : ' minutos') : ''}.</p>
           )}
       </section>
-      {showSummary && activeWorkoutSession?.status === 'completed' && (
+      {showSummary && matchingSession?.status === 'completed' && (
         <motion.section
           ref={summaryRef}
           initial={reducedMotion ? {opacity:0} : { opacity: 0, y: shift(), scale: 0.98 }}
@@ -487,8 +554,13 @@ export const WorkoutTab: React.FC = () => {
           </div>
         </motion.section>
       )}
+      </div>
+      <aside className="hoje-aside" aria-label="Resumo do dia">
+        <DailyOverview training={sessionInProgress} />
+      </aside>
       {effectiveSession && !showSummary && (
-        <>
+        <section className="hoje-exercises" aria-label="Exercícios de hoje">
+          {orderedCards.length > 0 && <h2 className="hoje-exercises-title">Exercícios de hoje</h2>}
           {/* Exercise Cards */}
           <p role="status" className={drag.error ? "text-sm" : "sr-only"}>{drag.error || drag.message}</p>
           <div className="exercise-list" ref={drag.ref}>
@@ -522,7 +594,7 @@ export const WorkoutTab: React.FC = () => {
                   layoutDependency={idx}
                   layout={reducedMotion ? false : 'position'}
                   transition={timing('snap')}
-                  className={`bay-card exercise p-4 space-y-2 ${isDisabled ? 'opacity-65 bg-slate-100' : ''}`}
+                  className={`bay-card exercise p-4 space-y-2 ${isDisabled ? 'exercise-disabled' : ''}`}
                 >
                   <div className="exercise-row">
                     <span className="sequence">{idx + 1}</span>
@@ -703,20 +775,18 @@ export const WorkoutTab: React.FC = () => {
           )}
 
           {/* Finish Workout Button */}
-          {activeWorkoutSession &&
-            activeWorkoutSession.status === 'in_progress' &&
-            activeWorkoutSession.sessao_id === effectiveSession.sessao_id && (
-              <button
-                type="button"
-                onClick={handleFinish}
-                disabled={finishing}
-                className="bay-btn bay-btn-ink w-full min-h-[54px] text-base"
-              >
-                <CheckCircle2 className="w-5 h-5 text-[#10B981]" />
-                {finishing ? 'Finalizando…' : 'Finalizar Treino de Hoje'}
-              </button>
-            )}
-        </>
+          {sessionInProgress && matchingSession && (
+            <button
+              type="button"
+              onClick={handleFinish}
+              disabled={finishing}
+              className="bay-btn bay-btn-ink w-full min-h-[54px] text-base"
+            >
+              <CheckCircle2 className="w-5 h-5 text-[#10B981]" />
+              {finishing ? 'Finalizando…' : 'Finalizar Treino de Hoje'}
+            </button>
+          )}
+        </section>
       )}
 
       {/* Native <dialog> Modal for "Trocar só hoje" (Modern Web Guidance compliant!) */}

@@ -1,5 +1,7 @@
 # GymBay — Protocolo Científico de Hipertrofia em Malha Fechada
 
+> Desenvolvimento da interface a partir da 3.15 — [ambiente e passagem para o Antigravity](ANTIGRAVITY.md) · [roteiro 3.16 a 3.22](docs/antigravity/roteiro.md)
+
 O GymBay registra os treinos e a rotina no próprio aparelho. O protótipo funciona sem chave de IA. O Baymax mostra dicas fixas, sem analisar seus registros ou chamar um serviço externo. A revisão periódica pode ser feita por arquivo ou solicitada ao provedor escolhido com uma chave configurada.
 
 ## Comece sem chave

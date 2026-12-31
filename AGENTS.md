@@ -41,7 +41,7 @@
 ## 3. Environment & Verification Commands
 Run `./scripts/bootstrap-dev-env.sh` on any new machine/container to verify Node 22+, Java 21, Android SDK, install dependencies, rebuild `esbuild` if needed, and run the full verification suite:
 ```bash
-npm test            # Vitest (must pass 100%, currently 60/60 across 10 files)
+npm test            # Vitest (must pass 100%, 3.15 baseline 210 tests across 51 files)
 npm run typecheck   # tsc --noEmit (must exit 0)
 npm run build       # tsc -b && vite build (must exit 0)
 ```

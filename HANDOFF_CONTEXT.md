@@ -1,3 +1,5 @@
+> Continuação do GymBay 3.15 em [ANTIGRAVITY.md](ANTIGRAVITY.md). As versões, contagens e a fila da seção 4 abaixo são históricas.
+
 # BayGym — Complete Technical Handoff & Execution Context
 
 > Atualização do protótipo 2.0 em 27/12/2026. O aplicativo agora inclui perfis locais, planejamento manual e assistido, edição de metas, histórico completo para o agente, métricas interativas e confirmações animadas. Veja o README para o fluxo atual. Os 84 testes passaram. Ainda é preciso validar a atualização em aparelho Android e a integração com uma chave real do Gemini. O texto abaixo registra o contexto anterior.

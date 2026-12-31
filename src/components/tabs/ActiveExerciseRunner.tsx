@@ -551,7 +551,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           data-model
           className="bay-btn bay-btn-soft text-xs px-3"
         >
-          <Dumbbell className="w-4 h-4 text-[#E63946]" />
+          <Dumbbell className="w-4 h-4 text-[var(--brand)]" />
           {show3D ? 'Ocultar demonstração' : 'Ver demonstração'}
         </button>
       </div>
@@ -676,7 +676,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           </button>
         </div>
 
-        <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1">
+        <div className="flex w-full min-w-0 gap-2 overflow-x-auto pt-1 px-1 pb-2">
           {slots.map((slot) => {
             const done = loggedByIndex.get(slot.setIndex);
             const active = slot.setIndex === currentSlot.setIndex;
@@ -688,19 +688,20 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 key={slot.setIndex}
                 type="button"
                 disabled={phase !== 'idle'}
-                aria-pressed={active} data-set-slot
+                aria-pressed={active} data-set-slot data-selected={active || undefined}
                 onClick={() => setSelectedSetIndex(slot.setIndex)}
-                className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#111318] text-left ${
+                className={`shrink-0 min-h-[48px] px-3 py-1.5 rounded-xl border-2 text-left relative ${
                   active
-                    ? 'bg-[#E63946] text-white shadow-[0_3px_0_#111318]'
+                    ? 'set-slot-active border-[var(--brand)] text-white shadow-[0_3px_0_var(--ink)]'
                     : done
                       ? isSkipped
-                        ? 'bg-slate-200 text-slate-600 line-through'
-                        : 'bg-[#D1FAE5] text-[#064E3B]'
-                      : 'bg-white text-[#111318]'
+                        ? 'bg-slate-200 border-[#111318] text-slate-600 line-through'
+                        : 'bg-[#D1FAE5] border-[#111318] text-[#064E3B]'
+                      : 'bg-white border-[#111318] text-[#111318]'
                 }`}
               >
-                <span className="block text-[11px] font-bold leading-tight">
+                <span className="flex items-center gap-1.5 text-[12px] font-bold leading-tight">
+                  {active && <span className="selection-cue" aria-hidden="true" />}
                   {slot.label}
                   {isExtra && ' · Extra'}
                 </span>
@@ -805,8 +806,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
         {/* STAGE 2: Executing Set */}
         {phase === 'executing' && (
           <div className="space-y-4 text-center py-2">
-            <div className="inline-flex items-center gap-2 bay-pill bg-[#FFE4E6] text-[#111318]">
-              <Flame className="w-4 h-4 text-[#E63946] animate-pulse" />
+            <div className="inline-flex items-center gap-2 bay-pill bg-[var(--tint)] text-[var(--ink)]">
+              <Flame className="w-4 h-4 text-[var(--brand)] animate-pulse" />
               Série em andamento
             </div>
 
@@ -818,7 +819,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               disabled={!isSetTimerActive}
               className="bay-btn bay-btn-ink w-full min-h-[56px] text-base"
             >
-              <Square className="w-4 h-4 fill-current text-[#E63946]" />
+              <Square className="w-4 h-4 fill-current text-current" />
               Finalizar série e iniciar descanso
             </button>
           </div>
@@ -838,34 +839,33 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               <label htmlFor="set-carga" className="block text-xs font-bold">
                 Carga em quilogramas
               </label>
-              <div className="flex items-center gap-2">
+              <div className="load-step-row">
                 <button
                   type="button"
-                  onClick={() => setCargaKg((v) => Math.max(0, Math.round((v - 2.5) * 10) / 10))}
-                  className="bay-btn bay-btn-soft px-3 min-h-[48px] font-mono-num text-sm"
+                  onClick={() => setCargaKg((v) => Math.max(0, Math.round((v - 2.5) * 10000) / 10000))}
+                  className="bay-btn bay-btn-soft load-step-btn min-h-[48px] min-w-[48px] font-mono-num text-sm"
                   aria-label="Diminuir carga em 2,5 quilogramas"
                 >
-                  <Minus className="w-4 h-4" />
-                  2.5
+                  −2,5
                 </button>
                 <input
                   id="set-carga"
                   name="carga_kg"
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min={0}
                   value={cargaKg}
                   onChange={(e) => setCargaKg(Math.max(0, Number(e.target.value)))}
-                  className="bay-input text-center font-mono-num font-bold text-lg"
+                  className="bay-input text-center font-mono-num font-bold text-lg min-w-0"
                 />
                 <button
                   type="button"
-                  onClick={() => setCargaKg((v) => Math.round((v + 2.5) * 10) / 10)}
-                  className="bay-btn bay-btn-soft px-3 min-h-[48px] font-mono-num text-sm"
+                  onClick={() => setCargaKg((v) => Math.round((v + 2.5) * 10000) / 10000)}
+                  className="bay-btn bay-btn-soft load-step-btn min-h-[48px] min-w-[48px] font-mono-num text-sm"
                   aria-label="Aumentar carga em 2,5 quilogramas"
                 >
-                  <Plus className="w-4 h-4" />
-                  2.5
+                  +2,5
                 </button>
               </div>
             </div>
@@ -920,13 +920,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                         key={val}
                         type="button"
                         aria-pressed={active}
+                        data-selected={active || undefined}
                         onClick={() => setRir(val)}
-                        className={`min-h-[44px] rounded-xl border-2 border-[#111318] font-mono-num text-sm font-bold ${
+                        className={`min-h-[48px] rounded-xl border-2 font-mono-num text-sm font-bold ${
                           active
-                            ? 'bg-[#E63946] text-white shadow-[0_2px_0_#111318]'
-                            : 'bg-white text-[#111318]'
+                            ? 'option-selected text-white shadow-[0_2px_0_var(--ink)]'
+                            : 'bg-white border-[#111318] text-[#111318]'
                         }`}
                       >
+                        {active && <span className="selection-cue" aria-hidden="true" />}
                         {val === 5 ? '5+' : val}
                       </button>
                     );
@@ -938,7 +940,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             {/* Amplitude ROM */}
             <fieldset className="space-y-1.5">
               <legend className="text-xs font-bold">Amplitude de movimento</legend>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="rom-options">
                 {(
                   [
                     { id: 'completa', label: 'Completa' },
@@ -952,13 +954,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                       key={opt.id}
                       type="button"
                       aria-pressed={active}
+                      data-selected={active || undefined}
                       onClick={() => setRom(opt.id)}
-                      className={`min-h-[44px] rounded-xl border-2 border-[#111318] text-xs font-bold ${
+                      className={`min-h-[48px] rounded-xl border-2 text-sm font-bold ${
                         active
-                          ? 'bg-[#111318] text-white'
-                          : 'bg-white text-[#111318]'
+                          ? 'option-selected text-white'
+                          : 'bg-white border-[#111318] text-[#111318]'
                       }`}
                     >
+                      {active && <span className="selection-cue" aria-hidden="true" />}
                       {opt.label}
                     </button>
                   );
@@ -967,13 +971,13 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
             </fieldset>
 
             {/* Muito Cansado toggle */}
-            <label className="flex items-center justify-between p-3 rounded-xl border-2 border-[#111318] bg-[#F5F6FA] cursor-pointer">
-              <span className="text-xs font-bold">Senti muita fadiga nesta série</span>
+            <label className="fatigue-toggle flex items-center justify-between gap-3 p-3 rounded-xl border-2 cursor-pointer">
+              <span className="text-sm font-bold">Senti muita fadiga nesta série</span>
               <input
                 type="checkbox"
                 checked={fadigaAlta}
                 onChange={(e) => setFadigaAlta(e.target.checked)}
-                className="w-5 h-5 accent-[#E63946]"
+                className="fatigue-checkbox"
               />
             </label>
 
@@ -1067,7 +1071,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                     ? 'bg-[#D1FAE5]'
                     : liveProximity.status === 'quase_la'
                       ? 'bg-[#FEF3C7]'
-                      : 'bg-[#FFE4E6]'
+                      : 'bg-[var(--tint)] text-[var(--ink)]'
                 }`}
               >
                 <div className="flex items-center justify-between">

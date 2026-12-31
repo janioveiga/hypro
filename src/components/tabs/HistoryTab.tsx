@@ -150,11 +150,13 @@ export default function HistoryTab() {
   const {
     todayIso, workoutSessions, exerciseExecutions, setLogs, allCardioLogs,
     allMealLogs, allHydrationLogs, recentSleepLogs, recentCheckins, userProfile, planVersions, editHistory,
+    setActiveTab,
   } = useBayGymStore(useShallow(s => ({
     todayIso:s.todayIso,workoutSessions:s.workoutSessions,exerciseExecutions:s.exerciseExecutions,
     setLogs:s.setLogs,allCardioLogs:s.allCardioLogs,allMealLogs:s.allMealLogs,
     allHydrationLogs:s.allHydrationLogs,recentSleepLogs:s.recentSleepLogs,recentCheckins:s.recentCheckins,
     userProfile:s.userProfile,planVersions:s.planVersions,editHistory:s.editHistory,
+    setActiveTab:s.setActiveTab,
   })));
   const [editing, setEditing] = useState<HistoryEdit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -224,7 +226,22 @@ export default function HistoryTab() {
   return (
     <div className="history-tab">
       <header className="library-entry"><h1 className="font-display"><CalendarDays size={24} /> Histórico</h1><LibraryButton /></header>
-      {dates.length === 0 ? <p className="history-card">Ainda não há registros.</p> : (
+      {dates.length === 0 ? (
+        <div className="history-empty history-card">
+          <p className="font-bold">Ainda não há registros.</p>
+          <p className="text-[var(--muted-ink)]">
+            Comece o treino de hoje ou consulte os exercícios disponíveis na Biblioteca.
+          </p>
+          <div className="history-empty-actions">
+            <button type="button" className="bay-btn bay-btn-primary" onClick={() => setActiveTab('treino')}>
+              Ir para Hoje
+            </button>
+            <button type="button" className="bay-btn bay-btn-soft" onClick={() => setActiveTab('biblioteca')}>
+              Abrir Biblioteca
+            </button>
+          </div>
+        </div>
+      ) : (
         <dl className="history-summary" aria-label="Resumo do histórico">
           {summaryItems.map(([label, value, note]) => <div key={label} className="history-card">
             <dt>{label}</dt><dd>{value}</dd>{note && <small>{note}</small>}

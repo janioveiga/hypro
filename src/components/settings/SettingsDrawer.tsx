@@ -230,176 +230,195 @@ export const SettingsDrawer: React.FC = () => {
             </div>
           )}
 
-          <Appearance/><MonitoringPanel/><AccountSwitcher/><AiConnection/>
-          {/* 3. Avatar Operação Big Hero Picker */}
-          <section className="space-y-2.5 border-t border-[#111318]/15 pt-4" aria-label="Avatar Operação Big Hero">
-            <h2 className="font-display font-bold text-sm">Avatar Operação Big Hero (7 skins)</h2>
-            <div className="grid grid-cols-2 gap-2">
-              {BAYMAX_AVATARS.map((av) => {
-                const selected = selectedAvatarId === av.id;
-                return (
-                  <button
-                    key={av.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setSelectedAvatar(av.id)}
-                    className={`p-2 rounded-xl border-2 border-[#111318] flex items-center gap-2 text-left min-h-[54px] ${
-                      selected
-                        ? 'bg-[#FFE4E6] shadow-[0_3px_0_#111318]'
-                        : 'bg-white'
-                    }`}
-                  >
-                    <BayGymAvatarBadge avatarId={av.id} size={36} className="shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold leading-tight truncate">{av.name}</p>
-                      <p className="text-[10px] text-[#525866] truncate">{av.tagline}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 4. Profile, Availability & Review Interval */}
-          <section className="space-y-3 border-t border-[#111318]/15 pt-4" aria-label="Perfil e disponibilidade">
-            <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
-              <User className="w-4 h-4 text-[#10B981]" />
-              Perfil, Disponibilidade & Revisão
-            </h2>
-
-            <div className="space-y-1">
-              <label htmlFor="settings-goal" className="text-xs font-bold block">
-                Objetivo Principal
-              </label>
-              <input
-                id="settings-goal"
-                type="text"
-                value={objetivo}
-                onChange={(e) => setObjetivo(e.target.value)}
-                className="bay-input text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-xs font-bold">Dias disponíveis na semana</p>
-              <div data-multiple className="grid grid-cols-7 gap-1">
-                {DAYS_OF_WEEK.map((day) => {
-                  const active = selectedDays.includes(day);
+          <div className="settings-group" role="region" aria-label="Aparência e exibição">
+            <h2 className="settings-group-title">Aparência e exibição</h2>
+            <Appearance />
+            <MonitoringPanel />
+            <section className="space-y-2.5 pt-2" aria-label="Avatar Operação Big Hero">
+              <h3 className="font-display font-bold text-sm">Avatar Operação Big Hero (7 skins)</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {BAYMAX_AVATARS.map((av) => {
+                  const selected = selectedAvatarId === av.id;
                   return (
                     <button
-                      key={day}
+                      key={av.id}
                       type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleDay(day)}
-                      className={`min-h-[40px] rounded-lg border-2 border-[#111318] text-[11px] font-bold ${
-                        active ? 'bg-[#E63946] text-white' : 'bg-white text-[#111318]'
+                      aria-pressed={selected}
+                      data-selected={selected || undefined}
+                      onClick={() => setSelectedAvatar(av.id)}
+                      className={`p-2 rounded-xl flex items-center gap-2 text-left min-h-[54px] relative ${
+                        selected ? 'option-selected' : 'bg-[var(--surface)] text-[var(--ink)]'
                       }`}
                     >
-                      {DAY_LABELS[day]}
+                      {selected && <span className="selection-cue" aria-hidden="true" />}
+                      <BayGymAvatarBadge avatarId={av.id} size={36} className="shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold leading-tight truncate">{av.name}</p>
+                        <p className="text-xs opacity-80 truncate">{av.tagline}</p>
+                      </div>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </section>
+          </div>
 
-            {/* Per-day duration */}
-            <div className="grid grid-cols-2 gap-2">
-              {selectedDays.map((day) => (
-                <div key={day} className="space-y-0.5">
-                  <label htmlFor={`dur-${day}`} className="text-[11px] font-bold block">
-                    {DAY_LABELS[day]} (min)
+          <div className="settings-group" role="region" aria-label="Perfil e rotina de treino">
+            <h2 className="settings-group-title flex items-center gap-1.5">
+              <User className="w-4 h-4 text-[var(--brand)]" aria-hidden="true" />
+              Perfil e rotina de treino
+            </h2>
+            <section className="space-y-3" aria-label="Perfil e disponibilidade">
+              <div className="space-y-1">
+                <label htmlFor="settings-goal" className="text-xs font-bold block">
+                  Objetivo Principal
+                </label>
+                <input
+                  id="settings-goal"
+                  type="text"
+                  value={objetivo}
+                  onChange={(e) => setObjetivo(e.target.value)}
+                  className="bay-input text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold">Dias disponíveis na semana</p>
+                <div data-multiple className="grid grid-cols-7 gap-1">
+                  {DAYS_OF_WEEK.map((day) => {
+                    const active = selectedDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-pressed={active}
+                        data-selected={active || undefined}
+                        onClick={() => toggleDay(day)}
+                        className={`min-h-[44px] rounded-lg border-2 text-xs font-bold ${
+                          active
+                            ? 'option-selected text-white'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
+                        }`}
+                      >
+                        {DAY_LABELS[day]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Per-day duration */}
+              <div className="grid grid-cols-2 gap-2">
+                {selectedDays.map((day) => (
+                  <div key={day} className="space-y-0.5">
+                    <label htmlFor={`dur-${day}`} className="text-xs font-bold block">
+                      {DAY_LABELS[day]} (min)
+                    </label>
+                    <input
+                      id={`dur-${day}`}
+                      type="number"
+                      min={20}
+                      max={180}
+                      value={durationPerDay[day]}
+                      onChange={(e) =>
+                        setDurationPerDay((prev) => ({
+                          ...prev,
+                          [day]: Number(e.target.value),
+                        }))
+                      }
+                      className="bay-input text-xs font-mono-num min-h-[44px]"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="settings-limitations" className="text-xs font-bold block">
+                  Limitações / Restrições (separadas por vírgula)
+                </label>
+                <input
+                  id="settings-limitations"
+                  type="text"
+                  value={restricoes}
+                  onChange={(e) => setRestricoes(e.target.value)}
+                  placeholder="Ex: ombro direito sensível, lombar"
+                  className="bay-input text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label htmlFor="settings-review-days" className="text-xs font-bold block">
+                    Intervalo entre revisões em dias (opcional)
                   </label>
                   <input
-                    id={`dur-${day}`}
+                    id="settings-review-days"
                     type="number"
-                    min={20}
-                    max={180}
-                    value={durationPerDay[day]}
-                    onChange={(e) =>
-                      setDurationPerDay((prev) => ({
-                        ...prev,
-                        [day]: Number(e.target.value),
-                      }))
-                    }
-                    className="bay-input text-xs font-mono-num min-h-[40px]"
+                    min={7}
+                    placeholder="Sem agendamento"
+                    value={intervaloRevisao}
+                    onChange={(e) => setIntervaloRevisao(e.target.value)}
+                    className="bay-input text-sm font-mono-num"
                   />
                 </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="settings-creatine-date" className="text-xs font-bold block">
+                    Início da Creatina
+                  </label>
+                  <input
+                    id="settings-creatine-date"
+                    type="date"
+                    value={creatineStartDate}
+                    onChange={(e) => setCreatineStartDate(e.target.value)}
+                    className="bay-input text-sm font-mono-num"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveProfileOnly()}
+                  className="bay-btn bay-btn-soft w-full text-xs"
+                >
+                  <Check className="w-4 h-4" />
+                  Salvar Alterações
+                </button>
+
+                <button
+                  type="button"
+                  disabled={replanning}
+                  onClick={() => void handleSaveAndReplan()}
+                  className="bay-btn bay-btn-primary w-full text-xs"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {replanning
+                    ? 'Replanejando com o assistente...'
+                    : 'Salvar e Replanejar Agora com o Agente'}
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div className="settings-group" role="region" aria-label="Conta e assistente">
+            <h2 className="settings-group-title">Conta e assistente</h2>
+            <AccountSwitcher />
+            <AiConnection />
+          </div>
+
+          <div className="settings-group" role="region" aria-label="Backup e versão">
+            <h2 className="settings-group-title">Backup e versão</h2>
+            <BackupPanel id="settings-backup-import" />
+            <details className="text-sm">
+              <summary>GymBay {releases[0].version} · O que mudou</summary>
+              {releases.map((r) => (
+                <p className="mt-3" key={r.code}>
+                  <strong>{r.version}</strong> · {r.description}
+                </p>
               ))}
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="settings-limitations" className="text-xs font-bold block">
-                Limitações / Restrições (separadas por vírgula)
-              </label>
-              <input
-                id="settings-limitations"
-                type="text"
-                value={restricoes}
-                onChange={(e) => setRestricoes(e.target.value)}
-                placeholder="Ex: ombro direito sensível, lombar"
-                className="bay-input text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label htmlFor="settings-review-days" className="text-xs font-bold block">
-                  Intervalo entre revisões em dias (opcional)
-                </label>
-                <input
-                  id="settings-review-days"
-                  type="number"
-                  min={7}
-                  placeholder="Sem agendamento"
-                  value={intervaloRevisao}
-                  onChange={(e) => setIntervaloRevisao(e.target.value)}
-                  className="bay-input text-sm font-mono-num"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="settings-creatine-date" className="text-xs font-bold block">
-                  Início da Creatina
-                </label>
-                <input
-                  id="settings-creatine-date"
-                  type="date"
-                  value={creatineStartDate}
-                  onChange={(e) => setCreatineStartDate(e.target.value)}
-                  className="bay-input text-sm font-mono-num"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => void handleSaveProfileOnly()}
-                className="bay-btn bay-btn-soft w-full text-xs"
-              >
-                <Check className="w-4 h-4" />
-                Salvar Alterações
-              </button>
-
-              <button
-                type="button"
-                disabled={replanning}
-                onClick={() => void handleSaveAndReplan()}
-                className="bay-btn bay-btn-primary w-full text-xs"
-              >
-                <Sparkles className="w-4 h-4" />
-                {replanning
-                  ? 'Replanejando com o assistente...'
-                  : 'Salvar e Replanejar Agora com o Agente'}
-              </button>
-            </div>
-          </section>
-
-          <BackupPanel id="settings-backup-import"/>
-          <details className="text-sm">
-            <summary>GymBay {releases[0].version} · O que mudou</summary>
-            {releases.map(r=><p className="mt-3" key={r.code}><strong>{r.version}</strong> · {r.description}</p>)}
-          </details>
+            </details>
+          </div>
         </div>
       )}
     </dialog>

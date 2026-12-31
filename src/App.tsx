@@ -1,4 +1,6 @@
 import {useShallow} from 'zustand/react/shallow';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 
 import {
   AnimatePresence,
@@ -6,6 +8,7 @@ import {
   motion,
 } from "framer-motion";
 import { motionMs, timing, shift, systemReduced, useMotionLevel } from "@/components/movement";
+import { handleAppBackAction, useReturnFocus } from "@/components/dialogFocus";
 import { History, BookOpen } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
 
@@ -13,7 +16,7 @@ import {
   AccountPicker,
   isSignedOut,
 } from "@/components/accounts/AccountSwitcher";
-import React, { lazy, Suspense, useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Activity,
   UserRound,
@@ -143,7 +146,6 @@ const tabs: Record<
     label: "Métricas",
     icon: ChartNoAxesColumn,
     view: MetricsTab,
-
   },
 };
 const routine: BayGymTabId[] = ["macros", "agua", "sono", "checkin"];
@@ -197,6 +199,8 @@ const ActiveAccount: React.FC = () => {
     setActiveTab:s.setActiveTab, selectedAvatarId:s.selectedAvatarId, reviewDue:s.reviewDue,
     setReviewOpen:s.setReviewOpen, setSettingsOpen:s.setSettingsOpen, error:s.error,
     clearError:s.clearError, activeWorkoutSession:s.activeWorkoutSession,
+    activeExerciseExecutionId:s.activeExerciseExecutionId,
+    openExerciseRunner:s.openExerciseRunner,
   })));
   const {
     initialized,
@@ -211,6 +215,78 @@ const ActiveAccount: React.FC = () => {
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState(false);
   const [tip, setTip] = useState(0);
+  const [railHint, setRailHint] = useState<{ label: string; x: number; y: number } | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const hintHideTimer = useRef<number | null>(null);
+  const suppressClick = useRef(false);
+  const dismissedUntilRef = useRef(0);
+  const railRef = useRef<HTMLElement | null>(null);
+  const menuRef = useRef(menu);
+  const expandedRef = useRef(expanded);
+  menuRef.current = menu;
+  expandedRef.current = expanded;
+
+  // E12: Return focus to triggers when closing overlays/flyout
+  useReturnFocus(state.settingsOpen);
+  useReturnFocus(state.reviewOpen);
+  useReturnFocus(menu);
+
+  const inLibrary = activeTab === "biblioteca";
+  const baseTab = inLibrary ? state.libraryOrigin?.tab ?? "treino" : activeTab;
+
+  const clearHintTimers = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    if (hintHideTimer.current !== null) {
+      window.clearTimeout(hintHideTimer.current);
+      hintHideTimer.current = null;
+    }
+  };
+
+  const showHint = (label: string, target: HTMLElement | null, autoHide = true) => {
+    if (menuRef.current) return;
+    if (hintHideTimer.current !== null) {
+      window.clearTimeout(hintHideTimer.current);
+      hintHideTimer.current = null;
+    }
+    const railRect = railRef.current?.getBoundingClientRect();
+    const btnRect = target?.getBoundingClientRect();
+    const x = railRect && btnRect
+      ? Math.max(48, Math.min(window.innerWidth - 48, btnRect.left - railRect.left + btnRect.width / 2))
+      : 0;
+    const y = railRect && btnRect
+      ? btnRect.top - railRect.top + btnRect.height / 2
+      : 24;
+    setRailHint({ label, x, y });
+    if (autoHide) {
+      hintHideTimer.current = window.setTimeout(() => {
+        setRailHint(null);
+        hintHideTimer.current = null;
+      }, 1800);
+    }
+  };
+
+  const hideHint = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    if (hintHideTimer.current !== null) {
+      window.clearTimeout(hintHideTimer.current);
+      hintHideTimer.current = null;
+    }
+    setRailHint(null);
+  };
+
+  useEffect(() => clearHintTimers, []);
+  useEffect(() => {
+    if (menu) hideHint();
+  }, [menu]);
+  useEffect(() => {
+    hideHint();
+  }, [activeTab]);
 
   useEffect(() => {
     if (!initialized) void init();
@@ -232,6 +308,46 @@ const ActiveAccount: React.FC = () => {
     };
   }, [initialized, init]);
 
+  // E12: Android hardware Back button integration (Capacitor) — single subscription using refs
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let listener: { remove: () => Promise<void> } | null = null;
+    void CapApp.addListener("backButton", () => {
+      const store = useBayGymStore.getState();
+      const openDialogs = document.querySelectorAll("dialog[open]");
+      if (openDialogs.length > 0 && !store.settingsOpen && !store.reviewOpen) {
+        const top = openDialogs[openDialogs.length - 1] as HTMLDialogElement;
+        const cancelEvent = new Event("cancel", { cancelable: true });
+        if (top.dispatchEvent(cancelEvent)) top.close?.();
+        return;
+      }
+      const handled = handleAppBackAction({
+        settingsOpen: store.settingsOpen,
+        reviewOpen: store.reviewOpen,
+        menuOpen: menuRef.current,
+        baymaxExpanded: expandedRef.current,
+        activeExerciseExecutionId: store.activeExerciseExecutionId,
+        activeTab: store.activeTab,
+        baseTab: store.activeTab === "biblioteca" ? store.libraryOrigin?.tab ?? "treino" : store.activeTab,
+        setSettingsOpen: store.setSettingsOpen,
+        setReviewOpen: store.setReviewOpen,
+        setMenuOpen: setMenu,
+        setBaymaxExpanded: setExpanded,
+        closeExerciseRunner: () => store.openExerciseRunner(null),
+        setActiveTab: store.setActiveTab,
+      });
+      if (!handled) void CapApp.exitApp();
+    }).then((handle) => {
+      if (active) listener = handle;
+      else void handle.remove();
+    }).catch(() => {});
+    return () => {
+      active = false;
+      void listener?.remove();
+    };
+  }, []);
+
   if (!initialized)
     return (
       <p role="status" className="p-8 text-center">
@@ -245,22 +361,81 @@ const ActiveAccount: React.FC = () => {
       </div>
     );
 
-  const inLibrary = activeTab === "biblioteca";
-  const baseTab = inLibrary ? state.libraryOrigin?.tab ?? "treino" : activeTab;
   const { level, progressPct } = computeLevelFromXp(gamification.total_xp);
+
+  const railPointerProps = (label: string, preload?: () => void) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      preload?.();
+      suppressClick.current = false;
+      const target = e.currentTarget;
+      if (e.pointerType === "touch") {
+        if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current);
+        longPressTimer.current = window.setTimeout(() => {
+          suppressClick.current = true;
+          showHint(label, target, true);
+          longPressTimer.current = null;
+        }, 450);
+      }
+    },
+    onPointerUp: () => {
+      if (longPressTimer.current !== null) {
+        window.clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+      }
+    },
+    onPointerCancel: () => {
+      suppressClick.current = false;
+      if (longPressTimer.current !== null) {
+        window.clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+      }
+    },
+    onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType !== "touch" && Date.now() >= dismissedUntilRef.current) {
+        showHint(label, e.currentTarget, true);
+      }
+    },
+    onPointerLeave: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType !== "touch") {
+        suppressClick.current = false;
+        hideHint();
+      }
+    },
+    onFocus: (e: React.FocusEvent<HTMLButtonElement>) => {
+      preload?.();
+      const focusVisible = (() => {
+        try { return e.currentTarget.matches(":focus-visible"); } catch { return true; }
+      })();
+      if (focusVisible) showHint(label, e.currentTarget, true);
+    },
+    onBlur: () => {
+      suppressClick.current = false;
+      hideHint();
+    },
+    onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (suppressClick.current) e.preventDefault();
+    },
+  });
 
   function link(id: BayGymTabId) {
     const { label, icon: Icon, preload } = tabs[id];
+    const inMenu = routine.includes(id);
     return (
       <button
         key={id}
         type="button"
         aria-label={label}
         title={label}
-        onPointerDown={preload}
-        onFocus={preload}
         aria-current={activeTab === id ? "page" : undefined}
-        onClick={() => {
+        {...(!inMenu ? railPointerProps(label, preload) : { onPointerDown: preload, onFocus: preload })}
+        onClick={(e) => {
+          if (!inMenu && suppressClick.current) {
+            e.preventDefault();
+            suppressClick.current = false;
+            return;
+          }
+          dismissedUntilRef.current = Date.now() + 700;
+          hideHint();
           setMenu(false);
           setExpanded(false);
           state.setActiveTab(id);
@@ -269,11 +444,11 @@ const ActiveAccount: React.FC = () => {
         {activeTab === id && (
           <motion.i
             className="nav-marker"
-            layoutId={routine.includes(id) ? "routine-link" : "nav"}
+            layoutId={inMenu ? "routine-link" : "nav"}
           />
         )}
         <Icon aria-hidden size={22} />
-        {routine.includes(id) && label}
+        {inMenu && label}
       </button>
     );
   }
@@ -283,6 +458,7 @@ const ActiveAccount: React.FC = () => {
       data-theme-mode={themeMode}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          hideHint();
           if (inLibrary && !menu && !state.settingsOpen && !state.reviewOpen && !e.defaultPrevented)
             state.setActiveTab(baseTab);
           setMenu(false);
@@ -337,7 +513,16 @@ const ActiveAccount: React.FC = () => {
           <Settings size={21} />
         </button>
       </header>
-      <nav className="rail" aria-label="Navegação principal do GymBay">
+      <nav ref={railRef} className="rail" aria-label="Navegação principal do GymBay">
+        {!menu && railHint && (
+          <span
+            className="rail-hint"
+            role="tooltip"
+            style={{ '--hint-x': `${railHint.x}px`, '--hint-y': `${railHint.y}px` } as React.CSSProperties}
+          >
+            {railHint.label}
+          </span>
+        )}
         {link("treino")}
         {link("historico")}
         {link("cardio")}
@@ -349,7 +534,17 @@ const ActiveAccount: React.FC = () => {
           aria-expanded={menu}
           aria-controls="daily-menu"
           data-selected={routine.includes(activeTab)}
-          onClick={() => setMenu(!menu)}
+          {...railPointerProps("Rotina")}
+          onClick={(e) => {
+            if (suppressClick.current) {
+              e.preventDefault();
+              suppressClick.current = false;
+              return;
+            }
+            dismissedUntilRef.current = Date.now() + 700;
+            hideHint();
+            setMenu(!menu);
+          }}
         >
           {routine.includes(activeTab) && (
             <motion.i className="nav-marker" layoutId="nav" />

@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import { useExerciseDrag } from './useExerciseDrag';
 import { exitMenu, celebration, timing, shift, useMotionOff } from '@/components/movement';
+import { useReturnFocus } from '@/components/dialogFocus';
 import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -123,6 +124,7 @@ export const WorkoutTab: React.FC = () => {
   } | null>(null);
 
   const swapDialogRef = useRef<HTMLDialogElement | null>(null);
+  useReturnFocus(Boolean(swapTarget));
 
   const closeSwap=()=>{
     const dialog=swapDialogRef.current;

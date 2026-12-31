@@ -1,11 +1,11 @@
-/* Preserve the border box dimensions. Elevation supplies the visible separation. */
+/* Preserve the border box dimensions. Elevation supplies discreet separation. */
 :root {
-  --lift: 0 5px 10px -4px rgb(22 39 74 / 16%), 0 2px 4px -2px rgb(22 39 74 / 10%);
-  --lift-small: 0 4px 6px -3px rgb(22 39 74 / 20%);
+  --lift: 0 2px 8px -2px rgb(22 39 74 / 10%), 0 1px 2px rgb(22 39 74 / 6%);
+  --lift-small: 0 1px 3px rgb(22 39 74 / 9%);
 }
 :root[data-scheme="dark"] {
-  --lift: 0 5px 10px -5px rgb(226 236 255 / 22%), 0 3px 5px -3px rgb(255 255 255 / 14%);
-  --lift-small: 0 4px 7px -4px rgb(235 242 255 / 28%);
+  --lift: 0 6px 16px -6px rgb(0 0 0 / 55%), inset 0 0 0 1px color-mix(in srgb, var(--line) 46%, transparent);
+  --lift-small: 0 2px 6px -2px rgb(0 0 0 / 45%), inset 0 0 0 1px color-mix(in srgb, var(--line) 36%, transparent);
 }
 html body *,
 html body *::before, html body *::after {
@@ -13,19 +13,23 @@ html body *::before, html body *::after {
   border-image: none !important;
 }
 html body :is(.bay-card, .bay-card-sm, .bay-card-accent, .fields, .exercise, .metrics-card,
-.history-card, .session, .clinical-studio, .day-cards button, .preferences section,
-.gb-options, .plans > div, .modes button, .rail, .flyout, .hangar, dialog[open],
-[class~="border"], [class~="border-2"], [class~="border-dashed"], [class~="border-t"],
-[class~="border-b"], [class~="border-t-2"], [class~="border-b-2"]) {
+.history-card, .session, .day-cards button, .preferences section,
+.gb-options, .plans > div, .modes button, .rail, .flyout, .hangar, dialog[open]) {
   box-shadow: var(--lift) !important;
 }
 html body :is(button, input:not([type="hidden"]), textarea, .bay-pill, .gb-modes, .gb-colors i,
 .metrics-bar, .metrics-range, .metrics-chart, .energy-row, .history-set,
-.nav-marker, .gb-modes i, .gb-week button span, [role="progressbar"], [class~="rounded-full"]) {
+.nav-marker, .gb-modes i, .gb-week button span, [role="progressbar"]) {
   box-shadow: var(--lift-small) !important;
 }
+/* A1: Avoid double elevation inside cards, sections, and dialogs (keep floating .plans popover and clinical studio isolated). */
+html body :is(.bay-card, .exercise, .fields, .metrics-card, .history-card, .session, .preferences section, dialog)
+  :is(.bay-card, .bay-card-sm, .bay-pill, [class~="border"], [class~="border-2"], [class~="border-t"], [class~="border-b"], [class~="border-t-2"], [class~="border-b-2"], [class~="border-dashed"]):not(.plans > .bay-card):not(:where(.clinical-studio, .clinical-studio *)):not(:focus-visible) {
+  box-shadow: none !important;
+}
 html body :is(.rail > button, .gb-week button, .gb-colors button, .gb-modes button, .metrics-day,
-.visually-hidden, .profile, .shade, .gb-slide, .preferences > div:first-child) {
+.visually-hidden, .profile, .shade, .gb-slide, .preferences > div:first-child,
+.appbar button:not(.profile):not(:focus-visible)) {
   box-shadow: none !important;
 }
 html body :is(.gb-colors button i, .gb-week button span, .metrics-day, .score-mark):not(:focus-visible) {
@@ -35,7 +39,7 @@ html body :is(.metrics-legend > span, .metrics-bar-missing) {
   background: radial-gradient(circle, var(--muted-ink) 1.2px, transparent 1.4px) center / 5px 5px repeat-x !important;
   box-shadow: none !important;
 }
-html body .metrics-day[aria-pressed=true] {box-shadow: var(--lift) !important}
+html body .metrics-day[aria-pressed=true] { box-shadow: var(--lift) !important; }
 html body .metrics-day[aria-pressed=true] .metrics-bar { filter: brightness(1.12); }
 html body .gb-week button[aria-expanded=true] span,
 html body button[aria-pressed=true] .score-mark,

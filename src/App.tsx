@@ -325,8 +325,9 @@ const ActiveAccount: React.FC = () => {
           <BookOpen size={21} aria-hidden />
         </button>
         <button
-          aria-label="Abrir revisão científica"
+          aria-label={state.reviewDue ? "Abrir revisão científica (revisão pendente)" : "Abrir revisão científica"}
           className={state.reviewDue ? "due" : ""}
+          data-due={state.reviewDue ? "true" : undefined}
           onClick={() => state.setReviewOpen(true)}
         >
           <BellRing size={20} />

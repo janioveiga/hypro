@@ -1258,3 +1258,224 @@ body #root .shell.gymbay .today-panel .energy-row-embedded[open] {
     padding: 8px 20px;
   }
 }
+
+/* 3.19 C1–C8: Séries — cabeçalho compacto, foco em carga/reps, salvar sticky,
+   detalhes opcionais agrupados, chips 1-toque, previsão integrada e modo concentração. */
+body #root .exercise-runner .runner-header {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+}
+body #root .exercise-runner .runner-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+body #root .exercise-runner .runner-header-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+body #root .exercise-runner .runner-header-meta h2 {
+  font-size: var(--type-title);
+  line-height: 1.25;
+  margin: 0;
+  text-align: left;
+}
+body #root .exercise-runner .runner-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+  font-weight: 600;
+}
+body #root .exercise-runner .runner-rest-banner {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+}
+@media (max-width: 343px) {
+  body #root .exercise-runner .runner-rest-banner {
+    flex-wrap: wrap;
+  }
+}
+
+/* C3: Primary Load & Reps focus card */
+body #root .exercise-runner .runner-primary-inputs {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+body #root .exercise-runner .runner-primary-inputs label {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+body #root .exercise-runner .runner-rir-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(48px, 1fr));
+  gap: 6px;
+}
+body #root .exercise-runner .runner-rir-grid > button {
+  padding-inline: 2px;
+  min-width: 48px;
+}
+@media (max-width: 383px) {
+  body #root .exercise-runner .runner-rir-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* C4: Sticky opaque Save Bar above bottom navigation (static on short viewports / landscape sidebar) */
+html:has(.runner-save-bar) {
+  scroll-padding-block-end: calc(168px + env(safe-area-inset-bottom));
+}
+body #root .exercise-runner .runner-form {
+  padding-bottom: 12px;
+}
+body #root .exercise-runner .runner-save-bar {
+  position: sticky;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  z-index: 15;
+  padding: 10px 8px;
+  margin-inline: -4px;
+  border-radius: 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line-soft);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 12%) !important;
+}
+@media (max-width: 343px) {
+  html:has(.runner-save-bar) {
+    scroll-padding-block-end: calc(204px + env(safe-area-inset-bottom));
+  }
+  body #root .exercise-runner .runner-save-bar {
+    bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 900px) and (min-height: 541px) {
+  html:has(.runner-save-bar) {
+    scroll-padding-block-end: 104px;
+  }
+  body #root .exercise-runner .runner-save-bar {
+    bottom: 16px;
+  }
+}
+@media (max-height: 520px), (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
+  body #root .exercise-runner .runner-save-bar {
+    position: static;
+    padding: 0;
+    margin-inline: 0;
+    background: transparent;
+    border-top: 0;
+    box-shadow: none !important;
+  }
+}
+
+/* C5: Grouped optional details leaving direct pain access outside */
+body #root .exercise-runner .runner-optional-details {
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  padding: 4px 12px;
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+body #root .exercise-runner .runner-optional-details > summary {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink);
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+body #root .exercise-runner .runner-optional-body {
+  display: grid;
+  gap: 12px;
+  padding-block: 4px 12px;
+}
+
+/* C6: 1-tap structured rating chips */
+body #root .exercise-runner .runner-rating-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body #root .exercise-runner .runner-rating-chips > button {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: normal;
+  text-align: center;
+}
+body #root .exercise-runner .runner-clear-btn {
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+body #root .exercise-runner .runner-clear-btn:not(:focus-visible) {
+  box-shadow: none !important;
+}
+body #root .exercise-runner .runner-clear-btn:focus-visible {
+  outline: 3px solid var(--brand) !important;
+  outline-offset: 2px;
+}
+body #root .exercise-runner .runner-clear-btn:hover:not(:disabled) {
+  background: var(--tint);
+}
+
+/* C7: Integrated forecast card */
+body #root .exercise-runner .runner-forecast {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--tint);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+body #root .exercise-runner .runner-forecast p {
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+  margin: 0;
+}
+
+/* C8: Reversible focus mode during active set execution */
+body #root .exercise-runner .runner-focus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+body #root .exercise-runner .runner-focus-bar strong {
+  font-size: 0.9375rem;
+  color: var(--ink);
+  display: block;
+}
+body #root .exercise-runner .runner-focus-bar small {
+  font-size: 0.75rem;
+  color: var(--muted-ink);
+  font-weight: 600;
+}
+body #root .exercise-runner[data-focus-mode="true"] .runner-stage {
+  padding-block: 20px;
+}

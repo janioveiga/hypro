@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WorkoutTab } from '@/components/tabs/WorkoutTab';
@@ -79,8 +80,8 @@ it('uses distinct prescriptions, persists real results, reloads and restores the
     vi.setSystemTime(new Date('2027-01-11T14:00:25Z'));
     await click('Finalizar série e iniciar descanso');
     expect(state().activeTimer?.target_sec).toBe(75);
-    fireEvent.click(screen.getByRole('combobox',{name:'Observação padrão'}));
-    fireEvent.click(screen.getByRole('option',{name:'Difícil'}));
+    const ratingGroup = screen.getByRole('group', { name: 'Observação padrão' });
+    fireEvent.click(within(ratingGroup).getByRole('button', { name: /Difícil/i }));
     fireEvent.change(screen.getByLabelText('Observação personalizada'), {target:{value:'Ajustei o banco'}});
     await click(/^Salvar Série 2/);
     expect(state().setLogs[0]).toMatchObject({

@@ -40,6 +40,7 @@ export const WorkoutTab: React.FC = () => {
     selectedSessionId,
     disabledExercises,
     activeWorkoutSession,
+    activeTimer,
     exerciseExecutions,
     setLogs,
     activeExerciseExecutionId,
@@ -64,6 +65,7 @@ export const WorkoutTab: React.FC = () => {
     selectedSessionId: s.selectedSessionId,
     disabledExercises: s.disabledExercises,
     activeWorkoutSession: s.activeWorkoutSession,
+    activeTimer: s.activeTimer,
     exerciseExecutions: s.exerciseExecutions,
     setLogs: s.setLogs,
     activeExerciseExecutionId: s.activeExerciseExecutionId,
@@ -85,7 +87,7 @@ export const WorkoutTab: React.FC = () => {
   const reducedMotion = useMotionOff();
   const opening = useRef(false);
   const [starting, setStarting] = useState(false);
-  const [openError, setOpenError] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<{ id: string; source: 'hero' | 'card' } | null>(null);
   const lastRunner = useRef<string | null>(null);
   React.useLayoutEffect(() => {
     const previous = lastRunner.current;
@@ -227,7 +229,8 @@ export const WorkoutTab: React.FC = () => {
 
   const handleOpenRunner = async (
     prescribed: ResolvedExercise,
-    existingExec?: ExerciseExecutionLog
+    existingExec?: ExerciseExecutionLog,
+    source: 'hero' | 'card' = 'card'
   ) => {
     if (opening.current) return;
     opening.current = true;
@@ -246,7 +249,7 @@ export const WorkoutTab: React.FC = () => {
         await resumeExercise(target.id);
       else openExerciseRunner(target.id);
     } catch {
-      setOpenError(prescribed.exercicio_id);
+      setOpenError({ id: prescribed.exercicio_id, source });
     } finally {
       opening.current = false;
       setStarting(false);
@@ -333,6 +336,21 @@ export const WorkoutTab: React.FC = () => {
   }
 
   const done = activeWorkoutSession?.status === 'completed' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
+  const sessionInProgress = activeWorkoutSession?.status === 'in_progress' && activeWorkoutSession.sessao_id === effectiveSession?.sessao_id;
+  const hasActiveTimer = (exec?: ExerciseExecutionLog) =>
+    Boolean(
+      exec &&
+      activeTimer &&
+      (activeTimer.kind === 'workout_set' || activeTimer.kind === 'workout_rest') &&
+      activeTimer.ref_id.startsWith(`${exec.id}:`)
+    );
+  const nextCard = orderedCards.find(({ exec, prescribed }) => hasActiveTimer(exec) && !disabledSet.has(prescribed.exercicio_id) && !exec?.concluido_direto && !exec?.encerramento)
+    ?? orderedCards.find(({ exec, prescribed }) => {
+      if (disabledSet.has(prescribed.exercicio_id) || exec?.concluido_direto || exec?.encerramento) return false;
+      const count = exec ? setLogs.filter((s) => s.exercise_execution_id === exec.id && s.tipo_serie !== 'aquecimento' && s.status_serie !== 'pulada').length : 0;
+      return count < prescribed.series_alvo;
+    })
+    ?? orderedCards.find(({ exec, prescribed }) => !disabledSet.has(prescribed.exercicio_id) && !exec?.concluido_direto && !exec?.encerramento);
   return (
     <div className="space-y-4 pb-6">
       <section className="session" data-finished={done}>
@@ -375,7 +393,7 @@ export const WorkoutTab: React.FC = () => {
         {done ? null : effectiveSession ? (
           <p>
             {orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
-            {activeWorkoutSession?.status === 'in_progress' && activeWorkoutSession.sessao_id === effectiveSession.sessao_id && <ElapsedMinutes start={activeWorkoutSession.started_at} />}
+            {sessionInProgress && <ElapsedMinutes start={activeWorkoutSession.started_at} />}
           </p>
         ) : (
           <p>
@@ -387,6 +405,24 @@ export const WorkoutTab: React.FC = () => {
         {resolvedDay?.overrideActive && <p>Semana de recuperação com carga reduzida.</p>}
         {resolvedDay?.incluirCalibracaoRir && (
           <p>Hoje vamos conferir quantas repetições ainda cabem em cada série.</p>
+        )}
+        {effectiveSession && !done && !showSummary && nextCard && (
+          <>
+            <button
+              type="button"
+              disabled={starting}
+              onClick={() => handleOpenRunner(nextCard.prescribed, nextCard.exec, 'hero')}
+              className="session-cta bay-btn"
+            >
+              <Play size={16} fill="currentColor" aria-hidden="true" />
+              {sessionInProgress ? 'Continuar treino' : 'Iniciar treino'}
+            </button>
+            {openError?.source === 'hero' && openError.id === nextCard.prescribed.exercicio_id && (
+              <p role="alert" className="text-sm mt-2">
+                Não foi possível abrir o exercício. Confira o armazenamento e tente novamente.
+              </p>
+            )}
+          </>
         )}
         {done && !showSummary && (
             <p>Treino concluído{minutes ? ' em ' + minutes + (minutes === 1 ? ' minuto' : ' minutos') : ''}.</p>
@@ -514,7 +550,7 @@ export const WorkoutTab: React.FC = () => {
                       {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}</>}
                     </button>
                   </div>
-                  {openError === prescribed.exercicio_id && (
+                  {openError?.source === 'card' && openError.id === prescribed.exercicio_id && (
                     <p role="alert">Não foi possível abrir o exercício. Confira o armazenamento e tente novamente.</p>
                   )}
                   {/* Double Progression Banner */}

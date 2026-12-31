@@ -62,13 +62,13 @@ function DayCards({ options }: { options: Monitoring }) {
       icon: MoonStar,
     },
   ] as const;
+  const visibleCards = cards.filter((card) => card.enabled);
+  if (!visibleCards.length) return null;
   const fmt = (v: number) =>
     v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return (
-    <div className="day-cards" ref={cardsRef}>
-      {cards
-        .filter((card) => card.enabled)
-        .map(({ tab, label, value, goal, unit, icon: Icon }) => (
+    <div className="day-cards" data-count={visibleCards.length} ref={cardsRef}>
+      {visibleCards.map(({ tab, label, value, goal, unit, icon: Icon }) => (
           <button
             aria-label={'Ver meta de ' + label.toLowerCase()}
             key={tab}

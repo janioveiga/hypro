@@ -550,18 +550,31 @@ export interface BayGymState {
     imageBase64?: string;
     mimeType?: string;
     textDescription?: string;
+    targetDate?: string;
   }) => Promise<MealEstimationResult | { queuedOffline: true; item: PendingAiQueueItem }>;
-  copyYesterdayMeals: () => Promise<number>;
+  copyYesterdayMeals: (targetDate?: string) => Promise<number>;
   saveMealFavorite: (fav: Omit<MealFavorite, 'id' | 'created_at'>) => Promise<MealFavorite>;
   deleteMealFavorite: (id: string) => Promise<void>;
   syncPendingAiQueue: () => Promise<{ processed: number; failed: number }>;
 
   // Hydration, Sleep & Check-in
-  addHydration: (aguaMl: number, modo?: 'copos' | 'estimativa_fim_dia') => Promise<void>;
+  addHydration: (
+    aguaMl: number,
+    modo?: 'copos' | 'estimativa_fim_dia',
+    targetDate?: string
+  ) => Promise<void>;
   deleteHydrationLog: (id: string) => Promise<void>;
-  saveSleepLog: (horas: number, qualidade: 1 | 2 | 3 | 4 | 5, observacao?: string) => Promise<void>;
+  saveSleepLog: (
+    horas: number,
+    qualidade: 1 | 2 | 3 | 4 | 5,
+    observacao?: string,
+    targetDate?: string
+  ) => Promise<void>;
   saveMeasurements: (date:string, patch:MeasurementPatch)=>Promise<void>;
-  saveDailyCheckin: (input: Partial<Omit<DailyCheckinLog, 'id' | 'date'>>) => Promise<void>;
+  saveDailyCheckin: (
+    input: Partial<Omit<DailyCheckinLog, 'id' | 'date'>>,
+    targetDate?: string
+  ) => Promise<void>;
 
   // Gamification & Avatar
   awardXp: (
@@ -570,7 +583,7 @@ export interface BayGymState {
     label: string,
     precisionBonus?: boolean,
     badgeToUnlock?: string,
-    options?: { sessionId?: string }
+    options?: { sessionId?: string; date?: string }
   ) => Promise<void>;
   previewManualPlan: (text: string) => void;
 
@@ -592,6 +605,14 @@ export interface BayGymState {
   updateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
   exportBackup: (scope?:ExportScope) => Promise<string>;
   importBackup: (rawJson: string,mode?:RestoreMode) => Promise<BackupImportSummary>;
+}
+
+function clampRoutineDate(targetDate: string | undefined, todayIso: string): string {
+  const safeToday = todayIso.slice(0, 10);
+  if (!targetDate) return safeToday;
+  const candidate = targetDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(candidate)) return safeToday;
+  return candidate > safeToday ? safeToday : candidate;
 }
 
 // Share the first write across the exercise list, drag and quick actions.
@@ -2023,21 +2044,25 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   addMealLog: async (input) => {
+    const todayIso = get().todayIso;
+    const targetDate = clampRoutineDate(input.date, todayIso);
     const meal: MealLog = {
       ...input,
+      date: targetDate,
       id: genId('meal'),
       logged_at: new Date().toISOString(),
     };
     await getRepo().saveMealLog(meal);
     window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'meal', value: meal.nome_refeicao } }));
-    const state = get();
-    const nextAll = [...state.allMealLogs, meal];
-    const nextMeals =
-      meal.date.slice(0, 10) === state.todayIso
-        ? [...state.todayMeals, meal]
-        : state.todayMeals;
-    set({ todayMeals: nextMeals, allMealLogs: nextAll });
-    await get().awardXp('macros', 15, `Refeição registrada: ${meal.nome_refeicao}`, false);
+    const yesterdayIso = addDaysIso(todayIso, -1);
+    set((s) => ({
+      todayMeals: targetDate === s.todayIso ? [...s.todayMeals, meal] : s.todayMeals,
+      yesterdayMeals: targetDate === yesterdayIso ? [...s.yesterdayMeals, meal] : s.yesterdayMeals,
+      allMealLogs: [...s.allMealLogs, meal],
+    }));
+    await get().awardXp('macros', 15, `Refeição registrada: ${meal.nome_refeicao}`, false, undefined, {
+      date: targetDate,
+    });
     await triggerBayHaptic('light');
     return meal;
   },
@@ -2046,18 +2071,19 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     await getRepo().deleteMealLog(id);
     set((s) => ({
       todayMeals: s.todayMeals.filter((m) => m.id !== id),
+      yesterdayMeals: s.yesterdayMeals.filter((m) => m.id !== id),
       allMealLogs: s.allMealLogs.filter((m) => m.id !== id),
     }));
   },
 
-  estimateMealWithAi: async ({ imageBase64, mimeType, textDescription }) => {
+  estimateMealWithAi: async ({ imageBase64, mimeType, textDescription, targetDate }) => {
     const apiKey = await secureKeyStore.getGeminiApiKey();
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
     if (isOffline || !apiKey) {
       const item = await queueOfflineMealEstimation(getRepo(), {
         type: imageBase64 ? 'meal_photo' : 'meal_text',
-        target_date: get().todayIso,
+        target_date: clampRoutineDate(targetDate, get().todayIso),
         text_prompt: textDescription ?? null,
         image_base64: imageBase64 ?? null,
         mime_type: mimeType ?? null,
@@ -2078,25 +2104,30 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     });
   },
 
-  copyYesterdayMeals: async () => {
+  copyYesterdayMeals: async (targetDateOverride) => {
     const state = get();
-    if (state.yesterdayMeals.length === 0) return 0;
+    const targetDate = clampRoutineDate(targetDateOverride, state.todayIso);
+    const sourceDate = addDaysIso(targetDate, -1);
+    const sourceMeals = state.allMealLogs.filter((m) => m.date.slice(0, 10) === sourceDate);
+    if (sourceMeals.length === 0) return 0;
     const repo = getRepo();
     const copied: MealLog[] = [];
-    for (const m of state.yesterdayMeals) {
+    for (const m of sourceMeals) {
       const next: MealLog = {
         ...m,
         id: genId('meal'),
-        date: state.todayIso,
+        date: targetDate,
         logged_at: new Date().toISOString(),
       };
       await repo.saveMealLog(next);
       copied.push(next);
     }
-    set({
-      todayMeals: [...state.todayMeals, ...copied],
-      allMealLogs: [...state.allMealLogs, ...copied],
-    });
+    const yesterdayIso = addDaysIso(state.todayIso, -1);
+    set((s) => ({
+      todayMeals: targetDate === s.todayIso ? [...s.todayMeals, ...copied] : s.todayMeals,
+      yesterdayMeals: targetDate === yesterdayIso ? [...s.yesterdayMeals, ...copied] : s.yesterdayMeals,
+      allMealLogs: [...s.allMealLogs, ...copied],
+    }));
     await triggerBayHaptic('medium');
     return copied.length;
   },
@@ -2133,39 +2164,49 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       repo.getMealLogs(),
     ]);
     const todayIso = get().todayIso;
+    const yesterdayIso = addDaysIso(todayIso, -1);
     const todayMeals = allMealLogs.filter((m) => m.date.slice(0, 10) === todayIso);
-    set({ pendingAiQueue, todayMeals, allMealLogs });
+    const yesterdayMeals = allMealLogs.filter((m) => m.date.slice(0, 10) === yesterdayIso);
+    set({ pendingAiQueue, todayMeals, yesterdayMeals, allMealLogs });
     return res;
   },
 
-  addHydration: async (aguaMl, modo = 'copos') => {
+  addHydration: async (aguaMl, modo = 'copos', targetDateOverride) => {
     const state = get();
+    const targetDate = clampRoutineDate(targetDateOverride, state.todayIso);
     const log: HydrationLog = {
       id: genId('hyd'),
-      date: state.todayIso,
+      date: targetDate,
       logged_at: new Date().toISOString(),
       agua_ml: aguaMl,
       modo_registro: modo,
     };
     await getRepo().saveHydrationLog(log);
-    window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'water', value: state.todayHydrationLogs.reduce((sum, item) => sum + item.agua_ml, aguaMl), goal: state.resolvedDay?.hydrationMetaMl } }));
-    const nextLogs = [...state.todayHydrationLogs, log];
-    const nextAll = [...state.allHydrationLogs, log];
-    set({ todayHydrationLogs: nextLogs, allHydrationLogs: nextAll });
+    const dayLogsBefore = state.allHydrationLogs.filter((h) => h.date.slice(0, 10) === targetDate);
+    const nextDayTotal = dayLogsBefore.reduce((sum, item) => sum + item.agua_ml, aguaMl);
+    window.dispatchEvent(
+      new CustomEvent('baygym:activity-success', {
+        detail: { kind: 'water', value: nextDayTotal, goal: state.resolvedDay?.hydrationMetaMl },
+      })
+    );
+    set((s) => ({
+      todayHydrationLogs:
+        targetDate === s.todayIso ? [...s.todayHydrationLogs, log] : s.todayHydrationLogs,
+      allHydrationLogs: [...s.allHydrationLogs, log],
+    }));
 
-    const total = nextLogs.reduce((acc, h) => acc + h.agua_ml, 0);
     const meta = state.resolvedDay?.hydrationMetaMl ?? 2500;
+    const daySleep = state.recentSleepLogs.find((s) => s.date.slice(0, 10) === targetDate) ?? null;
     const sleepHit = Boolean(
-      state.todaySleepLog &&
-        state.resolvedDay &&
-        state.todaySleepLog.horas_sono >= state.resolvedDay.sleepMeta.min
+      daySleep && state.resolvedDay && daySleep.horas_sono >= state.resolvedDay.sleepMeta.min
     );
     await get().awardXp(
       'hidratacao',
-      total >= meta ? 15 : 5,
+      nextDayTotal >= meta ? 15 : 5,
       `Hidratação +${aguaMl} ml`,
-      total >= meta,
-      total >= meta && sleepHit ? 'bateria_100' : undefined
+      nextDayTotal >= meta,
+      nextDayTotal >= meta && sleepHit ? 'bateria_100' : undefined,
+      { date: targetDate }
     );
     await triggerBayHaptic('light');
   },
@@ -2178,44 +2219,59 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }));
   },
 
-  saveSleepLog: async (horas, qualidade, observacao) => {
+  saveSleepLog: async (horas, qualidade, observacao, targetDateOverride) => {
     const state = get();
+    const targetDate = clampRoutineDate(targetDateOverride, state.todayIso);
+    const existingForDay =
+      state.recentSleepLogs.find((s) => s.date.slice(0, 10) === targetDate) ?? null;
     const log: SleepLog = {
-      id: `sleep_${state.todayIso}`,
-      date: state.todayIso,
+      id: existingForDay?.id ?? `sleep_${targetDate}`,
+      date: targetDate,
       horas_sono: horas,
       qualidade_sono: qualidade,
       observacao: observacao?.trim() || null,
     };
     const repo = getRepo();
     await repo.saveSleepLog(log);
-    if (!state.todaySleepLog) window.dispatchEvent(new CustomEvent('baygym:activity-success', { detail: { kind: 'sleep', value: horas, goal: state.resolvedDay?.sleepMeta.min } }));
+    if (!existingForDay) {
+      window.dispatchEvent(
+        new CustomEvent('baygym:activity-success', {
+          detail: { kind: 'sleep', value: horas, goal: state.resolvedDay?.sleepMeta.min },
+        })
+      );
+    }
     const recentSleepLogs = await repo.getSleepLogs();
+    const fresh = get();
+    const nextTodaySleep =
+      recentSleepLogs.find((s) => s.date.slice(0, 10) === fresh.todayIso) ?? null;
     const derived = computeDerived({
-      plan: state.activePlan,
-      todayIso: state.todayIso,
-      lastWorkingLoads: state.lastWorkingLoads,
-      disabledExercises: state.disabledExercises,
-      workoutSessions: state.workoutSessions,
-      exerciseExecutions: state.exerciseExecutions,
-      setLogs: state.setLogs,
+      plan: fresh.activePlan,
+      todayIso: fresh.todayIso,
+      lastWorkingLoads: fresh.lastWorkingLoads,
+      disabledExercises: fresh.disabledExercises,
+      workoutSessions: fresh.workoutSessions,
+      exerciseExecutions: fresh.exerciseExecutions,
+      setLogs: fresh.setLogs,
       recentSleepLogs,
-      todayCheckin: state.todayCheckin,
+      todayCheckin: fresh.todayCheckin,
     });
     set({
-      todaySleepLog: log,
+      todaySleepLog: nextTodaySleep,
       recentSleepLogs,
       themeMode: derived.themeMode,
     });
-    const waterTotal = state.todayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0);
-    const waterHit = waterTotal >= (state.resolvedDay?.hydrationMetaMl ?? 2500);
-    const sleepHit = horas >= (state.resolvedDay?.sleepMeta.min ?? 7);
+    const waterTotal = fresh.allHydrationLogs
+      .filter((h) => h.date.slice(0, 10) === targetDate)
+      .reduce((acc, h) => acc + h.agua_ml, 0);
+    const waterHit = waterTotal >= (fresh.resolvedDay?.hydrationMetaMl ?? 2500);
+    const sleepHit = horas >= (fresh.resolvedDay?.sleepMeta.min ?? 7);
     await get().awardXp(
       'sono',
       sleepHit ? 20 : 10,
       `Sono registrado: ${horas}h (qualidade ${qualidade}/5)`,
       sleepHit,
-      sleepHit && waterHit ? 'bateria_100' : undefined
+      sleepHit && waterHit ? 'bateria_100' : undefined,
+      { date: targetDate }
     );
     await triggerBayHaptic('light');
   },
@@ -2229,13 +2285,14 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     set({recentCheckins,todayCheckin:recentCheckins.find(c=>c.date.slice(0,10)===get().todayIso)??null});
   },
 
-  saveDailyCheckin: async (input) => {
+  saveDailyCheckin: async (input, targetDateOverride) => {
     const state = get();
-    const prev = state.todayCheckin;
+    const targetDate = clampRoutineDate(targetDateOverride, state.todayIso);
+    const prev = state.recentCheckins.find((c) => c.date.slice(0, 10) === targetDate) ?? null;
     const next: DailyCheckinLog = {
       ...prev, ...input,
-      id: prev?.id ?? `checkin_${state.todayIso}`,
-      date: state.todayIso,
+      id: prev?.id ?? `checkin_${targetDate}`,
+      date: targetDate,
       fadiga_1_5: input.fadiga_1_5 !== undefined ? input.fadiga_1_5 : prev?.fadiga_1_5 ?? null,
       nota_excecao_tipo: input.nota_excecao_tipo ?? prev?.nota_excecao_tipo ?? 'nenhuma',
       nota_excecao_texto:
@@ -2251,23 +2308,28 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const repo = getRepo();
     await repo.saveDailyCheckin(next);
     const recentCheckins = await repo.getDailyCheckins();
+    const fresh = get();
+    const nextTodayCheckin =
+      recentCheckins.find((c) => c.date.slice(0, 10) === fresh.todayIso) ?? null;
     const derived = computeDerived({
-      plan: state.activePlan,
-      todayIso: state.todayIso,
-      lastWorkingLoads: state.lastWorkingLoads,
-      disabledExercises: state.disabledExercises,
-      workoutSessions: state.workoutSessions,
-      exerciseExecutions: state.exerciseExecutions,
-      setLogs: state.setLogs,
-      recentSleepLogs: state.recentSleepLogs,
-      todayCheckin: next,
+      plan: fresh.activePlan,
+      todayIso: fresh.todayIso,
+      lastWorkingLoads: fresh.lastWorkingLoads,
+      disabledExercises: fresh.disabledExercises,
+      workoutSessions: fresh.workoutSessions,
+      exerciseExecutions: fresh.exerciseExecutions,
+      setLogs: fresh.setLogs,
+      recentSleepLogs: fresh.recentSleepLogs,
+      todayCheckin: nextTodayCheckin,
     });
     set({
-      todayCheckin: next,
+      todayCheckin: nextTodayCheckin,
       recentCheckins,
       themeMode: derived.themeMode,
     });
-    await get().awardXp('autoavaliacao', 15, 'Check-in diário atualizado', true);
+    await get().awardXp('autoavaliacao', 15, 'Check-in diário atualizado', true, undefined, {
+      date: targetDate,
+    });
     await triggerBayHaptic('light');
   },
 
@@ -2276,12 +2338,24 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const repo = getRepo();
     const state = get();
     const today = state.todayIso;
+    const eventDate = options?.date ? clampRoutineDate(options.date, today) : today;
     const prev = state.gamification;
 
     let streak = prev.current_streak_days;
-    if (prev.last_active_date !== today) {
-      const yesterday = addDaysIso(today, -1);
-      streak = prev.last_active_date === yesterday ? prev.current_streak_days + 1 : 1;
+    let lastActiveDate = prev.last_active_date;
+    if (eventDate === today) {
+      if (prev.last_active_date !== today) {
+        const yesterday = addDaysIso(today, -1);
+        streak = prev.last_active_date === yesterday ? prev.current_streak_days + 1 : 1;
+      }
+      lastActiveDate = today;
+    } else if (!prev.last_active_date) {
+      lastActiveDate = eventDate;
+      streak = 1;
+    } else if (eventDate > prev.last_active_date) {
+      const dayBefore = addDaysIso(eventDate, -1);
+      streak = prev.last_active_date === dayBefore ? prev.current_streak_days + 1 : 1;
+      lastActiveDate = eventDate;
     }
 
     const totalXp = prev.total_xp + xp;
@@ -2297,12 +2371,12 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       current_streak_days: streak,
       longest_streak_days: Math.max(prev.longest_streak_days, streak),
       badges: Array.from(badges),
-      last_active_date: today,
+      last_active_date: lastActiveDate,
     };
 
     const event: GamificationEvent = {
       id: genId('xp'),
-      date: today,
+      date: eventDate,
       created_at: new Date().toISOString(),
       category,
       xp,

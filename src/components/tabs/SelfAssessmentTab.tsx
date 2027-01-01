@@ -1,4 +1,9 @@
 import { useSavedNotice } from '../useSavedNotice';
+import {
+  DailyDateSelector,
+  formatRoutineHeadingSuffix,
+  shiftIsoDays,
+} from '../DailyDateSelector';
 import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -60,13 +65,6 @@ const EXCEPTION_OPTIONS: Array<{ value: ExceptionType; label: string }> = [
   { value: 'outra', label: 'Outra' },
 ];
 
-function shiftIsoDays(baseIso: string, delta: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return dt.toISOString().slice(0, 10);
-}
-
 function daysBetweenIso(fromIso: string, toIso: string): number {
   const [y1, m1, d1] = fromIso.slice(0, 10).split('-').map(Number);
   const [y2, m2, d2] = toIso.slice(0, 10).split('-').map(Number);
@@ -80,7 +78,6 @@ export const SelfAssessmentTab: React.FC = () => {
     todayIso,
     userProfile,
     activePlan,
-    todayCheckin,
     recentCheckins,
     workoutSessions,
     exerciseExecutions,
@@ -98,7 +95,6 @@ export const SelfAssessmentTab: React.FC = () => {
       todayIso: s.todayIso,
       userProfile: s.userProfile,
       activePlan: s.activePlan,
-      todayCheckin: s.todayCheckin,
       recentCheckins: s.recentCheckins,
       workoutSessions: s.workoutSessions,
       exerciseExecutions: s.exerciseExecutions,
@@ -114,29 +110,41 @@ export const SelfAssessmentTab: React.FC = () => {
     }))
   );
 
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  useEffect(() => {
+    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
+  }, [todayIso]);
+
+  const selectedCheckin = useMemo(
+    () => recentCheckins.find((c) => c.date.slice(0, 10) === selectedDate) ?? null,
+    [recentCheckins, selectedDate]
+  );
+  const isToday = selectedDate === todayIso;
+  const headingSuffix = formatRoutineHeadingSuffix(selectedDate, todayIso);
+
   const [fatigue, setFatigue] = useState<1 | 2 | 3 | 4 | 5 | null>(
-    todayCheckin?.fadiga_1_5 ?? null
+    selectedCheckin?.fadiga_1_5 ?? null
   );
   const [exceptionType, setExceptionType] = useState<ExceptionType>(
-    todayCheckin?.nota_excecao_tipo ?? 'nenhuma'
+    selectedCheckin?.nota_excecao_tipo ?? 'nenhuma'
   );
   const [exceptionText, setExceptionText] = useState<string>(
-    todayCheckin?.nota_excecao_texto ?? ''
+    selectedCheckin?.nota_excecao_texto ?? ''
   );
   const [creatineTaken, setCreatineTaken] = useState<boolean>(
-    Boolean(todayCheckin?.creatina_tomada)
+    Boolean(selectedCheckin?.creatina_tomada)
   );
   const [showOptionalBody, setShowOptionalBody] = useState<boolean>(
-    todayCheckin?.peso_jejum_kg != null || todayCheckin?.cintura_cm != null
+    selectedCheckin?.peso_jejum_kg != null || selectedCheckin?.cintura_cm != null
   );
   const [weightKg, setWeightKg] = useState<string>(
-    todayCheckin?.peso_jejum_kg !== null && todayCheckin?.peso_jejum_kg !== undefined
-      ? String(todayCheckin.peso_jejum_kg)
+    selectedCheckin?.peso_jejum_kg !== null && selectedCheckin?.peso_jejum_kg !== undefined
+      ? String(selectedCheckin.peso_jejum_kg)
       : ''
   );
   const [waistCm, setWaistCm] = useState<string>(
-    todayCheckin?.cintura_cm !== null && todayCheckin?.cintura_cm !== undefined
-      ? String(todayCheckin.cintura_cm)
+    selectedCheckin?.cintura_cm !== null && selectedCheckin?.cintura_cm !== undefined
+      ? String(selectedCheckin.cintura_cm)
       : ''
   );
   const [savedNotice, showSavedNotice] = useSavedNotice();
@@ -146,37 +154,51 @@ export const SelfAssessmentTab: React.FC = () => {
   const [timelineDays, setTimelineDays] = useState<14 | 30>(14);
 
   useEffect(() => {
-    if (todayCheckin) {
-      setFatigue(todayCheckin.fadiga_1_5);
-      setExceptionType(todayCheckin.nota_excecao_tipo);
-      setExceptionText(todayCheckin.nota_excecao_texto ?? '');
-      setCreatineTaken(Boolean(todayCheckin.creatina_tomada));
-      if (todayCheckin.peso_jejum_kg !== null) setWeightKg(String(todayCheckin.peso_jejum_kg));
-      if (todayCheckin.cintura_cm !== null) setWaistCm(String(todayCheckin.cintura_cm));
+    if (selectedCheckin) {
+      setFatigue(selectedCheckin.fadiga_1_5);
+      setExceptionType(selectedCheckin.nota_excecao_tipo);
+      setExceptionText(selectedCheckin.nota_excecao_texto ?? '');
+      setCreatineTaken(Boolean(selectedCheckin.creatina_tomada));
+      setWeightKg(selectedCheckin.peso_jejum_kg !== null ? String(selectedCheckin.peso_jejum_kg) : '');
+      setWaistCm(selectedCheckin.cintura_cm !== null ? String(selectedCheckin.cintura_cm) : '');
+      setShowOptionalBody(
+        selectedCheckin.peso_jejum_kg != null || selectedCheckin.cintura_cm != null
+      );
+    } else {
+      setFatigue(null);
+      setExceptionType('nenhuma');
+      setExceptionText('');
+      setCreatineTaken(false);
+      setWeightKg('');
+      setWaistCm('');
+      setShowOptionalBody(false);
     }
-  }, [todayCheckin]);
+  }, [selectedDate, selectedCheckin]);
 
   const creatineStart =
     userProfile?.data_inicio_creatina ?? activePlan?.estado_controle.data_inicio_creatina ?? null;
   const creatineDaysElapsed = useMemo(() => {
     if (!creatineStart) return null;
-    const diff = daysBetweenIso(creatineStart, todayIso) + 1;
+    const diff = daysBetweenIso(creatineStart, selectedDate) + 1;
     return diff >= 1 ? diff : null;
-  }, [creatineStart, todayIso]);
+  }, [creatineStart, selectedDate]);
 
   const handleSaveCheckin = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedWeight = weightKg.trim() !== '' ? Number(weightKg) : null;
     const parsedWaist = waistCm.trim() !== '' ? Number(waistCm) : null;
 
-    await saveDailyCheckin({
-      fadiga_1_5: fatigue,
-      nota_excecao_tipo: exceptionType,
-      nota_excecao_texto: exceptionText.trim() || null,
-      creatina_tomada: userProfile?.usa_creatina ? creatineTaken : null,
-      peso_jejum_kg: parsedWeight !== null && Number.isFinite(parsedWeight) ? parsedWeight : null,
-      cintura_cm: parsedWaist !== null && Number.isFinite(parsedWaist) ? parsedWaist : null,
-    });
+    await saveDailyCheckin(
+      {
+        fadiga_1_5: fatigue,
+        nota_excecao_tipo: exceptionType,
+        nota_excecao_texto: exceptionText.trim() || null,
+        creatina_tomada: userProfile?.usa_creatina ? creatineTaken : null,
+        peso_jejum_kg: parsedWeight !== null && Number.isFinite(parsedWeight) ? parsedWeight : null,
+        cintura_cm: parsedWaist !== null && Number.isFinite(parsedWaist) ? parsedWaist : null,
+      },
+      selectedDate
+    );
     showSavedNotice();
   };
 
@@ -289,9 +311,16 @@ export const SelfAssessmentTab: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-6">
+      <DailyDateSelector
+        selectedDate={selectedDate}
+        todayIso={todayIso}
+        onChange={setSelectedDate}
+        contextLabel="data da autoavaliação"
+      />
+
       {/* Daily Self-Assessment Form */}
       <section className="bay-card p-4 space-y-4" aria-label="Autoavaliação diária">
-        <h2 className="font-display font-bold text-lg">Autoavaliação de hoje</h2>
+        <h2 className="font-display font-bold text-lg">Autoavaliação {headingSuffix}</h2>
 
         <form onSubmit={handleSaveCheckin} className="space-y-4">
           {/* Fatigue 1-5 with fixed behavioral anchors */}
@@ -343,7 +372,7 @@ export const SelfAssessmentTab: React.FC = () => {
             >
               <span className="flex items-center gap-2">
                 <Pill className="w-4 h-4" />
-                Tomei creatina hoje
+                {isToday ? 'Tomei creatina hoje' : 'Tomei creatina neste dia'}
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-white/90 text-[#111318] border border-[#111318]">
                 {creatineTaken ? 'Sim ✓' : 'Ainda não'}

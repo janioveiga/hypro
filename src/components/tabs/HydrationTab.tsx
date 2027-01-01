@@ -1,30 +1,23 @@
 import { RecordList, useRecordMotion } from '../RecordList';
+import {
+  DailyDateSelector,
+  formatRoutineHeadingSuffix,
+  formatShortBrDate,
+  shiftIsoDays,
+} from '../DailyDateSelector';
 import { timing } from '@/components/movement';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { HydrationMode } from '@/core/types/logs';
 import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
-function shiftIsoDays(baseIso: string, delta: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return dt.toISOString().slice(0, 10);
-}
-
-function shortDayLabel(iso: string): string {
-  const [, m, d] = iso.split('-');
-  return `${d}/${m}`;
-}
-
 export const HydrationTab: React.FC = () => {
   const recordMotion = useRecordMotion();
   const {
     todayIso,
     resolvedDay,
-    todayHydrationLogs,
     allHydrationLogs,
     addHydration,
     deleteHydrationLog,
@@ -32,17 +25,27 @@ export const HydrationTab: React.FC = () => {
     useShallow((s) => ({
       todayIso: s.todayIso,
       resolvedDay: s.resolvedDay,
-      todayHydrationLogs: s.todayHydrationLogs,
       allHydrationLogs: s.allHydrationLogs,
       addHydration: s.addHydration,
       deleteHydrationLog: s.deleteHydrationLog,
     }))
   );
 
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  useEffect(() => {
+    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
+  }, [todayIso]);
+
+  const dayHydrationLogs = useMemo(
+    () => allHydrationLogs.filter((h) => h.date.slice(0, 10) === selectedDate),
+    [allHydrationLogs, selectedDate]
+  );
+
+  const headingSuffix = formatRoutineHeadingSuffix(selectedDate, todayIso);
   const metaMl = resolvedDay?.hydrationMetaMl ?? 2500;
   const consumedMl = useMemo(
-    () => todayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0),
-    [todayHydrationLogs]
+    () => dayHydrationLogs.reduce((acc, h) => acc + h.agua_ml, 0),
+    [dayHydrationLogs]
   );
   const pct = Math.min(100, Math.round((consumedMl / Math.max(1, metaMl)) * 100));
   const remainingMl = Math.max(0, metaMl - consumedMl);
@@ -62,7 +65,7 @@ export const HydrationTab: React.FC = () => {
       const total = byDate.has(date) ? byDate.get(date)! : null;
       return {
         date,
-        label: shortDayLabel(date),
+        label: formatShortBrDate(date),
         totalMl: total,
         pct: total !== null ? Math.min(100, Math.round((total / Math.max(1, metaMl)) * 100)) : 0,
       };
@@ -73,22 +76,29 @@ export const HydrationTab: React.FC = () => {
     e.preventDefault();
     const val = Math.round(Number(customMl) || 0);
     if (val <= 0) return;
-    await addHydration(val, 'copos');
+    await addHydration(val, 'copos', selectedDate);
     setCustomMl('250');
   };
 
   const handleSaveEstimate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (estimateMl <= 0) return;
-    await addHydration(estimateMl, 'estimativa_fim_dia');
+    await addHydration(estimateMl, 'estimativa_fim_dia', selectedDate);
   };
 
   return (
     <div className="water-screen pb-6">
+      <DailyDateSelector
+        selectedDate={selectedDate}
+        todayIso={todayIso}
+        onChange={setSelectedDate}
+        contextLabel="data da hidratação"
+      />
+
       {/* Animated Cartoon Liquid Water-Tank Gauge */}
-      <section className="bay-card p-4 space-y-3.5" aria-label="Medidor de hidratação de hoje">
+      <section className="bay-card p-4 space-y-3.5" aria-label={`Medidor de hidratação ${headingSuffix}`}>
         <div className="flex items-start justify-between gap-2">
-          <h2 className="font-display font-bold text-lg">Água de hoje</h2>
+          <h2 className="font-display font-bold text-lg">Água {headingSuffix}</h2>
           <div className="text-right">
             <p className="font-mono-num font-bold text-lg text-[#111318]">
               {consumedMl} mililitros
@@ -115,7 +125,7 @@ export const HydrationTab: React.FC = () => {
                 >
                   <path fill="#38bdf8" d="M0,10 Q50,-4 100,10 T200,10 T300,10 T400,10 V20 H0 Z" />
                 </svg>
-                <div className="bubbles" key={consumedMl} aria-hidden="true">
+                <div className="bubbles" key={`${selectedDate}-${consumedMl}`} aria-hidden="true">
                   {Array.from({ length: 16 }, (_, i) => (
                     <i
                       key={i}
@@ -174,7 +184,7 @@ export const HydrationTab: React.FC = () => {
                 <button
                   key={ml}
                   type="button"
-                  onClick={() => void addHydration(ml, 'copos')}
+                  onClick={() => void addHydration(ml, 'copos', selectedDate)}
                   className="bay-btn bay-btn-soft flex-col"
                 >
                   +{ml} <span className="text-xs">mililitros</span>
@@ -227,22 +237,34 @@ export const HydrationTab: React.FC = () => {
         )}
       </section>
 
-      {/* 7-Day Hydration Bar Chart */}
+      {/* 7-Day Hydration Bar Chart (tap any day to inspect/edit) */}
       <section
         className="bay-card p-4 space-y-3"
         aria-label="Gráfico de hidratação dos últimos 7 dias"
       >
         <div className="flex items-center justify-between">
           <h3 className="font-display font-bold text-base">Litros nos últimos 7 dias</h3>
-
+          <span className="text-[11px] font-semibold text-[#525866]">Toque em um dia</span>
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 items-end h-32 pt-3">
           {last7Days.map((day) => {
             const unfilled = day.totalMl === null;
             const hitGoal = day.totalMl !== null && day.totalMl >= metaMl;
+            const isSelected = day.date === selectedDate;
             return (
-              <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end">
+              <button
+                key={day.date}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedDate(day.date)}
+                className="daily-chart-day flex flex-col items-center gap-1 h-full justify-end bg-transparent border-0 p-0 cursor-pointer"
+                title={
+                  unfilled
+                    ? `${day.label}: Não preenchido`
+                    : `${day.label}: ${day.totalMl} mililitros`
+                }
+              >
                 <span className="text-[10px] font-mono-num font-bold text-[#525866]">
                   {unfilled ? '—' : `${(day.totalMl! / 1000).toLocaleString('pt-BR')}`}
                 </span>
@@ -252,11 +274,6 @@ export const HydrationTab: React.FC = () => {
                       ? 'border-2 border-dashed border-slate-400 bg-slate-100'
                       : 'border-2 border-[#111318] bg-[#F0F9FF]'
                   }`}
-                  title={
-                    unfilled
-                      ? `${day.label}: Não preenchido`
-                      : `${day.label}: ${day.totalMl} mililitros`
-                  }
                 >
                   {!unfilled && (
                     <motion.div
@@ -270,31 +287,33 @@ export const HydrationTab: React.FC = () => {
                 </div>
                 <span
                   className={`text-[10px] font-bold ${
-                    day.date === todayIso ? 'text-[#E63946]' : 'text-[#525866]'
+                    isSelected ? 'text-[var(--brand)]' : day.date === todayIso ? 'text-[#E63946]' : 'text-[#525866]'
                   }`}
                 >
                   {day.label}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* Today's Entries with Undo/Delete */}
-      <section className="bay-card p-4 space-y-2.5" aria-label="Registros de água de hoje">
+      {/* Selected Day's Entries with Undo/Delete */}
+      <section className="bay-card p-4 space-y-2.5" aria-label={`Registros de água ${headingSuffix}`}>
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Registros de hoje</h3>
+          <h3 className="font-display font-bold text-base">Registros {headingSuffix}</h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
-            {todayHydrationLogs.length} {todayHydrationLogs.length === 1 ? 'registro' : 'registros'}
+            {dayHydrationLogs.length} {dayHydrationLogs.length === 1 ? 'registro' : 'registros'}
           </span>
         </div>
 
-        {todayHydrationLogs.length === 0 ? (
-          <p className="text-xs text-[#525866] py-1">Nenhum registro de água hoje.</p>
+        {dayHydrationLogs.length === 0 ? (
+          <p className="text-xs text-[#525866] py-1">
+            {selectedDate === todayIso ? 'Nenhum registro ainda hoje.' : `Nenhum registro ${headingSuffix}.`}
+          </p>
         ) : (
           <RecordList>
-            {[...todayHydrationLogs].reverse().map((entry) => {
+            {[...dayHydrationLogs].reverse().map((entry) => {
               const timeStr = entry.logged_at.slice(11, 16);
               return (
                 <motion.div

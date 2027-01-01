@@ -1762,3 +1762,95 @@ body #root .runner-ephemeral-banner p,
 body #root .runner-paused-banner p {
   margin: 0;
 }
+
+/* 3.24: Daily Date Selector for Water, Meals, Sleep & Self-Assessment */
+body #root .shell.gymbay .daily-date-bar {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+}
+body #root .shell.gymbay .daily-date-bar[data-retroactive="true"] {
+  background: color-mix(in srgb, var(--surface) 90%, var(--brand) 10%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 40%, transparent), var(--lift) !important;
+}
+body #root .shell.gymbay .daily-date-bar-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+body #root .shell.gymbay .daily-date-step {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  justify-content: center;
+}
+body #root .shell.gymbay .daily-date-center {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+body #root .shell.gymbay .daily-date-headline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+body #root .shell.gymbay .daily-date-input {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  min-height: 36px;
+  border-radius: 10px;
+  background: var(--surface-subtle, var(--tint));
+  color: var(--ink);
+  max-width: 164px;
+  color-scheme: light;
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .daily-date-input {
+  color-scheme: dark;
+}
+body #root .shell.gymbay .daily-date-retro-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  box-shadow: inset 0 1px 0 var(--line-soft);
+}
+body #root .shell.gymbay .daily-date-retro-text {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--brand);
+}
+body #root .shell.gymbay .daily-date-today-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  gap: 5px;
+  border-radius: 10px;
+}
+body #root .shell.gymbay .daily-chart-day {
+  box-shadow: none !important;
+  border-radius: 10px;
+  padding: 2px;
+}
+body #root .shell.gymbay .daily-chart-day[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 48%, transparent) !important;
+}

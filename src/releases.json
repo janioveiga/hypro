@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.24",
+    "code": 127,
+    "description": "Adiciona seleção de dias anteriores com calendário nas abas Água, Alimentação, Sono e Autoavaliação"
+  },
+  {
     "version": "3.23",
     "code": 126,
     "description": "Adiciona início explícito do treino com cronômetro global, pausa, interrupção com reversão de dados e XP, e modo de série avulsa sem registro no banco"

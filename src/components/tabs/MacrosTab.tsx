@@ -1,7 +1,12 @@
 import { RecordList, useRecordMotion } from '../RecordList';
+import {
+  DailyDateSelector,
+  formatRoutineHeadingSuffix,
+  shiftIsoDays,
+} from '../DailyDateSelector';
 import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Camera,
@@ -16,6 +21,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { compressImageToJpegBase64, type MealEstimationResult } from '@/core/ai/macroVisionService';
+import { resolveDailyPlan } from '@/core/engine/planResolver';
 import type { MealFoodItem, MealOrigin } from '@/core/types/logs';
 import { useShallow } from 'zustand/react/shallow';
 import { useBayGymStore } from '@/state/useBayGymStore';
@@ -35,10 +41,10 @@ export const MacrosTab: React.FC = () => {
   const recordMotion = useRecordMotion();
   const {
     todayIso,
+    activePlan,
     resolvedDay,
     hasAiKey,
-    todayMeals,
-    yesterdayMeals,
+    allMealLogs,
     mealFavorites,
     pendingAiQueue,
     addMealLog,
@@ -51,10 +57,10 @@ export const MacrosTab: React.FC = () => {
   } = useBayGymStore(
     useShallow((s) => ({
       todayIso: s.todayIso,
+      activePlan: s.activePlan,
       resolvedDay: s.resolvedDay,
       hasAiKey: s.hasAiKey,
-      todayMeals: s.todayMeals,
-      yesterdayMeals: s.yesterdayMeals,
+      allMealLogs: s.allMealLogs,
       mealFavorites: s.mealFavorites,
       pendingAiQueue: s.pendingAiQueue,
       addMealLog: s.addMealLog,
@@ -67,17 +73,42 @@ export const MacrosTab: React.FC = () => {
     }))
   );
 
-  const target = resolvedDay?.nutrition ?? {
-    calorias_kcal: 2400,
-    proteina_g: 160,
-    carboidrato_g: 280,
-    gordura_g: 70,
-    fibras_g: 30,
-    diferenciar_dia_treino_descanso: false,
-  };
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  useEffect(() => {
+    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
+  }, [todayIso]);
+
+  const isToday = selectedDate === todayIso;
+  const headingSuffix = formatRoutineHeadingSuffix(selectedDate, todayIso);
+  const prevDateIso = shiftIsoDays(selectedDate, -1);
+
+  const dayMeals = useMemo(
+    () => allMealLogs.filter((m) => m.date.slice(0, 10) === selectedDate),
+    [allMealLogs, selectedDate]
+  );
+  const prevDayMeals = useMemo(
+    () => allMealLogs.filter((m) => m.date.slice(0, 10) === prevDateIso),
+    [allMealLogs, prevDateIso]
+  );
+
+  const target = useMemo(() => {
+    if (activePlan && selectedDate !== todayIso) {
+      return resolveDailyPlan(activePlan, selectedDate).nutrition;
+    }
+    return (
+      resolvedDay?.nutrition ?? {
+        calorias_kcal: 2400,
+        proteina_g: 160,
+        carboidrato_g: 280,
+        gordura_g: 70,
+        fibras_g: 30,
+        diferenciar_dia_treino_descanso: false,
+      }
+    );
+  }, [activePlan, selectedDate, todayIso, resolvedDay?.nutrition]);
 
   const totals = useMemo(() => {
-    return todayMeals.reduce(
+    return dayMeals.reduce(
       (acc, m) => ({
         kcal: acc.kcal + m.calorias_kcal,
         prot: acc.prot + m.proteina_g,
@@ -87,7 +118,7 @@ export const MacrosTab: React.FC = () => {
       }),
       { kcal: 0, prot: 0, carb: 0, gord: 0, fib: 0 }
     );
-  }, [todayMeals]);
+  }, [dayMeals]);
 
   const [mode, setMode] = useState<EntryMode>('manual');
 
@@ -148,6 +179,7 @@ export const MacrosTab: React.FC = () => {
         imageBase64: compressed.base64,
         mimeType: compressed.mimeType,
         textDescription: naturalText.trim() || undefined,
+        targetDate: selectedDate,
       });
       if ('queuedOffline' in result) {
         setFeedback('Foto salva para estimar mais tarde.');
@@ -169,7 +201,10 @@ export const MacrosTab: React.FC = () => {
     setFeedback(null);
     setAiLoading(true);
     try {
-      const result = await estimateMealWithAi({ textDescription: naturalText.trim() });
+      const result = await estimateMealWithAi({
+        textDescription: naturalText.trim(),
+        targetDate: selectedDate,
+      });
       if ('queuedOffline' in result) {
         setFeedback('Descrição salva para estimar mais tarde.');
         setNaturalText('');
@@ -194,7 +229,7 @@ export const MacrosTab: React.FC = () => {
     const g = Math.max(0, Number(gord) || 0);
 
     await addMealLog({
-      date: todayIso,
+      date: selectedDate,
       nome_refeicao: mealName,
       carboidrato_g: c,
       fibras_g: f,
@@ -235,7 +270,7 @@ export const MacrosTab: React.FC = () => {
     const fav = mealFavorites.find((f) => f.id === favId);
     if (!fav) return;
     await addMealLog({
-      date: todayIso,
+      date: selectedDate,
       nome_refeicao: fav.nome_refeicao,
       carboidrato_g: fav.carboidrato_g,
       fibras_g: fav.fibras_g,
@@ -250,11 +285,13 @@ export const MacrosTab: React.FC = () => {
   };
 
   const handleCopyYesterday = async () => {
-    const count = await copyYesterdayMeals();
+    const count = await copyYesterdayMeals(selectedDate);
     setFeedback(
       count > 0
-        ? `${count} ${count === 1 ? 'refeição copiada' : 'refeições copiadas'} de ontem.`
-        : 'Nenhuma refeição registrada ontem.'
+        ? `${count} ${count === 1 ? 'refeição copiada' : 'refeições copiadas'} ${isToday ? 'de ontem' : 'do dia anterior'}.`
+        : isToday
+          ? 'Nenhuma refeição registrada ontem.'
+          : 'Nenhuma refeição registrada no dia anterior.'
     );
   };
 
@@ -314,10 +351,17 @@ export const MacrosTab: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-6">
+      <DailyDateSelector
+        selectedDate={selectedDate}
+        todayIso={todayIso}
+        onChange={setSelectedDate}
+        contextLabel="data da alimentação"
+      />
+
       {/* Daily Macros & Fiber Dashboard */}
       <section className="bay-card p-4 space-y-3" aria-label="Resumo diário de macronutrientes">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display font-bold text-lg">Alimentação de hoje</h2>
+          <h2 className="font-display font-bold text-lg">Alimentação {headingSuffix}</h2>
           <div className="text-right">
             <p className="font-mono-num font-bold text-xl text-[#111318]">
               {Math.round(totals.kcal)}
@@ -408,11 +452,13 @@ export const MacrosTab: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleCopyYesterday()}
-            disabled={yesterdayMeals.length === 0}
+            disabled={prevDayMeals.length === 0}
             className="bay-btn bay-btn-soft text-[11px] px-2.5 min-h-[38px]"
           >
             <Copy className="w-3.5 h-3.5" />
-            Copiar de ontem ({yesterdayMeals.length})
+            {isToday
+              ? `Copiar de ontem (${prevDayMeals.length})`
+              : `Copiar do dia anterior (${prevDayMeals.length})`}
           </button>
         </div>
 
@@ -658,22 +704,22 @@ export const MacrosTab: React.FC = () => {
         )}
       </section>
 
-      {/* Today's Logged Meals */}
-      <section className="bay-card p-4 space-y-2.5" aria-label="Refeições de hoje">
+      {/* Logged Meals for Selected Day */}
+      <section className="bay-card p-4 space-y-2.5" aria-label={`Refeições ${headingSuffix}`}>
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-base">Refeições de hoje</h3>
+          <h3 className="font-display font-bold text-base">Refeições {headingSuffix}</h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
-            {todayMeals.length} {todayMeals.length === 1 ? 'refeição' : 'refeições'}
+            {dayMeals.length} {dayMeals.length === 1 ? 'refeição' : 'refeições'}
           </span>
         </div>
 
-        {todayMeals.length === 0 ? (
+        {dayMeals.length === 0 ? (
           <p className="text-xs text-[#525866] py-2">
-            Nenhuma refeição registrada hoje.
+            Nenhuma refeição registrada {headingSuffix}.
           </p>
         ) : (
           <RecordList>
-            {todayMeals.map((meal) => {
+            {dayMeals.map((meal) => {
               const badge = ORIGIN_BADGES[meal.origem_registro] ?? ORIGIN_BADGES.manual;
               return (
                 <motion.div

@@ -1,4 +1,10 @@
 import { useSavedNotice } from '../useSavedNotice';
+import {
+  DailyDateSelector,
+  formatRoutineHeadingSuffix,
+  formatShortBrDate,
+  shiftIsoDays,
+} from '../DailyDateSelector';
 import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -19,43 +25,44 @@ const SLEEP_QUALITY_META: Array<{
   { score: 5, label: 'Recarga 100%' },
 ];
 
-function shiftIsoDays(baseIso: string, delta: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return dt.toISOString().slice(0, 10);
-}
-
-function shortDayLabel(iso: string): string {
-  const [, m, d] = iso.split('-');
-  return `${d}/${m}`;
-}
-
 export const SleepTab: React.FC = () => {
-  const { todayIso, resolvedDay, todaySleepLog, recentSleepLogs, saveSleepLog } = useBayGymStore(
+  const { todayIso, resolvedDay, recentSleepLogs, saveSleepLog } = useBayGymStore(
     useShallow((s) => ({
       todayIso: s.todayIso,
       resolvedDay: s.resolvedDay,
-      todaySleepLog: s.todaySleepLog,
       recentSleepLogs: s.recentSleepLogs,
       saveSleepLog: s.saveSleepLog,
     }))
   );
 
-  const sleepMeta = resolvedDay?.sleepMeta ?? { min: 7, ideal: 8 };
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  useEffect(() => {
+    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
+  }, [todayIso]);
 
-  const [hours, setHours] = useState<number>(todaySleepLog?.horas_sono ?? sleepMeta.ideal);
-  const [quality, setQuality] = useState<1 | 2 | 3 | 4 | 5>(todaySleepLog?.qualidade_sono ?? 4);
-  const [note, setNote] = useState<string>(todaySleepLog?.observacao ?? '');
+  const sleepMeta = resolvedDay?.sleepMeta ?? { min: 7, ideal: 8 };
+  const selectedSleepLog = useMemo(
+    () => recentSleepLogs.find((s) => s.date.slice(0, 10) === selectedDate) ?? null,
+    [recentSleepLogs, selectedDate]
+  );
+  const headingSuffix = formatRoutineHeadingSuffix(selectedDate, todayIso);
+
+  const [hours, setHours] = useState<number>(selectedSleepLog?.horas_sono ?? sleepMeta.ideal);
+  const [quality, setQuality] = useState<1 | 2 | 3 | 4 | 5>(selectedSleepLog?.qualidade_sono ?? 4);
+  const [note, setNote] = useState<string>(selectedSleepLog?.observacao ?? '');
   const [savedNotice, showSavedNotice] = useSavedNotice();
 
   useEffect(() => {
-    if (todaySleepLog) {
-      setHours(todaySleepLog.horas_sono);
-      setQuality(todaySleepLog.qualidade_sono);
-      setNote(todaySleepLog.observacao ?? '');
+    if (selectedSleepLog) {
+      setHours(selectedSleepLog.horas_sono);
+      setQuality(selectedSleepLog.qualidade_sono);
+      setNote(selectedSleepLog.observacao ?? '');
+    } else {
+      setHours(sleepMeta.ideal);
+      setQuality(4);
+      setNote('');
     }
-  }, [todaySleepLog]);
+  }, [selectedDate, selectedSleepLog, sleepMeta.ideal]);
 
   const adjustHours = (delta: number) => {
     setHours((prev) => {
@@ -66,7 +73,7 @@ export const SleepTab: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveSleepLog(hours, quality, note);
+    await saveSleepLog(hours, quality, note, selectedDate);
     showSavedNotice();
   };
 
@@ -77,7 +84,7 @@ export const SleepTab: React.FC = () => {
       const log = map.get(date) ?? null;
       return {
         date,
-        label: shortDayLabel(date),
+        label: formatShortBrDate(date),
         log,
       };
     });
@@ -87,9 +94,16 @@ export const SleepTab: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-6">
-      <section className="bay-card p-4 space-y-4" aria-label="Registro de sono de hoje">
+      <DailyDateSelector
+        selectedDate={selectedDate}
+        todayIso={todayIso}
+        onChange={setSelectedDate}
+        contextLabel="data do sono"
+      />
+
+      <section className="bay-card p-4 space-y-4" aria-label={`Registro de sono ${headingSuffix}`}>
         <div className="flex items-start justify-between gap-2">
-          <h2 className="font-display font-bold text-lg">Sono de hoje</h2>
+          <h2 className="font-display font-bold text-lg">Sono {headingSuffix}</h2>
           <span className="bay-pill bg-white text-[#111318] font-mono-num">
             Meta {sleepMeta.min}h–{sleepMeta.ideal}h
           </span>
@@ -203,7 +217,7 @@ export const SleepTab: React.FC = () => {
 
           <button type="submit" className="bay-btn bay-btn-primary w-full text-sm">
             <Check className="w-4 h-4" />
-            {todaySleepLog ? 'Atualizar sono' : 'Salvar sono'}
+            {selectedSleepLog ? 'Atualizar sono' : 'Salvar sono'}
           </button>
 
           {savedNotice && (
@@ -228,6 +242,7 @@ export const SleepTab: React.FC = () => {
             const unfilled = !log;
             const heightPct = log ? Math.min(100, Math.round((log.horas_sono / 10) * 100)) : 0;
             const lowAlert = Boolean(log && (log.horas_sono < sleepMeta.min || log.qualidade_sono <= 2));
+            const isSelected = date === selectedDate;
             const barColor = !log
               ? ''
               : lowAlert
@@ -237,7 +252,13 @@ export const SleepTab: React.FC = () => {
                   : 'bg-[#6366F1]';
 
             return (
-              <div key={date} className="flex flex-col items-center gap-1 h-full justify-end">
+              <button
+                key={date}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedDate(date)}
+                className="daily-chart-day flex flex-col items-center gap-1 h-full justify-end bg-transparent border-0 p-0 cursor-pointer"
+              >
                 <span className="text-[10px] font-mono-num font-bold text-[#111318]">
                   {log ? `${log.horas_sono.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h` : '—'}
                 </span>
@@ -271,12 +292,12 @@ export const SleepTab: React.FC = () => {
                 )}
                 <span
                   className={`text-[10px] font-bold ${
-                    date === todayIso ? 'text-[#E63946]' : 'text-[#525866]'
+                    isSelected ? 'text-[var(--brand)]' : date === todayIso ? 'text-[#E63946]' : 'text-[#525866]'
                   }`}
                 >
                   {label}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>

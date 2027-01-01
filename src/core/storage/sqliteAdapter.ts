@@ -324,6 +324,66 @@ export class SqliteHyproRepository implements HyproRepository {
     );
   }
 
+  async deleteWorkoutSession(
+    sessionId: string,
+    options?: import('./types').WorkoutSessionDeleteOptions
+  ): Promise<void> {
+    const db = await this.getDb();
+    const statements: Array<{ statement: string; values: unknown[] }> = [
+      {
+        statement:
+          'DELETE FROM set_logs WHERE exercise_execution_id IN (SELECT id FROM exercise_executions WHERE session_id = ?)',
+        values: [sessionId],
+      },
+      {
+        statement: 'DELETE FROM exercise_executions WHERE session_id = ?',
+        values: [sessionId],
+      },
+      {
+        statement: 'DELETE FROM workout_sessions WHERE id = ?',
+        values: [sessionId],
+      },
+    ];
+
+    if (options?.clearActiveTimer) {
+      statements.push({
+        statement: 'DELETE FROM active_timers WHERE id = ?',
+        values: ['active'],
+      });
+    }
+
+    if (options?.removeGamificationEventIds?.length) {
+      for (const eventId of options.removeGamificationEventIds) {
+        statements.push({
+          statement: 'DELETE FROM gamification_events WHERE id = ?',
+          values: [eventId],
+        });
+      }
+    }
+
+    if (options?.gamificationState) {
+      statements.push({
+        statement: 'INSERT OR REPLACE INTO gamification_state (id, payload_json) VALUES (?, ?)',
+        values: ['default', JSON.stringify(options.gamificationState)],
+      });
+    }
+
+    if (options?.clinicalFlagsToReplace) {
+      statements.push({
+        statement: 'DELETE FROM clinical_flags',
+        values: [],
+      });
+      for (const flag of options.clinicalFlagsToReplace) {
+        statements.push({
+          statement: 'INSERT OR REPLACE INTO clinical_flags (exercicio_id, payload_json) VALUES (?, ?)',
+          values: [flag.exercicio_id, JSON.stringify(flag)],
+        });
+      }
+    }
+
+    await db.executeSet(statements, true);
+  }
+
   async getWorkoutSessions(fromDate?: string, toDate?: string): Promise<WorkoutSessionLog[]> {
     const db = await this.getDb();
     const { clause, params } = buildDateWhere(fromDate, toDate);

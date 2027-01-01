@@ -266,6 +266,41 @@ export function computeElapsedTimerSec(timer: ActiveTimerSnapshot, nowIso: strin
   return { elapsedSec, remainingSec, exceededSec };
 }
 
+/**
+ * Computes active workout elapsed milliseconds from persisted ISO timestamps,
+ * discounting both accumulated pauses and any currently open pause.
+ */
+export function computeWorkoutElapsedMs(
+  session: Pick<WorkoutSessionLog, 'started_at' | 'finished_at' | 'paused_at' | 'accumulated_paused_ms'>,
+  nowMs: number = Date.now()
+): number {
+  const startMs = Date.parse(session.started_at);
+  if (!Number.isFinite(startMs)) return 0;
+  const pausedAtMs = session.paused_at ? Date.parse(session.paused_at) : NaN;
+  const finishedAtMs = session.finished_at ? Date.parse(session.finished_at) : NaN;
+  let endMs = nowMs;
+  if (Number.isFinite(pausedAtMs)) {
+    endMs = Number.isFinite(finishedAtMs) ? Math.min(pausedAtMs, finishedAtMs) : pausedAtMs;
+  } else if (Number.isFinite(finishedAtMs)) {
+    endMs = finishedAtMs;
+  }
+  const pausedMs = Math.max(0, session.accumulated_paused_ms ?? 0);
+  return Math.max(0, endMs - startMs - pausedMs);
+}
+
+/**
+ * Formats elapsed workout milliseconds as MM:SS under 1 hour or H:MM:SS from 1 hour onward.
+ */
+export function formatWorkoutClock(elapsedMs: number): string {
+  const totalSec = Math.max(0, Math.floor(elapsedMs / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
 function resolveExerciseAnatomy(
   exercicioId: string,
   planExercisesById: Map<string, PrescribedExercise>

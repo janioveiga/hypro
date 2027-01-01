@@ -1,4 +1,5 @@
 import { historyWorkoutTime } from '@/core/engine/history';
+import { computeWorkoutElapsedMs } from '@/core/engine/metricsEngine';
 import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import { useExerciseDrag } from './useExerciseDrag';
@@ -24,15 +25,23 @@ import {
 import { Exercise3DViewer } from '@/components/viewer3d/Exercise3DViewer';
 import { getCatalogByGroup, getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import type { ResolvedExercise } from '@/core/engine/planResolver';
-import type { ExerciseExecutionLog } from '@/core/types/logs';
+import type { ExerciseExecutionLog, WorkoutSessionLog } from '@/core/types/logs';
 import { DailyOverview } from '@/components/DayCards';
 import { getLastExerciseForSession, useBayGymStore } from '@/state/useBayGymStore';
 import { ActiveExerciseRunner } from './ActiveExerciseRunner';
 
-function ElapsedMinutes({start}: {start:string}) {
-  const origin = Date.parse(start);
-  const now = useVisibleClock(origin, 60000);
-  return <> · {Math.max(0, Math.floor((now-origin)/60000))} minutos de treino</>;
+function ElapsedMinutes({ session }: { session: WorkoutSessionLog }) {
+  const paused = Boolean(session.paused_at);
+  const origin = Date.parse(session.started_at) + (session.accumulated_paused_ms ?? 0);
+  const now = useVisibleClock(paused ? null : origin, 60000);
+  const elapsedMin = Math.max(0, Math.floor(computeWorkoutElapsedMs(session, now) / 60000));
+  return (
+    <>
+      {' · '}
+      {elapsedMin} {elapsedMin === 1 ? 'minuto' : 'minutos'} de treino
+      {paused ? ' (pausado)' : ''}
+    </>
+  );
 }
 
 export const WorkoutTab: React.FC = () => {
@@ -47,12 +56,15 @@ export const WorkoutTab: React.FC = () => {
     exerciseExecutions,
     setLogs,
     activeExerciseExecutionId,
+    ephemeralPracticeExerciseId,
     painAdvisories,
     doubleProgressionReady,
     selectSessionForToday,
     getEffectiveSessionForToday,
+    startWorkoutSession,
     ensureActiveWorkoutSession,
     openExerciseRunner,
+    setEphemeralPracticeExerciseId,
     resumeExercise,
     reorderExercise,
     swapExerciseForToday,
@@ -64,7 +76,6 @@ export const WorkoutTab: React.FC = () => {
   } = useBayGymStore(useShallow(s => ({
     activePlan: s.activePlan,
     todayIso: s.todayIso,
-    lastWorkingLoads: s.lastWorkingLoads,
     resolvedDay: s.resolvedDay,
     selectedSessionId: s.selectedSessionId,
     disabledExercises: s.disabledExercises,
@@ -74,12 +85,15 @@ export const WorkoutTab: React.FC = () => {
     exerciseExecutions: s.exerciseExecutions,
     setLogs: s.setLogs,
     activeExerciseExecutionId: s.activeExerciseExecutionId,
+    ephemeralPracticeExerciseId: s.ephemeralPracticeExerciseId,
     painAdvisories: s.painAdvisories,
     doubleProgressionReady: s.doubleProgressionReady,
     selectSessionForToday: s.selectSessionForToday,
     getEffectiveSessionForToday: s.getEffectiveSessionForToday,
+    startWorkoutSession: s.startWorkoutSession,
     ensureActiveWorkoutSession: s.ensureActiveWorkoutSession,
     openExerciseRunner: s.openExerciseRunner,
+    setEphemeralPracticeExerciseId: s.setEphemeralPracticeExerciseId,
     resumeExercise: s.resumeExercise,
     reorderExercise: s.reorderExercise,
     swapExerciseForToday: s.swapExerciseForToday,
@@ -93,18 +107,56 @@ export const WorkoutTab: React.FC = () => {
   const opening = useRef(false);
   const [starting, setStarting] = useState(false);
   const [openError, setOpenError] = useState<{ id: string; source: 'hero' | 'card' } | null>(null);
+  const [unstartedPrompt, setUnstartedPrompt] = useState<{
+    kind: 'exercise' | 'direct' | 'swap' | 'reorder';
+    prescribed: ResolvedExercise;
+    reorderDirection?: number;
+  } | null>(null);
+  const unstartedDialogRef = useRef<HTMLDialogElement | null>(null);
+  useReturnFocus(Boolean(unstartedPrompt));
+
+  const closeUnstartedPrompt = () => {
+    const dialog = unstartedDialogRef.current;
+    if (!dialog?.animate) {
+      setUnstartedPrompt(null);
+      return;
+    }
+    const anim = exitMenu(dialog);
+    anim.onfinish = () => setUnstartedPrompt(null);
+  };
+
+  useEffect(() => {
+    const dialog = unstartedDialogRef.current;
+    if (!dialog) return;
+    if (unstartedPrompt) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        } else {
+          dialog.setAttribute('open', 'true');
+        }
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+    }
+  }, [unstartedPrompt]);
+
   const lastRunner = useRef<string | null>(null);
   React.useLayoutEffect(() => {
     const previous = lastRunner.current;
     lastRunner.current = activeExerciseExecutionId;
-    if (activeExerciseExecutionId) {
+    if (activeExerciseExecutionId || ephemeralPracticeExerciseId) {
       document.documentElement.scrollTop = 0;
     } else if (previous) {
       const button = document.getElementById('open-exercise-' + previous);
       button?.focus({ preventScroll: true });
       button?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
-  }, [activeExerciseExecutionId]);
+  }, [activeExerciseExecutionId, ephemeralPracticeExerciseId]);
   const finishingRef = useRef(false);
   const summaryRef = useRef<HTMLElement | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -252,11 +304,35 @@ export const WorkoutTab: React.FC = () => {
     );
   }, [swapTarget, disabledSet]);
 
+  const done = matchingSession?.status === 'completed';
+  const sessionInProgress = matchingSession?.status === 'in_progress';
+
+  const handleStartWorkout = async () => {
+    if (opening.current || !effectiveSession) return;
+    opening.current = true;
+    setStarting(true);
+    setOpenError(null);
+    try {
+      const ws = await startWorkoutSession(effectiveSession.sessao_id);
+      if (!ws) throw new Error('Treino indisponível');
+    } catch {
+      setOpenError({ id: effectiveSession.sessao_id, source: 'hero' });
+    } finally {
+      opening.current = false;
+      setStarting(false);
+    }
+  };
+
   const handleOpenRunner = async (
     prescribed: ResolvedExercise,
     existingExec?: ExerciseExecutionLog,
-    source: 'hero' | 'card' = 'card'
+    source: 'hero' | 'card' = 'card',
+    forceOfficialStart = false
   ) => {
+    if (!forceOfficialStart && source === 'card' && !sessionInProgress && !done) {
+      setUnstartedPrompt({ kind: 'exercise', prescribed });
+      return;
+    }
     if (opening.current) return;
     opening.current = true;
     setStarting(true);
@@ -264,12 +340,15 @@ export const WorkoutTab: React.FC = () => {
     try {
       let target = existingExec;
       if (!target) {
-        const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
+        const ws = forceOfficialStart
+          ? await startWorkoutSession(effectiveSession?.sessao_id)
+          : await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
         target = useBayGymStore.getState().exerciseExecutions.find(
           e => e.session_id === ws?.id && e.exercicio_id === prescribed.exercicio_id
         );
       }
       if (!target) throw new Error('Exercício indisponível');
+      setEphemeralPracticeExerciseId(null);
       if (target.encerramento && matchingSession?.status === 'in_progress' && activeWorkoutSession?.id === matchingSession.id)
         await resumeExercise(target.id);
       else openExerciseRunner(target.id);
@@ -283,11 +362,18 @@ export const WorkoutTab: React.FC = () => {
 
   const handleDirectComplete = async (
     prescribed: ResolvedExercise,
-    existingExec?: ExerciseExecutionLog
+    existingExec?: ExerciseExecutionLog,
+    forceOfficialStart = false
   ) => {
+    if (!forceOfficialStart && !sessionInProgress && !done) {
+      setUnstartedPrompt({ kind: 'direct', prescribed });
+      return;
+    }
     let targetExec = existingExec;
     if (!targetExec) {
-      const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
+      const ws = forceOfficialStart
+        ? await startWorkoutSession(effectiveSession?.sessao_id)
+        : await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
       if (!ws) return;
       targetExec = useBayGymStore
         .getState()
@@ -302,11 +388,18 @@ export const WorkoutTab: React.FC = () => {
 
   const handleOpenSwap = async (
     prescribed: ResolvedExercise,
-    existingExec?: ExerciseExecutionLog
+    existingExec?: ExerciseExecutionLog,
+    forceOfficialStart = false
   ) => {
+    if (!forceOfficialStart && !sessionInProgress && !done) {
+      setUnstartedPrompt({ kind: 'swap', prescribed });
+      return;
+    }
     let targetExec = existingExec;
     if (!targetExec) {
-      const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
+      const ws = forceOfficialStart
+        ? await startWorkoutSession(effectiveSession?.sessao_id)
+        : await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
       if (!ws) return;
       targetExec = useBayGymStore
         .getState()
@@ -322,11 +415,18 @@ export const WorkoutTab: React.FC = () => {
   const handleReorder = async (
     prescribed: ResolvedExercise,
     direction: number,
-    existingExec?: ExerciseExecutionLog
+    existingExec?: ExerciseExecutionLog,
+    forceOfficialStart = false
   ) => {
+    if (!forceOfficialStart && !sessionInProgress && !done) {
+      setUnstartedPrompt({ kind: 'reorder', prescribed, reorderDirection: direction });
+      return;
+    }
     let targetExec = existingExec;
     if (!targetExec) {
-      const ws = await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
+      const ws = forceOfficialStart
+        ? await startWorkoutSession(effectiveSession?.sessao_id)
+        : await ensureActiveWorkoutSession(effectiveSession?.sessao_id);
       if (!ws) return;
       targetExec = useBayGymStore
         .getState()
@@ -360,8 +460,41 @@ export const WorkoutTab: React.FC = () => {
     }
   }
 
-  const done = matchingSession?.status === 'completed';
-  const sessionInProgress = matchingSession?.status === 'in_progress';
+  // Ephemeral practice runner (zero DB writes)
+  const ephemeralExercise = ephemeralPracticeExerciseId
+    ? prescribedById.get(ephemeralPracticeExerciseId) ?? null
+    : null;
+  if (ephemeralExercise) {
+    const ephemeralExec: ExerciseExecutionLog = {
+      id: `ephemeral_exec_${ephemeralExercise.exercicio_id}`,
+      session_id: 'ephemeral_session',
+      exercicio_id: ephemeralExercise.exercicio_id,
+      substituted_exercicio_id: null,
+      substitution_reason: null,
+      ordem_prescrita: 1,
+      ordem_executada: 1,
+      concluido_direto: false,
+      prescribed_sets: ephemeralExercise.series_alvo,
+      prescribed_reps_min: ephemeralExercise.reps_alvo_min,
+      prescribed_reps_max: ephemeralExercise.reps_alvo_max,
+      prescribed_rir_min: ephemeralExercise.rir_alvo_min,
+      prescribed_rir_max: ephemeralExercise.rir_alvo_max,
+      prescribed_rest_seg: ephemeralExercise.descanso_alvo_seg,
+    };
+    return (
+      <ActiveExerciseRunner
+        execution={ephemeralExec}
+        prescribed={ephemeralExercise}
+        incluirCalibracaoRir={Boolean(resolvedDay?.incluirCalibracaoRir)}
+        ephemeral
+        onClose={() => setEphemeralPracticeExerciseId(null)}
+        onStartOfficialWorkout={async () => {
+          await handleOpenRunner(ephemeralExercise, undefined, 'card', true);
+        }}
+      />
+    );
+  }
+
   const allDisabled = orderedCards.length > 0 && orderedCards.every(({ prescribed }) => disabledSet.has(prescribed.exercicio_id));
   const lastOpenedExecId = sessionInProgress && matchingSession ? getLastExerciseForSession(matchingSession.id) : null;
   const isActionable = (exec: ExerciseExecutionLog | undefined, prescribedId: string) =>
@@ -432,7 +565,7 @@ export const WorkoutTab: React.FC = () => {
               : allDisabled
                 ? 'Todos os exercícios desta sessão estão desativados. Reative abaixo para treinar.'
                 : <>{orderedCards.length} {orderedCards.length===1?"exercício":"exercícios"} · {effectiveSession.duracao_alvo_min} minutos previstos
-                    {sessionInProgress && matchingSession && <ElapsedMinutes start={matchingSession.started_at} />}</>}
+                    {sessionInProgress && matchingSession && <ElapsedMinutes session={matchingSession} />}</>}
           </p>
         ) : (
           <p>
@@ -450,15 +583,21 @@ export const WorkoutTab: React.FC = () => {
             <button
               type="button"
               disabled={starting}
-              onClick={() => handleOpenRunner(nextCard.prescribed, nextCard.exec, 'hero')}
+              onClick={() =>
+                sessionInProgress
+                  ? void handleOpenRunner(nextCard.prescribed, nextCard.exec, 'hero')
+                  : void handleStartWorkout()
+              }
               className="session-cta bay-btn"
             >
               <Play size={16} fill="currentColor" aria-hidden="true" />
               {sessionInProgress ? 'Continuar treino' : 'Iniciar treino'}
             </button>
-            {openError?.source === 'hero' && openError.id === nextCard.prescribed.exercicio_id && (
+            {openError?.source === 'hero' && (
               <p role="alert" className="text-sm mt-2">
-                Não foi possível abrir o exercício. Confira o armazenamento e tente novamente.
+                {sessionInProgress
+                  ? 'Não foi possível abrir o exercício. Confira o armazenamento e tente novamente.'
+                  : 'Não foi possível iniciar o treino. Confira o armazenamento e tente novamente.'}
               </p>
             )}
           </>
@@ -854,6 +993,115 @@ export const WorkoutTab: React.FC = () => {
                 );
               })}
             </div>
+          </div>
+        )}
+      </dialog>
+      {/* Native <dialog> prompt when starting a set or direct completion before starting the workout */}
+      <dialog
+        ref={unstartedDialogRef}
+        aria-labelledby="unstarted-workout-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          closeUnstartedPrompt();
+        }}
+        onClose={() => setUnstartedPrompt(null)}
+        className="workout-confirm-dialog p-0"
+      >
+        {unstartedPrompt && (
+          <div className="workout-confirm-body">
+            <h2 id="unstarted-workout-title" className="workout-confirm-title">
+              Treino ainda não iniciado
+            </h2>
+            {unstartedPrompt.kind === 'exercise' ? (
+              <>
+                <p className="workout-confirm-copy">
+                  Você ainda não iniciou o treino de hoje. Se fizer esta série agora sem iniciar o
+                  treino, <strong>essa série não será registrada no banco de dados</strong> (nem
+                  contará para seu histórico, progressão de carga ou XP).
+                </p>
+                <div className="workout-confirm-actions">
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={async () => {
+                      const target = unstartedPrompt.prescribed;
+                      setUnstartedPrompt(null);
+                      await handleOpenRunner(target, undefined, 'card', true);
+                    }}
+                    className="bay-btn bay-btn-primary w-full"
+                  >
+                    <Play size={15} fill="currentColor" aria-hidden="true" />
+                    Iniciar treino
+                  </button>
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() => {
+                      const target = unstartedPrompt.prescribed;
+                      setUnstartedPrompt(null);
+                      setEphemeralPracticeExerciseId(target.exercicio_id);
+                    }}
+                    className="bay-btn bay-btn-soft w-full"
+                  >
+                    Iniciar série sem registrar o treino
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeUnstartedPrompt}
+                    className="bay-btn bay-btn-soft w-full"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="workout-confirm-copy">
+                  {unstartedPrompt.kind === 'swap'
+                    ? 'Inicie o treino de hoje para trocar um exercício nesta sessão.'
+                    : unstartedPrompt.kind === 'reorder'
+                      ? 'Inicie o treino de hoje para salvar a nova ordem dos exercícios.'
+                      : 'Inicie o treino de hoje para concluir exercícios e registrar seu progresso no banco de dados.'}
+                </p>
+                <div className="workout-confirm-actions">
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={async () => {
+                      const prompt = unstartedPrompt;
+                      setUnstartedPrompt(null);
+                      if (prompt.kind === 'swap') {
+                        await handleOpenSwap(prompt.prescribed, undefined, true);
+                      } else if (prompt.kind === 'reorder') {
+                        await handleReorder(
+                          prompt.prescribed,
+                          prompt.reorderDirection ?? 0,
+                          undefined,
+                          true
+                        );
+                      } else {
+                        await handleDirectComplete(prompt.prescribed, undefined, true);
+                      }
+                    }}
+                    className="bay-btn bay-btn-primary w-full"
+                  >
+                    <Play size={15} fill="currentColor" aria-hidden="true" />
+                    {unstartedPrompt.kind === 'swap'
+                      ? 'Iniciar treino e trocar'
+                      : unstartedPrompt.kind === 'reorder'
+                        ? 'Iniciar treino e reordenar'
+                        : 'Iniciar treino e concluir'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeUnstartedPrompt}
+                    className="bay-btn bay-btn-soft w-full"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </dialog>

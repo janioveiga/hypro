@@ -43,7 +43,9 @@ export function reviewForSharing(packet: Review, includeIdentity: boolean) {
         rows.map((row) => ({
           ...row,
           ...('id' in row ? { id: alias(row.id) } : {}),
-          ...('session_id' in row ? { session_id: alias(row.session_id) } : {}),
+          ...('session_id' in row && typeof row.session_id === 'string'
+            ? { session_id: alias(row.session_id) }
+            : {}),
           ...('exercise_execution_id' in row
             ? { exercise_execution_id: alias(row.exercise_execution_id) }
             : {}),

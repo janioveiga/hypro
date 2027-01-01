@@ -11,6 +11,7 @@ import { motionMs, timing, shift, systemReduced, useMotionLevel } from "@/compon
 import { handleAppBackAction, useReturnFocus } from "@/components/dialogFocus";
 import { History, BookOpen } from "lucide-react";
 import { ActivityFeedback } from "@/components/ActivityFeedback";
+import { WorkoutSessionBar } from "@/components/WorkoutSessionBar";
 
 import {
   AccountPicker,
@@ -296,6 +297,7 @@ const ActiveAccount: React.FC = () => {
         !document.hidden &&
         !current.loading &&
         !current.activeTimer &&
+        current.activeWorkoutSession?.status !== "in_progress" &&
         current.todayIso !== getTodayIsoLocal()
       )
         void init();
@@ -328,6 +330,7 @@ const ActiveAccount: React.FC = () => {
         menuOpen: menuRef.current,
         baymaxExpanded: expandedRef.current,
         activeExerciseExecutionId: store.activeExerciseExecutionId,
+        ephemeralPracticeExerciseId: store.ephemeralPracticeExerciseId,
         activeTab: store.activeTab,
         baseTab: store.activeTab === "biblioteca" ? store.libraryOrigin?.tab ?? "treino" : store.activeTab,
         setSettingsOpen: store.setSettingsOpen,
@@ -335,6 +338,7 @@ const ActiveAccount: React.FC = () => {
         setMenuOpen: setMenu,
         setBaymaxExpanded: setExpanded,
         closeExerciseRunner: () => store.openExerciseRunner(null),
+        closeEphemeralRunner: () => store.setEphemeralPracticeExerciseId(null),
         setActiveTab: store.setActiveTab,
       });
       if (!handled) void CapApp.exitApp();
@@ -513,6 +517,7 @@ const ActiveAccount: React.FC = () => {
           <Settings size={21} />
         </button>
       </header>
+      <WorkoutSessionBar />
       <nav ref={railRef} className="rail" aria-label="Navegação principal do GymBay">
         {!menu && railHint && (
           <span

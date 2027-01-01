@@ -175,8 +175,8 @@ describe('GymBay 3.16 fixes (E1–E7)', () => {
     expect(fatigue.checked).toBe(true);
   });
 
-  it('E2: hero Iniciar treino button opens the first pending exercise and guards double activation', async () => {
-    const spy = vi.spyOn(useBayGymStore.getState(), 'ensureActiveWorkoutSession');
+  it('E2: hero Iniciar treino starts the workout once, switches to Continuar treino, and opens the first pending exercise', async () => {
+    const spy = vi.spyOn(useBayGymStore.getState(), 'startWorkoutSession');
     render(<App />);
     const demoBtn = await screen.findByRole('button', { name: /Explorar o treino de exemplo/i });
     fireEvent.click(demoBtn);
@@ -194,6 +194,10 @@ describe('GymBay 3.16 fixes (E1–E7)', () => {
       fireEvent.click(heroStart);
     });
     expect(spy).toHaveBeenCalledTimes(1);
+    const continueBtn = await screen.findByRole('button', { name: /^Continuar treino$/i });
+    await act(async () => {
+      fireEvent.click(continueBtn);
+    });
     expect(await screen.findByRole('button', { name: /Voltar para lista de exercícios/i })).toBeInTheDocument();
   });
 
@@ -263,8 +267,8 @@ describe('GymBay 3.16 fixes (E1–E7)', () => {
     const plan = createValidSamplePlan();
     const day = resolveDailyPlan(plan, '2027-01-04');
     const session = day.session!;
-    const ensureSpy = vi
-      .spyOn(useBayGymStore.getState(), 'ensureActiveWorkoutSession')
+    const startSpy = vi
+      .spyOn(useBayGymStore.getState(), 'startWorkoutSession')
       .mockRejectedValueOnce(new Error('disk full'));
     useBayGymStore.setState({
       initialized: true,
@@ -281,10 +285,10 @@ describe('GymBay 3.16 fixes (E1–E7)', () => {
     await act(async () => {
       fireEvent.click(heroStart);
     });
-    expect(ensureSpy).toHaveBeenCalledTimes(1);
+    expect(startSpy).toHaveBeenCalledTimes(1);
     const alerts = await screen.findAllByRole('alert');
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]).toHaveTextContent('abrir o exercício');
+    expect(alerts[0]).toHaveTextContent('iniciar o treino');
   });
 
   it('E3: DayCards exposes exact data-count for 3, 2, 1 habits and omits container when 0 enabled', () => {

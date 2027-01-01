@@ -111,7 +111,7 @@ export function dailyReport(
     }
     for (const row of rows) {
       let context: Row;
-      if ('session_id' in row) {
+      if ('exercicio_id' in row && 'session_id' in row) {
         const session = sessions.get(row.session_id);
         if (!session) continue;
         context = { ...session, execucao_ref: executions.size + 1 };

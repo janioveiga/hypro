@@ -54,6 +54,10 @@ const cycles = Number(process.argv[3] || 50);
           );
         await tab('Métricas', '.metrics-grid');
         await tab('Hoje', '.exercise-list');
+        const startCta = document.querySelector('.session-cta');
+        if (startCta && /Iniciar treino/i.test(startCta.textContent || '')) {
+          await go(startCta, '.workout-session-bar');
+        }
         await go(
           document.querySelector('.exercise-row button:enabled'),
           '.exercise-runner',

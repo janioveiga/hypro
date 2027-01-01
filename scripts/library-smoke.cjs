@@ -20,6 +20,8 @@ const { chromium } = require('playwright'),
       p.getByRole('button', { name, exact: typeof name === 'string' }).first();
     await p.goto('http://localhost:' + process.argv[2]);
     await button('Explorar o treino de exemplo').click();
+    await button('Iniciar treino').click();
+    await p.locator('.workout-session-bar').waitFor();
     await p.locator('.exercise-row button:enabled').first().click();
     const name = await p.locator('.exercise-runner h2').first().innerText();
     await button(/^Série 1 /).click();

@@ -74,6 +74,8 @@ export interface WorkoutSessionLog {
   sessao_id: string;
   started_at: string; // ISO
   finished_at: string | null;
+  paused_at?: string | null;
+  accumulated_paused_ms?: number;
   tempo_total_treino_min: number | null;
   override_type_applied: string | null;
   status: 'in_progress' | 'completed' | 'abandoned';
@@ -234,6 +236,7 @@ export interface GamificationEvent {
   xp: number;
   label: string;
   precision_bonus: boolean;
+  session_id?: string | null;
 }
 
 export interface GamificationState {

@@ -34,6 +34,7 @@ import {
   computeElapsedTimerSec,
   computeLevelFromXp,
   computeReviewAggregates,
+  computeWorkoutElapsedMs,
   computeWorkoutXp,
   evaluatePainGate,
   resolveDailyPlan,
@@ -453,6 +454,7 @@ export interface BayGymState {
   setLogs: SetLog[];
   activeWorkoutSession: WorkoutSessionLog | null;
   activeExerciseExecutionId: string | null;
+  ephemeralPracticeExerciseId: string | null;
   activeTimer: ActiveTimerSnapshot | null;
 
   painAdvisories: Record<string, PainGateAdvisory>;
@@ -507,6 +509,7 @@ export interface BayGymState {
   getEffectiveSessionForToday: () => ResolvedSession | null;
   ensureActiveWorkoutSession: (sessaoId?: string) => Promise<WorkoutSessionLog | null>;
   openExerciseRunner: (executionId: string | null) => void;
+  setEphemeralPracticeExerciseId: (exercicioId: string | null) => void;
   reorderExercise: (executionId: string, direction: 'up' | 'down' | number) => Promise<void>;
   swapExerciseForToday: (
     executionId: string,
@@ -529,7 +532,10 @@ export interface BayGymState {
     setLog: SetLog,
     target: { rirMin: number; rirMax: number; restSeg: number }
   ) => Promise<void>;
+  startWorkoutSession: (sessaoIdOverride?: string) => Promise<WorkoutSessionLog | null>;
+  toggleWorkoutPause: () => Promise<WorkoutSessionLog | null>;
   finishWorkoutSession: () => Promise<void>;
+  abandonWorkoutSession: () => Promise<void>;
 
   // Cardio
   prolongCardio: (ref: string, meta: NonNullable<ActiveTimerSnapshot['cardio_meta']>) => Promise<void>;
@@ -563,7 +569,8 @@ export interface BayGymState {
     xp: number,
     label: string,
     precisionBonus?: boolean,
-    badgeToUnlock?: string
+    badgeToUnlock?: string,
+    options?: { sessionId?: string }
   ) => Promise<void>;
   previewManualPlan: (text: string) => void;
 
@@ -589,6 +596,8 @@ export interface BayGymState {
 
 // Share the first write across the exercise list, drag and quick actions.
 const startingWorkouts = new WeakMap<HyproRepository, Promise<WorkoutSessionLog>>();
+// Guard concurrent workout lifecycle transitions (pause/finish/abandon) per repository.
+const workoutTransitions = new WeakSet<HyproRepository>();
 
 export class TimerBusyError extends Error {}
 
@@ -642,6 +651,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   setLogs: [],
   activeWorkoutSession: null,
   activeExerciseExecutionId: null,
+  ephemeralPracticeExerciseId: null,
   activeTimer: null,
 
   painAdvisories: {},
@@ -1154,6 +1164,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       sessao_id: resolvedSession.sessao_id,
       started_at: new Date().toISOString(),
       finished_at: null,
+      paused_at: null,
+      accumulated_paused_ms: 0,
       tempo_total_treino_min: null,
       override_type_applied: state.resolvedDay?.overrideActive
         ? state.resolvedDay.overrideApplied?.tipo ?? null
@@ -1207,6 +1219,10 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       }
     }
     set({ activeExerciseExecutionId: executionId });
+  },
+
+  setEphemeralPracticeExerciseId: (exercicioId) => {
+    set({ ephemeralPracticeExerciseId: exercicioId });
   },
 
   reorderExercise: async (executionId, direction) => {
@@ -1349,7 +1365,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         'treino',
         xpRes.totalXp,
         `Concluído direto: ${getCatalogExercise(updated.exercicio_id)?.nome ?? updated.exercicio_id}`,
-        false
+        false,
+        undefined,
+        { sessionId: updated.session_id }
       );
       await triggerBayHaptic('light');
     }
@@ -1599,58 +1617,337 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         xpRes.totalXp,
         `Série registrada (${setLog.carga_kg ?? 0}kg × ${setLog.reps_feitas ?? 0})`,
         xpRes.precision_bonus,
-        badge
+        badge,
+        { sessionId: exec.session_id }
       );
     }
   },
 
+  startWorkoutSession: async (sessaoIdOverride) => {
+    return get().ensureActiveWorkoutSession(sessaoIdOverride);
+  },
+
+  toggleWorkoutPause: async () => {
+    const repo = getRepo();
+    if (workoutTransitions.has(repo)) return null;
+    const state = get();
+    const session = state.activeWorkoutSession;
+    if (!session || session.status !== 'in_progress') return null;
+
+    workoutTransitions.add(repo);
+    try {
+      const nowIso = new Date().toISOString();
+      const nowMs = Date.parse(nowIso);
+      const isResuming = Boolean(session.paused_at);
+      let updatedSession: WorkoutSessionLog;
+      if (isResuming && session.paused_at) {
+        const pauseDelta = Math.max(0, nowMs - Date.parse(session.paused_at));
+        updatedSession = {
+          ...session,
+          paused_at: null,
+          accumulated_paused_ms: (session.accumulated_paused_ms ?? 0) + pauseDelta,
+        };
+      } else {
+        updatedSession = {
+          ...session,
+          paused_at: nowIso,
+          accumulated_paused_ms: session.accumulated_paused_ms ?? 0,
+        };
+      }
+
+      await repo.saveWorkoutSession(updatedSession);
+
+      // Sync active workout_set / workout_rest timer belonging to this session (never touch cardio)
+      const fresh = get();
+      let nextTimer = fresh.activeTimer;
+      const ownsTimer = Boolean(
+        nextTimer &&
+        nextTimer.kind !== 'cardio' &&
+        fresh.exerciseExecutions.some(
+          (row) => row.session_id === session.id && nextTimer!.ref_id.startsWith(`${row.id}:`)
+        )
+      );
+      if (ownsTimer && nextTimer) {
+        if (isResuming && nextTimer.paused_at) {
+          const timerPauseDelta = Math.max(0, nowMs - Date.parse(nextTimer.paused_at));
+          nextTimer = {
+            ...nextTimer,
+            paused_at: null,
+            accumulated_paused_ms: (nextTimer.accumulated_paused_ms || 0) + timerPauseDelta,
+          };
+          await repo.saveActiveTimer(nextTimer);
+          if (nextTimer.kind === 'workout_rest') {
+            const remaining = computeElapsedTimerSec(nextTimer, nowIso).remainingSec;
+            if (remaining > 0) {
+              const execId = nextTimer.ref_id.split(':')[0];
+              const exec = get().exerciseExecutions.find((e) => e.id === execId);
+              const exName = exec
+                ? getCatalogExercise(exec.substituted_exercicio_id ?? exec.exercicio_id)?.nome ?? 'exercício'
+                : 'exercício';
+              await scheduleRestEndNotification(remaining, exName);
+            }
+          }
+        } else if (!isResuming && !nextTimer.paused_at) {
+          nextTimer = {
+            ...nextTimer,
+            paused_at: nowIso,
+          };
+          await repo.saveActiveTimer(nextTimer);
+          if (nextTimer.kind === 'workout_rest') {
+            await cancelRestEndNotification();
+          }
+        }
+      }
+
+      await triggerBayHaptic('light');
+      set((latest) => ({
+        activeWorkoutSession: updatedSession,
+        activeTimer: ownsTimer ? nextTimer : latest.activeTimer,
+        workoutSessions: latest.workoutSessions.map((ws) =>
+          ws.id === updatedSession.id ? updatedSession : ws
+        ),
+      }));
+      return updatedSession;
+    } finally {
+      workoutTransitions.delete(repo);
+    }
+  },
+
   finishWorkoutSession: async () => {
+    const repo = getRepo();
+    if (workoutTransitions.has(repo)) return;
     const state = get();
     const session = state.activeWorkoutSession;
     if (!session || session.status !== 'in_progress') return;
 
-    const finishedAt = new Date().toISOString();
-    const elapsedMin = Math.max(
-      1,
-      Math.round((Date.parse(finishedAt) - Date.parse(session.started_at)) / 60_000)
-    );
+    workoutTransitions.add(repo);
+    try {
+      const finishedAt = new Date().toISOString();
+      const finishedMs = Date.parse(finishedAt);
+      const activeMs = computeWorkoutElapsedMs(session, finishedMs);
+      const totalPausedMs =
+        (session.accumulated_paused_ms ?? 0) +
+        (session.paused_at ? Math.max(0, finishedMs - Date.parse(session.paused_at)) : 0);
+      const elapsedMin = Math.max(1, Math.round(activeMs / 60_000));
 
-    const completed: WorkoutSessionLog = {
-      ...session,
-      finished_at: finishedAt,
-      tempo_total_treino_min: elapsedMin,
-      status: 'completed',
-    };
+      const completed: WorkoutSessionLog = {
+        ...session,
+        finished_at: finishedAt,
+        paused_at: null,
+        accumulated_paused_ms: totalPausedMs,
+        tempo_total_treino_min: elapsedMin,
+        status: 'completed',
+      };
 
+      await repo.saveWorkoutSession(completed);
+      const afterSave = get();
+      const timer = afterSave.activeTimer;
+      if (timer && timer.kind !== 'cardio' && afterSave.exerciseExecutions.some(
+        row => row.session_id === session.id && timer.ref_id.startsWith(row.id + ':')
+      )) await get().clearActiveTimer();
+
+      const isDeload = Boolean(
+        afterSave.resolvedDay?.overrideActive && afterSave.resolvedDay?.overrideApplied?.tipo === 'deload'
+      );
+
+      await get().awardXp(
+        isDeload ? 'deload' : 'treino',
+        isDeload ? 40 : 25,
+        isDeload ? 'Sessão de deload respeitada!' : 'Treino concluído no GymBay!',
+        true,
+        isDeload ? 'escudo_recarga' : 'balalala',
+        { sessionId: session.id }
+      );
+
+      await triggerBayHaptic('heavy');
+      writeLastExercise(null);
+
+      set((latest) => ({
+        activeWorkoutSession: completed,
+        activeExerciseExecutionId: null,
+        ephemeralPracticeExerciseId: null,
+        workoutSessions: latest.workoutSessions.map((ws) =>
+          ws.id === completed.id ? completed : ws
+        ),
+      }));
+    } finally {
+      workoutTransitions.delete(repo);
+    }
+  },
+
+  abandonWorkoutSession: async () => {
     const repo = getRepo();
-    await repo.saveWorkoutSession(completed);
-    const timer = get().activeTimer;
-    if (timer && timer.kind !== 'cardio' && state.exerciseExecutions.some(
-      row => row.session_id === session.id && timer.ref_id.startsWith(row.id + ':')
-    )) await get().clearActiveTimer();
+    if (workoutTransitions.has(repo)) return;
+    const initial = get();
+    const session = initial.activeWorkoutSession;
+    if (!session || session.status !== 'in_progress') return;
 
-    const isDeload = Boolean(
-      state.resolvedDay?.overrideActive && state.resolvedDay?.overrideApplied?.tipo === 'deload'
-    );
+    workoutTransitions.add(repo);
+    try {
+      const removedExecIds = new Set(
+        initial.exerciseExecutions.filter((e) => e.session_id === session.id).map((e) => e.id)
+      );
 
-    await get().awardXp(
-      isDeload ? 'deload' : 'treino',
-      isDeload ? 40 : 25,
-      isDeload ? 'Sessão de deload respeitada!' : 'Treino concluído no GymBay!',
-      true,
-      isDeload ? 'escudo_recarga' : 'balalala'
-    );
+      const timer = initial.activeTimer;
+      const ownsTimer = Boolean(
+        timer &&
+        timer.kind !== 'cardio' &&
+        Array.from(removedExecIds).some((execId) => timer.ref_id.startsWith(`${execId}:`))
+      );
+      if (ownsTimer) {
+        await cancelRestEndNotification();
+      }
 
-    await triggerBayHaptic('heavy');
-    writeLastExercise(null);
+      // Exact XP, streak & badge rollback for events generated exclusively by this abandoned session
+      const allEvents = await repo.getGamificationEvents();
+      const sessionEvents = allEvents.filter((ev) => ev.session_id === session.id);
+      const remainingEvents = allEvents.filter((ev) => ev.session_id !== session.id);
+      const revertedXp = sessionEvents.reduce((sum, ev) => sum + Math.max(0, ev.xp), 0);
 
-    set({
-      activeWorkoutSession: completed,
-      activeExerciseExecutionId: null,
-      workoutSessions: state.workoutSessions.map((ws) =>
-        ws.id === completed.id ? completed : ws
-      ),
-    });
+      // Re-read fresh store state after async reads so concurrent habit logs are preserved
+      const fresh = get();
+      const nextSessions = fresh.workoutSessions.filter((ws) => ws.id !== session.id);
+      const nextExecs = fresh.exerciseExecutions.filter((e) => e.session_id !== session.id);
+      const nextSets = fresh.setLogs.filter((s) => !removedExecIds.has(s.exercise_execution_id));
+
+      const prevGam = fresh.gamification;
+      const nextTotalXp = Math.max(0, prevGam.total_xp - revertedXp);
+      const { level: nextLevel } = computeLevelFromXp(nextTotalXp);
+
+      const sessionDay = session.date.slice(0, 10);
+      const hasOtherTodayActivity = remainingEvents.some((ev) => ev.date.slice(0, 10) === sessionDay);
+      let nextLastActiveDate = prevGam.last_active_date;
+      let nextStreak = prevGam.current_streak_days;
+      let nextLongestStreak = prevGam.longest_streak_days;
+
+      if (!hasOtherTodayActivity && prevGam.last_active_date === sessionDay) {
+        const uniqueDates = Array.from(
+          new Set(remainingEvents.map((ev) => ev.date.slice(0, 10)))
+        ).sort();
+        if (uniqueDates.length === 0) {
+          nextLastActiveDate = null;
+          nextStreak = 0;
+          if (prevGam.longest_streak_days === prevGam.current_streak_days) {
+            nextLongestStreak = 0;
+          }
+        } else {
+          const latestDate = uniqueDates[uniqueDates.length - 1];
+          nextLastActiveDate = latestDate;
+          const dateSet = new Set(uniqueDates);
+          let streakCount = 1;
+          let cursor = latestDate;
+          while (dateSet.has(addDaysIso(cursor, -1))) {
+            cursor = addDaysIso(cursor, -1);
+            streakCount += 1;
+          }
+          nextStreak = streakCount;
+
+          if (prevGam.longest_streak_days === prevGam.current_streak_days) {
+            let maxRun = 0;
+            for (const d of uniqueDates) {
+              if (!dateSet.has(addDaysIso(d, -1))) {
+                let run = 1;
+                let curr = d;
+                while (dateSet.has(addDaysIso(curr, 1))) {
+                  curr = addDaysIso(curr, 1);
+                  run += 1;
+                }
+                if (run > maxRun) maxRun = run;
+              }
+            }
+            nextLongestStreak = maxRun;
+          }
+        }
+      }
+
+      const nextBadges = prevGam.badges.filter((badge) => {
+        if (badge === 'calibracao_sensores' && nextLongestStreak < 7) return false;
+        if (
+          badge === 'precisao_lab' &&
+          !remainingEvents.some((ev) => ev.category === 'treino' && ev.precision_bonus)
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+      const nextGam: GamificationState = {
+        ...prevGam,
+        total_xp: nextTotalXp,
+        level: nextLevel,
+        current_streak_days: nextStreak,
+        longest_streak_days: Math.max(nextStreak, nextLongestStreak),
+        badges: nextBadges,
+        last_active_date: nextLastActiveDate,
+      };
+
+      const nextLastWorkingLoads = computeLastWorkingLoads(nextSessions, nextExecs, nextSets);
+      const derived = computeDerived({
+        plan: fresh.activePlan,
+        todayIso: fresh.todayIso,
+        lastWorkingLoads: nextLastWorkingLoads,
+        disabledExercises: fresh.disabledExercises,
+        workoutSessions: nextSessions,
+        exerciseExecutions: nextExecs,
+        setLogs: nextSets,
+        recentSleepLogs: fresh.recentSleepLogs,
+        todayCheckin: fresh.todayCheckin,
+      });
+
+      // Reconcile clinical_flags: preserve manual releases and rebuild status/note from recalculated painAdvisories
+      const existingFlags = await repo.getClinicalFlags();
+      const nowIso = new Date().toISOString();
+      const nextClinicalFlags = existingFlags.flatMap((flag) => {
+        if (flag.status === 'liberado_manualmente') return [flag];
+        const advisory = derived.painAdvisories[flag.exercicio_id];
+        if (!advisory || (advisory.zone !== 'amarelo' && advisory.zone !== 'vermelho')) {
+          return [];
+        }
+        const expectedStatus =
+          advisory.zone === 'vermelho' ? ('alerta_vermelho' as const) : ('alerta_amarelo' as const);
+        return [
+          flag.status === expectedStatus && flag.note === advisory.discreetNotice
+            ? flag
+            : {
+                ...flag,
+                status: expectedStatus,
+                note: advisory.discreetNotice,
+                updated_at: nowIso,
+              },
+        ];
+      });
+
+      await repo.deleteWorkoutSession(session.id, {
+        clearActiveTimer: ownsTimer,
+        gamificationState: nextGam,
+        removeGamificationEventIds: sessionEvents.map((ev) => ev.id),
+        clinicalFlagsToReplace: nextClinicalFlags,
+      });
+
+      writeLastExercise(null);
+      await triggerBayHaptic('medium');
+
+      const fallbackActive =
+        nextSessions.find((ws) => ws.status === 'in_progress') ?? null;
+
+      set((latest) => ({
+        activeWorkoutSession: fallbackActive,
+        activeExerciseExecutionId: null,
+        activeTimer: ownsTimer ? null : latest.activeTimer,
+        workoutSessions: latest.workoutSessions.filter((ws) => ws.id !== session.id),
+        exerciseExecutions: latest.exerciseExecutions.filter((e) => e.session_id !== session.id),
+        setLogs: latest.setLogs.filter((s) => !removedExecIds.has(s.exercise_execution_id)),
+        lastWorkingLoads: nextLastWorkingLoads,
+        resolvedDay: derived.resolvedDay,
+        painAdvisories: derived.painAdvisories,
+        doubleProgressionReady: derived.doubleProgressionReady,
+        themeMode: derived.themeMode,
+        gamification: nextGam,
+        gamificationEvents: remainingEvents.slice(0, 40),
+      }));
+    } finally {
+      workoutTransitions.delete(repo);
+    }
   },
 
   prolongCardio: async (ref, meta) => {
@@ -1974,7 +2271,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     await triggerBayHaptic('light');
   },
 
-  awardXp: async (category, xp, label, precisionBonus = false, badgeToUnlock) => {
+  awardXp: async (category, xp, label, precisionBonus = false, badgeToUnlock, options) => {
     if (xp <= 0) return;
     const repo = getRepo();
     const state = get();
@@ -2011,6 +2308,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       xp,
       label,
       precision_bonus: precisionBonus,
+      ...(options?.sessionId ? { session_id: options.sessionId } : {}),
     };
 
     await Promise.all([repo.saveGamificationState(updatedGam), repo.addGamificationEvent(event)]);

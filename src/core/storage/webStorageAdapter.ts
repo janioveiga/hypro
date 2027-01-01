@@ -296,6 +296,38 @@ export class WebHyproRepository implements HyproRepository {
     });
   }
 
+  async deleteWorkoutSession(
+    sessionId: string,
+    options?: import('./types').WorkoutSessionDeleteOptions
+  ): Promise<void> {
+    await this.ensureLoaded();
+    await this.queueWrite(async () => {
+      const current = this.memorySnapshot;
+      const removedExecIds = new Set(
+        current.exercise_executions.filter((e) => e.session_id === sessionId).map((e) => e.id)
+      );
+      const removedXpIds = new Set(options?.removeGamificationEventIds ?? []);
+      const nextSnapshot: HyproDatabaseSnapshot = {
+        ...current,
+        workout_sessions: current.workout_sessions.filter((s) => s.id !== sessionId),
+        exercise_executions: current.exercise_executions.filter((e) => e.session_id !== sessionId),
+        set_logs: current.set_logs.filter((s) => !removedExecIds.has(s.exercise_execution_id)),
+        active_timer: options?.clearActiveTimer ? null : current.active_timer,
+        gamification_state: options?.gamificationState
+          ? structuredClone(options.gamificationState)
+          : current.gamification_state,
+        gamification_events: removedXpIds.size
+          ? current.gamification_events.filter((e) => !removedXpIds.has(e.id))
+          : current.gamification_events,
+        clinical_flags: options?.clinicalFlagsToReplace
+          ? structuredClone(options.clinicalFlagsToReplace)
+          : current.clinical_flags,
+      };
+      await this.writeSnapshot(nextSnapshot);
+      this.memorySnapshot = nextSnapshot;
+    });
+  }
+
   async getWorkoutSessions(fromDate?: string, toDate?: string): Promise<WorkoutSessionLog[]> {
     await this.ensureLoaded();
     return structuredClone(

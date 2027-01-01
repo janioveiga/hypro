@@ -337,6 +337,11 @@ async function run() {
         await page.getByRole('button', { name: 'Protocolo', exact: true }).click();
         await page.getByRole('heading', { name: 'Revisão do plano' }).waitFor();
       } else if (c.nav === 'Séries') {
+        const startWorkout = page.getByRole('button', { name: /^Iniciar treino$/i });
+        if (await startWorkout.isVisible()) {
+          await startWorkout.click();
+          await page.locator('.workout-session-bar').waitFor();
+        }
         await page.locator('.exercise-row button:enabled').first().click();
         await page.locator('.exercise-runner').waitFor();
       }

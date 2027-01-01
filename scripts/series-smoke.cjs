@@ -26,6 +26,8 @@ const { chromium } = require('playwright'),
       await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto('http://localhost:' + process.argv[2]);
     await p.getByText('Explorar o treino de exemplo').click();
+    await p.getByRole('button', { name: 'Iniciar treino', exact: true }).click();
+    await p.locator('.workout-session-bar').waitFor();
     await p.locator('.exercise-row button:enabled').first().click();
     const rows = p.locator('[data-set-slot]');
     await rows.first().waitFor();

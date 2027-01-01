@@ -111,6 +111,10 @@ describe('GymBay UI Integration Flows', () => {
     render(<App />);
     await launchDemoAndEnsureSession();
 
+    // Start official workout first
+    fireEvent.click(screen.getByRole('button', { name: /^Iniciar treino$/i }));
+    await screen.findByRole('region', { name: /Cronômetro do treino/i });
+
     // Open runner on first exercise
     const startButtons = screen.getAllByRole('button', { name: /^Iniciar$/i });
     fireEvent.click(startButtons[0]);
@@ -167,6 +171,9 @@ describe('GymBay UI Integration Flows', () => {
     render(<App />);
     await launchDemoAndEnsureSession();
 
+    fireEvent.click(screen.getByRole('button', { name: /^Iniciar treino$/i }));
+    await screen.findByRole('region', { name: /Cronômetro do treino/i });
+
     const xpBefore = useBayGymStore.getState().gamification.total_xp;
     fireEvent.click(screen.getAllByText('Técnica e opções')[0]);
     const directBtns = screen.getAllByRole('button', { name: /Concluir Direto/i });
@@ -183,6 +190,9 @@ describe('GymBay UI Integration Flows', () => {
   it('opens Trocar só hoje substitution dialog and swaps exercise for today', async () => {
     render(<App />);
     await launchDemoAndEnsureSession();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Iniciar treino$/i }));
+    await screen.findByRole('region', { name: /Cronômetro do treino/i });
 
     fireEvent.click(screen.getAllByText('Técnica e opções')[0]);
     const swapBtns = screen.getAllByRole('button', { name: /Trocar só hoje/i });

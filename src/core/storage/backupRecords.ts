@@ -56,17 +56,23 @@ const tables = {
     updated_at: timestamp,
     note: stringOrNull,
   }),
-  workout_sessions: record({
-    id,
-    date,
-    plan_version: number,
-    sessao_id: id,
-    started_at: timestamp,
-    finished_at: timestampOrNull,
-    tempo_total_treino_min: numberOrNull,
-    override_type_applied: stringOrNull,
-    status: choices('in_progress', 'completed', 'abandoned'),
-  }),
+  workout_sessions: withOptional(
+    record({
+      id,
+      date,
+      plan_version: number,
+      sessao_id: id,
+      started_at: timestamp,
+      finished_at: timestampOrNull,
+      tempo_total_treino_min: numberOrNull,
+      override_type_applied: stringOrNull,
+      status: choices('in_progress', 'completed', 'abandoned'),
+    }),
+    {
+      paused_at: timestampOrNull,
+      accumulated_paused_ms: { type: 'number', minimum: 0 },
+    }
+  ),
   exercise_executions: {
     allOf: [
       record({
@@ -194,15 +200,20 @@ const tables = {
     cintura_cm: numberOrNull,
     ...Object.fromEntries(extraKeys.map(key=>[key,{type:'number',exclusiveMinimum:0}])),
   }, ['id','date','fadiga_1_5','nota_excecao_tipo','nota_excecao_texto','creatina_tomada','peso_jejum_kg','cintura_cm']),
-  gamification_events: record({
-    id,
-    date,
-    created_at: timestamp,
-    category: choices('treino', 'cardio', 'macros', 'hidratacao', 'sono', 'autoavaliacao', 'deload'),
-    xp: number,
-    label: string,
-    precision_bonus: boolean,
-  }),
+  gamification_events: withOptional(
+    record({
+      id,
+      date,
+      created_at: timestamp,
+      category: choices('treino', 'cardio', 'macros', 'hidratacao', 'sono', 'autoavaliacao', 'deload'),
+      xp: number,
+      label: string,
+      precision_bonus: boolean,
+    }),
+    {
+      session_id: nullable(id),
+    }
+  ),
   avatar_insights: record({
     id,
     created_at: timestamp,

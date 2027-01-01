@@ -1,3 +1,4 @@
+import { computeWorkoutElapsedMs } from './metricsEngine';
 import type {
   CardioLog, DailyCheckinLog, ExerciseExecutionLog, HydrationLog, MealLog, SetLog,
   SleepLog, WorkoutSessionLog,
@@ -41,7 +42,7 @@ export function historyWorkoutTime(
   const sessionMinutes = session.tempo_total_treino_min ?? 0;
   const hasSessionTime = sessionMinutes > 0;
   const elapsedMinutes = session.finished_at === null ? null
-    : Math.max(1, Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60_000));
+    : Math.max(1, Math.round(computeWorkoutElapsedMs(session, Date.parse(session.finished_at)) / 60_000));
   // A direct-only session's wall time measures the interaction, unless the saved duration was corrected.
   const matchesWallTime = elapsedMinutes === null || sessionMinutes === elapsedMinutes;
   const needsEstimate = direct.length > 0 &&

@@ -1562,3 +1562,203 @@ body #root dialog[open] {
   color: var(--ink);
   overflow-y: auto;
 }
+
+/* 3.23: Global Workout Session Bar, Interrupt/Unstarted Dialogs & Ephemeral Runner Banner */
+body #root .shell.gymbay .workout-session-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-soft), var(--shadow-sm, 0 4px 14px rgba(17, 19, 24, 0.06));
+}
+body #root .shell.gymbay .workout-session-bar[data-paused="true"] {
+  background: color-mix(in srgb, var(--surface) 88%, #f59e0b 12%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #f59e0b 52%, transparent), var(--lift) !important;
+}
+body #root .shell.gymbay .workout-session-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+body #root .shell.gymbay .workout-session-bar-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--brand);
+  flex-shrink: 0;
+}
+body #root .shell.gymbay .workout-session-bar[data-paused="true"] .workout-session-bar-icon {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .workout-session-bar[data-paused="true"] .workout-session-bar-icon {
+  color: #fbbf24;
+}
+body #root .shell.gymbay .workout-session-bar-status {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body #root .shell.gymbay .workout-session-bar-clock {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+body #root .shell.gymbay .workout-session-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+}
+body #root .shell.gymbay .workout-bar-btn {
+  min-height: 38px;
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  gap: 5px;
+  border-radius: 12px;
+}
+body #root .shell.gymbay .workout-bar-btn-resume {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.2);
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .workout-bar-btn-resume {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.24);
+}
+body #root .shell.gymbay .workout-bar-btn-danger {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.1);
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .workout-bar-btn-danger {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+body #root .shell.gymbay .workout-session-bar-error {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 600;
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .workout-session-bar-error {
+  color: #fca5a5;
+}
+@media (max-width: 420px) {
+  body #root .shell.gymbay .workout-session-bar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  body #root .shell.gymbay .workout-bar-btn {
+    padding: 6px 6px;
+    font-size: 0.72rem;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 359px) {
+  body #root .shell.gymbay .workout-session-bar-actions {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 4px;
+  }
+  body #root .shell.gymbay .workout-bar-btn {
+    padding: 6px 4px;
+    font-size: 0.67rem;
+    gap: 3px;
+  }
+  body #root .shell.gymbay .workout-bar-btn svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+}
+
+/* Native confirmation & unstarted dialogs */
+body #root .workout-confirm-dialog {
+  width: min(420px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+}
+body #root .workout-confirm-body {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+body #root .workout-confirm-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+body #root .workout-confirm-copy {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+body #root .workout-confirm-note {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted-ink);
+}
+body #root .workout-confirm-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+body #root .workout-confirm-actions > button {
+  min-height: 46px;
+}
+body #root .workout-btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 700;
+}
+body #root .workout-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+/* Ephemeral & Paused banners in ActiveExerciseRunner */
+body #root .runner-ephemeral-banner,
+body #root .runner-paused-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: #fef3c7;
+  color: #78350f;
+  box-shadow: inset 0 0 0 1.5px rgba(217, 119, 6, 0.45), var(--lift) !important;
+}
+:root[data-scheme="dark"] body #root .runner-ephemeral-banner,
+:root[data-scheme="dark"] body #root .runner-paused-banner {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  box-shadow: inset 0 0 0 1.5px rgba(251, 191, 36, 0.42), var(--lift) !important;
+}
+body #root .runner-ephemeral-banner p,
+body #root .runner-paused-banner p {
+  margin: 0;
+}

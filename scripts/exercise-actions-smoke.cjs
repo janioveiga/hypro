@@ -25,6 +25,8 @@ const { readFileSync } = require('node:fs');
       await p.goto('http://127.0.0.1:' + process.argv[2]);
       const button = (name) => p.getByRole('button', { name, exact: true });
       await button('Explorar o treino de exemplo').click();
+      await button('Iniciar treino').click();
+      await p.locator('.workout-session-bar').waitFor();
       const start = p.locator('.exercise-row button:enabled').last();
       await start.waitFor();
       await start.scrollIntoViewIfNeeded();

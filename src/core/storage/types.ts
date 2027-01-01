@@ -83,6 +83,13 @@ export function createEmptyDatabaseSnapshot(): HyproDatabaseSnapshot {
   };
 }
 
+export interface WorkoutSessionDeleteOptions {
+  clearActiveTimer?: boolean;
+  gamificationState?: GamificationState;
+  removeGamificationEventIds?: string[];
+  clinicalFlagsToReplace?: ClinicalFlagRecord[];
+}
+
 export interface HyproRepository {
   // 1. User Profile
   getUserProfile(): Promise<UserProfile | null>;
@@ -104,6 +111,7 @@ export interface HyproRepository {
 
   // 5. Workout Sessions
   saveWorkoutSession(session: WorkoutSessionLog, initialExercises?: ExerciseExecutionLog[]): Promise<void>;
+  deleteWorkoutSession(sessionId: string, options?: WorkoutSessionDeleteOptions): Promise<void>;
   getWorkoutSessions(fromDate?: string, toDate?: string): Promise<WorkoutSessionLog[]>;
   getWorkoutSessionById(id: string): Promise<WorkoutSessionLog | null>;
 

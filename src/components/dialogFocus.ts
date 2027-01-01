@@ -69,6 +69,7 @@ export interface BackActionState {
   menuOpen: boolean;
   baymaxExpanded: boolean;
   activeExerciseExecutionId: string | null;
+  ephemeralPracticeExerciseId?: string | null;
   activeTab: BayGymTabId;
   baseTab: BayGymTabId;
   setSettingsOpen: (open: boolean) => void;
@@ -76,6 +77,7 @@ export interface BackActionState {
   setMenuOpen: (open: boolean) => void;
   setBaymaxExpanded: (open: boolean) => void;
   closeExerciseRunner: () => void;
+  closeEphemeralRunner?: () => void;
   setActiveTab: (tab: BayGymTabId) => void;
 }
 
@@ -106,6 +108,10 @@ export function handleAppBackAction(state: BackActionState): boolean {
   }
   if (state.activeExerciseExecutionId) {
     state.closeExerciseRunner();
+    return true;
+  }
+  if (state.ephemeralPracticeExerciseId && state.closeEphemeralRunner) {
+    state.closeEphemeralRunner();
     return true;
   }
   return false;

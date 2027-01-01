@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.23",
+    "code": 126,
+    "description": "Adiciona início explícito do treino com cronômetro global, pausa, interrupção com reversão de dados e XP, e modo de série avulsa sem registro no banco"
+  },
+  {
     "version": "3.22",
     "code": 125,
     "description": "Consolida CSS e pontos de quebra, audita !important, aplica seletores useShallow na store e adiciona regressão visual determinística"

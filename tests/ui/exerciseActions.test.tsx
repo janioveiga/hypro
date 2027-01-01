@@ -34,12 +34,16 @@ afterEach(() => {
 
 it('starts exactly one session on two rapid clicks and keeps the selected exercise after reopening', async () => {
   render(<WorkoutTab />);
-  const start = screen.getAllByRole('button', { name: 'Iniciar' })[0];
+  const startWorkout = screen.getByRole('button', { name: 'Iniciar treino' });
   await act(async () => {
-    fireEvent.click(start);
-    fireEvent.click(start);
+    fireEvent.click(startWorkout);
+    fireEvent.click(startWorkout);
   });
   expect(await repo.getWorkoutSessions()).toHaveLength(1);
+  const startExercise = screen.getAllByRole('button', { name: 'Iniciar' })[0];
+  await act(async () => {
+    fireEvent.click(startExercise);
+  });
   const id = state().activeExerciseExecutionId;
   expect(id).toBeTruthy();
   await act(async () => {
@@ -70,16 +74,19 @@ it('reports a failed start and allows a retry without an orphan session', async 
     new Error('unavailable'),
   );
   render(<WorkoutTab />);
-  const start = screen.getAllByRole('button', { name: 'Iniciar' })[0];
+  const startWorkout = screen.getByRole('button', { name: 'Iniciar treino' });
   await act(async () => {
-    fireEvent.click(start);
+    fireEvent.click(startWorkout);
   });
-  expect(screen.getByRole('alert')).toHaveTextContent('abrir o exercício');
+  expect(screen.getByRole('alert')).toHaveTextContent('iniciar o treino');
   expect(await repo.getWorkoutSessions()).toHaveLength(0);
   await act(async () => {
-    fireEvent.click(start);
+    fireEvent.click(startWorkout);
   });
   expect(await repo.getWorkoutSessions()).toHaveLength(1);
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole('button', { name: 'Iniciar' })[0]);
+  });
   expect(state().activeExerciseExecutionId).toBeTruthy();
 });
 

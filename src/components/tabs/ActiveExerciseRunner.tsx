@@ -42,6 +42,8 @@ interface ActiveExerciseRunnerProps {
   prescribed: ResolvedExercise;
   incluirCalibracaoRir: boolean;
   onClose: () => void;
+  ephemeral?: boolean;
+  onStartOfficialWorkout?: () => Promise<void>;
 }
 
 interface PlannedSetSlot {
@@ -82,6 +84,8 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   prescribed,
   incluirCalibracaoRir,
   onClose,
+  ephemeral = false,
+  onStartOfficialWorkout,
 }) => {
   const {
     setLogs, workoutSessions, exerciseExecutions,
@@ -92,6 +96,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     finishSetAndStartRest,
     finishExercise,
     activeWorkoutSession,
+    toggleWorkoutPause,
     clearActiveTimer,
     logSet,
   } = useBayGymStore(useShallow(s => ({
@@ -104,9 +109,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     finishSetAndStartRest: s.finishSetAndStartRest,
     finishExercise: s.finishExercise,
     activeWorkoutSession: s.activeWorkoutSession,
+    toggleWorkoutPause: s.toggleWorkoutPause,
     clearActiveTimer: s.clearActiveTimer,
     logSet: s.logSet,
   })));
+
+  const [ephemeralSets, setEphemeralSets] = useState<SetLog[]>([]);
+  const [ephemeralTimer, setEphemeralTimer] = useState<ActiveTimerSnapshot | null>(null);
+  const effectiveTimer = ephemeral ? ephemeralTimer : activeTimer;
+  const effectiveSetLogs = ephemeral ? ephemeralSets : setLogs;
 
   const executedExId = execution.substituted_exercicio_id ?? execution.exercicio_id;
   const catalogEx = getCatalogExercise(executedExId);
@@ -118,15 +129,17 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
   const existingSets = useMemo(
     () =>
-      setLogs
+      effectiveSetLogs
         .filter((s) => s.exercise_execution_id === execution.id)
         .sort((a, b) => a.set_index - b.set_index),
-    [setLogs, execution.id]
+    [effectiveSetLogs, execution.id]
   );
 
   const timerPrefix = `${execution.id}:`;
   const runnerTimer =
-    activeTimer?.kind !== 'cardio' && activeTimer?.ref_id.startsWith(timerPrefix) ? activeTimer : null;
+    effectiveTimer?.kind !== 'cardio' && effectiveTimer?.ref_id.startsWith(timerPrefix)
+      ? effectiveTimer
+      : null;
   const timedSetIndex = runnerTimer ? Number(runnerTimer.ref_id.slice(timerPrefix.length)) : 0;
   const plannedCount = prescribed.aquecimento_resolvido.length + Math.max(1, execution.prescribed_sets);
   const lastLoggedIndex = existingSets.at(-1)?.set_index ?? 0;
@@ -350,9 +363,9 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     ? Date.parse(clockTimer.started_at) + (clockTimer.accumulated_paused_ms || 0) : null);
   const nowIso = new Date(now).toISOString();
   const timerMetrics = useMemo(() => {
-    if (!activeTimer) return null;
-    return computeElapsedTimerSec(activeTimer, nowIso);
-  }, [activeTimer, nowIso]);
+    if (!effectiveTimer) return null;
+    return computeElapsedTimerSec(effectiveTimer, nowIso);
+  }, [effectiveTimer, nowIso]);
 
   const currentSetRef = `${timerPrefix}${currentSlot.setIndex}`;
   const isSetTimerActive =
@@ -372,7 +385,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   );
 
   const forecast = useMemo(() => {
-    if (currentSlot.isExtra || currentSlot.tipo === 'aquecimento' ||
+    if (ephemeral || currentSlot.isExtra || currentSlot.tipo === 'aquecimento' ||
         loggedByIndex.has(currentSlot.setIndex) || activeWorkoutSession?.override_type_applied ||
         (painAdvisory && (painAdvisory.zone !== 'verde' || painAdvisory.latestPainScore)) ||
         dorScore || redFlags.length) return null;
@@ -382,7 +395,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       workIndex: currentSlot.setIndex - prescribed.aquecimento_resolvido.length,
       ...proximityTarget,
     });
-  }, [currentSlot, loggedByIndex, activeWorkoutSession, painAdvisory, dorScore,
+  }, [ephemeral, currentSlot, loggedByIndex, activeWorkoutSession, painAdvisory, dorScore,
     redFlags.length, workoutSessions, exerciseExecutions, setLogs, execution,
     prescribed.aquecimento_resolvido.length, proximityTarget]);
 
@@ -398,7 +411,23 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     );
   }, [reps, rir, rom, countsCurrentRest, timerMetrics, currentSlot.restSeg, proximityTarget]);
 
+  const upsertEphemeralSet = (record: SetLog) => {
+    setEphemeralSets((prev) => {
+      const idx = prev.findIndex((item) => item.id === record.id || item.set_index === record.set_index);
+      return idx >= 0 ? prev.map((item, i) => (i === idx ? record : item)) : [...prev, record];
+    });
+  };
+
   const persistFinishedRest = async () => {
+    if (ephemeral) {
+      if (!ephemeralTimer || ephemeralTimer.kind !== 'workout_rest' || !ephemeralTimer.ref_id.startsWith(timerPrefix)) return;
+      const index = Number(ephemeralTimer.ref_id.slice(timerPrefix.length));
+      const elapsedSec = computeElapsedTimerSec(ephemeralTimer, new Date().toISOString()).elapsedSec;
+      setEphemeralSets((prev) =>
+        prev.map((item) => (item.set_index === index ? { ...item, descanso_real_seg: elapsedSec } : item))
+      );
+      return;
+    }
     const timer = useBayGymStore.getState().activeTimer;
     if (!timer || timer.kind !== 'workout_rest' || !timer.ref_id.startsWith(timerPrefix)) return;
     const index = Number(timer.ref_id.slice(timerPrefix.length));
@@ -414,7 +443,21 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   const handleStartSet = () => save(async () => {
     try {
       await persistFinishedRest();
-      await startSetTimer(execution.id, currentSlot.setIndex, 45);
+      if (ephemeral) {
+        setEphemeralTimer({
+          kind: 'workout_set',
+          ref_id: currentSetRef,
+          started_at: new Date().toISOString(),
+          paused_at: null,
+          accumulated_paused_ms: 0,
+          target_sec: 45,
+        });
+      } else {
+        if (useBayGymStore.getState().activeWorkoutSession?.paused_at) {
+          await toggleWorkoutPause();
+        }
+        await startSetTimer(execution.id, currentSlot.setIndex, 45);
+      }
       setRestSnapshot(null);
       setFocusMode(true);
       setPhase('executing');
@@ -426,6 +469,31 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
   const handleFinishSet = () => save(async () => {
     if (!isSetTimerActive) return;
+    if (ephemeral) {
+      const finishedIso = new Date().toISOString();
+      const setElapsed = ephemeralTimer
+        ? computeElapsedTimerSec(ephemeralTimer, finishedIso).elapsedSec
+        : 0;
+      const rest: ActiveTimerSnapshot = {
+        kind: 'workout_rest',
+        ref_id: currentSetRef,
+        started_at: finishedIso,
+        paused_at: null,
+        accumulated_paused_ms: 0,
+        target_sec: currentSlot.restSeg,
+        set_execution: {
+          started_at: ephemeralTimer?.started_at ?? finishedIso,
+          elapsed_sec: setElapsed,
+        },
+      };
+      setEphemeralTimer(rest);
+      setRestSnapshot(rest);
+      setPhase('logging');
+      return;
+    }
+    if (useBayGymStore.getState().activeWorkoutSession?.paused_at) {
+      await toggleWorkoutPause();
+    }
     const rest = await finishSetAndStartRest(
       execution.id, currentSlot.setIndex, currentSlot.restSeg, displayName
     );
@@ -454,11 +522,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       started_at: now,
       finished_at: now,
     };
-    await logSet(skipped, {
-      rirMin: proximityTarget.rirMin,
-      rirMax: proximityTarget.rirMax,
-      restSeg: currentSlot.restSeg,
-    });
+    if (ephemeral) {
+      upsertEphemeralSet(skipped);
+    } else {
+      await logSet(skipped, {
+        rirMin: proximityTarget.rirMin,
+        rirMax: proximityTarget.rirMax,
+        restSeg: currentSlot.restSeg,
+      });
+    }
     const nextSlot = slots.find(
       (s) => s.setIndex > currentSlot.setIndex && !loggedByIndex.has(s.setIndex)
     );
@@ -496,11 +568,15 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       finished_at: rest?.started_at ?? previous?.finished_at ?? savedAt,
     };
 
-    await logSet(record, {
-      rirMin: proximityTarget.rirMin,
-      rirMax: proximityTarget.rirMax,
-      restSeg: currentSlot.restSeg,
-    });
+    if (ephemeral) {
+      upsertEphemeralSet(record);
+    } else {
+      await logSet(record, {
+        rirMin: proximityTarget.rirMin,
+        rirMax: proximityTarget.rirMax,
+        restSeg: currentSlot.restSeg,
+      });
+    }
 
     const nextSlot = slots.find(
       (s) => s.setIndex > currentSlot.setIndex && !loggedByIndex.has(s.setIndex)
@@ -517,7 +593,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     void save(async () => {
       await saveCurrentSet();
       setConfirmEnd(false);
-      if (finish) await finishExercise(execution.id);
+      if (finish && !ephemeral) await finishExercise(execution.id);
     });
   };
 
@@ -557,6 +633,47 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
       transition={timing('expand')}
       className="exercise-runner min-w-0 space-y-2.5 pb-6"
     >
+      {/* Modo avulso banner (always visible, even in focus mode!) */}
+      {ephemeral && (
+        <div role="status" className="runner-ephemeral-banner bay-card-sm">
+          <div className="min-w-0">
+            <p className="text-xs font-bold">
+              Modo avulso — essa série não será registrada no banco de dados.
+            </p>
+            <p className="text-xs opacity-90 mt-0.5">
+              Histórico, progressão de carga e XP só são salvos quando você inicia o treino.
+            </p>
+          </div>
+          {onStartOfficialWorkout && (
+            <button
+              type="button"
+              onClick={() => void save(onStartOfficialWorkout)}
+              className="bay-btn bay-btn-primary text-xs px-3 shrink-0"
+            >
+              <Play size={13} fill="currentColor" aria-hidden="true" />
+              Iniciar treino
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Paused workout banner */}
+      {!ephemeral && activeWorkoutSession?.status === 'in_progress' && activeWorkoutSession.paused_at && (
+        <div role="status" className="runner-paused-banner bay-card-sm">
+          <p className="text-xs font-bold">
+            Treino pausado — retome para continuar o cronômetro global.
+          </p>
+          <button
+            type="button"
+            onClick={() => void save(async () => { await toggleWorkoutPause(); })}
+            className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
+          >
+            <Play size={13} fill="currentColor" aria-hidden="true" />
+            Retomar treino
+          </button>
+        </div>
+      )}
+
       {/* C1/C2: Compact Header (hidden while focus mode is active during execution) */}
       {!inFocus && (
         <>
@@ -668,7 +785,17 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
               <button
                 type="button"
-                onClick={() => save(async () => { await persistFinishedRest(); await clearActiveTimer(); })}
+                onClick={() =>
+                  save(async () => {
+                    await persistFinishedRest();
+                    if (ephemeral) {
+                      setEphemeralTimer(null);
+                      setRestSnapshot(null);
+                    } else {
+                      await clearActiveTimer();
+                    }
+                  })
+                }
                 className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
               >
                 Encerrar descanso
@@ -1197,7 +1324,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
           </form>
         )}
       </div>
-      {activeWorkoutSession?.status === 'in_progress' && (
+      {!ephemeral && activeWorkoutSession?.status === 'in_progress' && (
         <div className="space-y-3">
           <button
             type="button"

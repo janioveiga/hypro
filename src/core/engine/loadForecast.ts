@@ -52,16 +52,12 @@ function complete(
 }
 
 function growthReady(s: SetLog, e: ExerciseExecutionLog) {
-  return (
-    complete(s) &&
-    s.tipo_serie === 'trabalho' &&
-    !difficulty(s) &&
-    !pain(s) &&
-    s.amplitude_rom === 'completa' &&
-    s.reps_feitas >= (s.meta_individual?.reps_alvo ?? e.prescribed_reps_max) &&
-    s.rir_real >= (s.meta_individual?.rir_alvo ?? e.prescribed_rir_min) &&
-    s.rir_real <= (s.meta_individual?.rir_alvo ?? e.prescribed_rir_max)
-  );
+  if (!complete(s) || difficulty(s) || pain(s) || s.amplitude_rom !== 'completa') return false;
+  if (s.tipo_serie !== 'trabalho' && s.tipo_serie !== 'calibracao') return false;
+  const minReps = s.meta_individual?.reps_alvo ?? e.prescribed_reps_max;
+  const minRir =
+    s.tipo_serie === 'calibracao' ? 0 : (s.meta_individual?.rir_alvo ?? e.prescribed_rir_min);
+  return s.reps_feitas >= minReps && s.rir_real >= minRir;
 }
 
 // Conservative local heuristic. A forecast is never a prescribed load or an edit.
@@ -154,6 +150,7 @@ export function forecastLoad(args: ForecastArgs): LoadForecast {
       s,
       capacity,
       ready:
+        sets.some((row) => row.tipo_serie === 'trabalho') &&
         sets.every((row) => growthReady(row, e)) &&
         s.reps_feitas >= repsMax &&
         s.rir_real >= rirMin,

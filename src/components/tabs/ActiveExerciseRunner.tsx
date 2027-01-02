@@ -148,9 +148,11 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   );
   const [show3D, setShow3D] = useState(false);
 
-  const workingReferenceLoad =
+  const workingReferenceLoad: number | null =
     (!execution.substituted_exercicio_id ? prescribed.series_personalizadas?.[0]?.carga_alvo_kg : null) ??
-    lastWorkingLoads[executedExId] ?? prescribed.ultima_carga_kg ?? 20;
+    lastWorkingLoads[executedExId] ??
+    prescribed.ultima_carga_kg ??
+    null;
 
   // Build planned slots: Warmups -> Working Sets (with optional final calibration) -> Extra Sets
   const slots = useMemo<PlannedSetSlot[]>(() => {
@@ -159,7 +161,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
 
     for (const w of prescribed.aquecimento_resolvido) {
       const calcLoad =
-        workingReferenceLoad >= 0
+        workingReferenceLoad !== null && workingReferenceLoad > 0
           ? Math.round(((workingReferenceLoad * w.pct_carga_trabalho) / 100) * 2) / 2
           : w.carga_sugerida_kg;
       list.push({
@@ -300,7 +302,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   const plannedReps = target?.reps_alvo ?? (currentSlot.tipo === 'aquecimento' ? warmupReps : execution.prescribed_reps_min);
   const plannedReserve = target?.rir_alvo ?? (currentSlot.tipo === 'calibracao' ? 1 : execution.prescribed_rir_min);
   // 1-Hand Pre-filled Logger State
-  const [cargaKg, setCargaKg] = useState<number>(currentSlot.suggestedLoadKg ?? workingReferenceLoad);
+  const [cargaKg, setCargaKg] = useState<number>(currentSlot.suggestedLoadKg ?? workingReferenceLoad ?? 0);
   const [reps, setReps] = useState<number>(
     plannedReps
   );
@@ -322,7 +324,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
     setRating(existing?.observacao_padrao ?? null);
     setNote(existing?.observacao_personalizada ?? '');
     if (existing) {
-      setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad);
+      setCargaKg(existing.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad ?? 0);
       setReps(existing.reps_feitas ?? plannedReps);
       setRir(existing.rir_real ?? plannedReserve);
       setRom(existing.amplitude_rom ?? 'completa');
@@ -335,8 +337,9 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
         .find((s) => s.tipo_serie !== 'aquecimento' && s.carga_kg !== null);
       const baseLoad =
         currentSlot.tipo === 'aquecimento'
-          ? currentSlot.suggestedLoadKg ?? Math.round((workingReferenceLoad * 0.5) * 2) / 2
-          : target?.carga_alvo_kg ?? lastLoggedWorking?.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad;
+          ? currentSlot.suggestedLoadKg ??
+            (workingReferenceLoad !== null ? Math.round((workingReferenceLoad * 0.5) * 2) / 2 : 0)
+          : target?.carga_alvo_kg ?? lastLoggedWorking?.carga_kg ?? currentSlot.suggestedLoadKg ?? workingReferenceLoad ?? 0;
       setCargaKg(baseLoad);
       setReps(plannedReps);
       setRir(plannedReserve);
@@ -859,7 +862,7 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                             : `${done.carga_kg ?? 0} quilos · ${done.reps_feitas ?? 0} repetições`
                           : slot.suggestedLoadKg != null
                             ? `${slot.suggestedLoadKg} quilos · ${slot.repsLabel} repetições`
-                            : slot.repsLabel}
+                            : `${slot.repsLabel} repetições`}
                       </span>
                     </button>
                   );
@@ -926,7 +929,11 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
               <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line-soft)]">
                 <span className="block text-xs font-bold text-[var(--muted-ink)]">{target?.carga_alvo_kg != null ? 'Meta do plano' : 'Carga de referência'}</span>
                 <span className="font-mono-num text-base font-bold">
-                  {currentSlot.suggestedLoadKg ?? workingReferenceLoad} quilos
+                  {currentSlot.suggestedLoadKg != null
+                    ? `${currentSlot.suggestedLoadKg} quilos`
+                    : workingReferenceLoad != null
+                      ? `${workingReferenceLoad} quilos`
+                      : 'Definir'}
                 </span>
               </div>
               <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--line-soft)]">
@@ -938,6 +945,33 @@ export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
                 <span className="font-mono-num text-base font-bold">{currentSlot.restSeg} segundos</span>
               </div>
             </div>
+
+            {currentSlot.tipo !== 'aquecimento' && !target && (() => {
+              const equipment = catalogEx?.equipamento ?? prescribed.equipamento ?? '';
+              const isDumbbellExercise = equipment === 'halteres';
+              const isLightJumpHint =
+                isDumbbellExercise ||
+                (workingReferenceLoad !== null &&
+                  workingReferenceLoad > 0 &&
+                  workingReferenceLoad <= 16 &&
+                  equipment !== 'barra' &&
+                  equipment !== 'peso_corporal');
+              return (
+                <div className="runner-progression-guide text-xs">
+                  <p>
+                    <strong>Progressão dupla:</strong> mantenha a carga e suba as repetições até{' '}
+                    {execution.prescribed_reps_max} com técnica limpa (RIR {execution.prescribed_rir_min}–
+                    {execution.prescribed_rir_max}). Ao bater o topo com controle, aumente a carga na próxima sessão.
+                  </p>
+                  {isLightJumpHint && (
+                    <p className="runner-dumbbell-tip">
+                      Halteres/salto grande: se o próximo peso ficar pesado demais, estenda até +2 repetições (
+                      {execution.prescribed_reps_max + 2} reps) antes de subir a carga.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             {forecast?.kg != null && (
               <div className="runner-forecast text-sm" role="status">

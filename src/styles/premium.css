@@ -1854,3 +1854,26 @@ body #root .shell.gymbay .daily-chart-day[aria-pressed="true"] {
   background: color-mix(in srgb, var(--brand) 12%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 48%, transparent) !important;
 }
+
+/* 3.25: Concise Double Progression & dumbbell jump guide in ActiveExerciseRunner */
+body #root .exercise-runner .runner-progression-guide {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  line-height: 1.4;
+}
+body #root .exercise-runner .runner-progression-guide p {
+  margin: 0;
+  color: var(--muted-ink);
+}
+body #root .exercise-runner .runner-progression-guide strong {
+  color: var(--ink);
+}
+body #root .exercise-runner .runner-progression-guide .runner-dumbbell-tip {
+  color: var(--brand);
+  font-weight: 600;
+}

@@ -161,7 +161,7 @@ export function dailyEnergy(
           : (day.workout ?? 0) + (day.cardio ?? 0);
       const spent = basal === null ? exercise : basal + (exercise ?? 0);
       const balance =
-        day.meals === null || day.needsWeight || (day.partial && exercise === null)
+        day.meals === null || day.needsWeight || basal === null || (day.partial && exercise === null)
           ? null
           : day.meals - (spent ?? 0);
       return { ...day, basal, spent, balance };

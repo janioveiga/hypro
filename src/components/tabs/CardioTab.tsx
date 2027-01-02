@@ -3,9 +3,10 @@ import { RecordList, useRecordMotion } from '../RecordList';
 import { useVisibleClock } from '../useVisibleClock';
 import { timing, shift } from '@/components/movement';
 import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
+import { DailyDateSelector, formatRoutineHeadingSuffix } from '@/components/DailyDateSelector';
 import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { computeElapsedTimerSec } from '@/core/engine/metricsEngine';
+import { resolveDailyPlan } from '@/core/engine/planResolver';
 import type {
   ActiveTimerSnapshot,
   CardioImpact,
@@ -109,7 +111,6 @@ export const CardioTab: React.FC = () => {
     activeWorkoutSession,
     workoutSessions,
     activeTimer,
-    todayCardioLogs,
     allCardioLogs,
     startCardioTimer,
     toggleCardioTimerPause,
@@ -124,7 +125,6 @@ export const CardioTab: React.FC = () => {
       activeWorkoutSession: s.activeWorkoutSession,
       workoutSessions: s.workoutSessions,
       activeTimer: s.activeTimer,
-      todayCardioLogs: s.todayCardioLogs,
       allCardioLogs: s.allCardioLogs,
       startCardioTimer: s.startCardioTimer,
       toggleCardioTimerPause: s.toggleCardioTimerPause,
@@ -134,9 +134,25 @@ export const CardioTab: React.FC = () => {
     }))
   );
 
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  useEffect(() => {
+    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
+  }, [todayIso]);
+
+  const isToday = selectedDate === todayIso;
+  const headingSuffix = formatRoutineHeadingSuffix(selectedDate, todayIso);
+  const dayResolved = useMemo(() => {
+    if (activePlan && !isToday) return resolveDailyPlan(activePlan, selectedDate);
+    return resolvedDay;
+  }, [activePlan, isToday, selectedDate, resolvedDay]);
+  const dayCardioLogs = useMemo(
+    () => allCardioLogs.filter((c) => c.date.slice(0, 10) === selectedDate),
+    [allCardioLogs, selectedDate]
+  );
+
   const prescription =
     activePlan?.mesociclo_ativo.metas_diarias_e_por_serie.cardio_prescricao ??
-    resolvedDay?.cardioPrescription;
+    dayResolved?.cardioPrescription;
 
   const prescribedModalities = prescription?.modalidades_sugeridas?.length
     ? prescription.modalidades_sugeridas
@@ -145,8 +161,10 @@ export const CardioTab: React.FC = () => {
   const [selectedModality, setSelectedModality] = useState<string>(prescribedModalities[0]);
   const [entry, setEntry] = useState<'manual' | 'timer' | null>(null);
   const showAltForm = entry !== null;
-  const manual = entry === 'manual';
+  const manual = entry === 'manual' || (!isToday && entry !== null);
   const [entryError, setEntryError] = useState('');
+  const [timerDistanceError, setTimerDistanceError] = useState('');
+  const timerFormRef = useRef<HTMLFormElement | null>(null);
   const [isPrescribed, setIsPrescribed] = useState(false);
   const [manualMinutes, setManualMinutes] = useState('');
   const modalities = Array.from(new Set([...ALTERNATIVE_MODALITIES, ...prescribedModalities, ...(manual ? ['Outra'] : [])]));
@@ -155,24 +173,25 @@ export const CardioTab: React.FC = () => {
   const [altIntensity, setAltIntensity] = useState<CardioIntensity>('Z2');
   const [altImpact, setAltImpact] = useState<CardioImpact>('baixo');
 
-  // Auto-infer relation with today's workout session timestamp
+  // Auto-infer relation with the selected day's workout session timestamp
   const inferredRelation = useMemo<CardioTrainingRelation>(() => {
-    const todayWorkout =
-      activeWorkoutSession?.date.slice(0, 10) === todayIso
+    const dayWorkout =
+      activeWorkoutSession?.date.slice(0, 10) === selectedDate
         ? activeWorkoutSession
-        : workoutSessions.find((ws) => ws.date.slice(0, 10) === todayIso) ?? null;
+        : workoutSessions.find((ws) => ws.date.slice(0, 10) === selectedDate) ?? null;
 
-    if (!todayWorkout) {
-      return resolvedDay?.tipoDia === 'treino' ? 'antes' : 'descanso';
+    if (!dayWorkout) {
+      return dayResolved?.tipoDia === 'treino' ? 'antes' : 'descanso';
     }
+    if (!isToday) return 'pos';
 
     const nowMs = Date.now();
-    const refIso = todayWorkout.finished_at ?? todayWorkout.started_at;
+    const refIso = dayWorkout.finished_at ?? dayWorkout.started_at;
     const diffHours = (nowMs - Date.parse(refIso)) / 3_600_000;
     if (diffHours >= 3) return 'separado_3h+';
     if (diffHours >= 0) return 'pos';
     return 'antes';
-  }, [activeWorkoutSession, workoutSessions, todayIso, resolvedDay?.tipoDia]);
+  }, [activeWorkoutSession, workoutSessions, selectedDate, dayResolved?.tipoDia, isToday]);
 
   const [relation, setRelation] = useState<CardioTrainingRelation>(inferredRelation);
   useEffect(() => {
@@ -224,9 +243,10 @@ export const CardioTab: React.FC = () => {
 
   const [startError, setStartError] = useState('');
   const runTimer = async (minutes: number, meta: ActiveCardioMeta) => {
-    if (saving) return;
+    if (saving || !isToday) return;
     const showError = meta.isAlternativo ? setEntryError : setStartError;
     showError('');
+    setTimerDistanceError('');
     setSaving(true);
     try {
       await startCardioTimer(minutes, meta);
@@ -265,11 +285,11 @@ export const CardioTab: React.FC = () => {
           throw new Error('Informe a duração em minutos, entre 1 e 1.440.');
         }
         const distance = readDistance(form);
-        const now = Date.now();
+        const finishedMs = isToday ? Date.now() : Date.parse(`${selectedDate}T12:00:00.000Z`);
         const plan = isPrescribed ? prescription : null;
         setSaving(true);
         await saveCardioLog({
-          date: todayIso,
+          date: selectedDate,
           origem_registro: 'manual',
           is_alternativo: !plan,
           modalidade,
@@ -281,8 +301,8 @@ export const CardioTab: React.FC = () => {
           duracao_real_seg: minutes * 60,
           tempo_prolongado_seg: 0,
           // The manual entry has no observed start time. Anchor the duration to the entry time.
-          started_at: new Date(now - minutes * 60_000).toISOString(),
-          finished_at: new Date(now).toISOString(),
+          started_at: new Date(finishedMs - minutes * 60_000).toISOString(),
+          finished_at: new Date(finishedMs).toISOString(),
         });
         setEntry(null);
         setManualMinutes('');
@@ -317,8 +337,21 @@ export const CardioTab: React.FC = () => {
     if (activeTimer) void prolongCardio(activeTimer.ref_id, currentMeta());
   };
 
-  const handleCompleteAndSave = async () => {
+  const handleCompleteAndSave = async (formEl?: HTMLFormElement | null) => {
     if (!activeTimer || activeTimer.kind !== 'cardio') return;
+    setTimerDistanceError('');
+    let distance: number | null = null;
+    try {
+      const targetForm = formEl ?? timerFormRef.current;
+      if (targetForm) {
+        distance = readDistance(new FormData(targetForm));
+      }
+    } catch (err) {
+      setTimerDistanceError(
+        err instanceof Error ? err.message : 'Informe uma distância válida.'
+      );
+      return;
+    }
     setSaving(true);
     try {
       const finishedIso = new Date().toISOString();
@@ -332,6 +365,7 @@ export const CardioTab: React.FC = () => {
         origem_registro: 'cronometro',
         is_alternativo: meta.isAlternativo,
         modalidade: meta.modalidade,
+        distancia_km: distance,
         intensidade: meta.intensidade,
         impacto: meta.impacto,
         relacao_treino: relation,
@@ -347,11 +381,25 @@ export const CardioTab: React.FC = () => {
   };
 
   const handleDiscardTimer = async () => {
+    setTimerDistanceError('');
     await clearActiveTimer();
   };
 
   return (
     <div data-direct-selection className="cardio-screen pb-6" data-running={isCardioRunning} data-adding={showAltForm} data-plan={Boolean(prescription)}>
+      {!isCardioRunning && (
+        <DailyDateSelector
+          selectedDate={selectedDate}
+          todayIso={todayIso}
+          onChange={(next) => {
+            setSelectedDate(next);
+            setEntryError('');
+            if (next !== todayIso && entry === 'timer') setEntry('manual');
+          }}
+          contextLabel="data do cardio"
+        />
+      )}
+
       {/* Weekly Cardio Progress Card */}
       <section className="bay-card p-4 space-y-3" aria-label="Progresso semanal de cardio">
         <div className="flex items-center justify-between gap-2">
@@ -442,36 +490,51 @@ export const CardioTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Timer Action Buttons */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => void toggleCardioTimerPause()}
-              className="bay-btn bay-btn-soft text-sm"
-            >
-              {activeTimer.paused_at ? (
-                <>
-                  <Play className="w-4 h-4 fill-current" />
-                  Retomar
-                </>
-              ) : (
-                <>
-                  <Pause className="w-4 h-4" />
-                  Pausar
-                </>
-              )}
-            </button>
+          <form
+            ref={timerFormRef}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleCompleteAndSave(e.currentTarget);
+            }}
+            className="space-y-3"
+          >
+            <CardioDistance />
+            {timerDistanceError && (
+              <p role="alert" className="text-xs font-bold text-rose-700">
+                {timerDistanceError}
+              </p>
+            )}
 
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleCompleteAndSave()}
-              className="bay-btn bay-btn-primary text-sm"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              {saving ? 'Salvando...' : 'Concluir e Salvar'}
-            </button>
-          </div>
+            {/* Timer Action Buttons */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void toggleCardioTimerPause()}
+                className="bay-btn bay-btn-soft text-sm"
+              >
+                {activeTimer.paused_at ? (
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    Retomar
+                  </>
+                ) : (
+                  <>
+                    <Pause className="w-4 h-4" />
+                    Pausar
+                  </>
+                )}
+              </button>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="bay-btn bay-btn-primary text-sm"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {saving ? 'Salvando...' : 'Concluir e Salvar'}
+              </button>
+            </div>
+          </form>
 
           <button
             type="button"
@@ -484,20 +547,20 @@ export const CardioTab: React.FC = () => {
         </motion.section>
       )}
 
-      {/* Prescribed Cardio Card */}
-      {!isCardioRunning && prescription && (
+      {/* Prescribed Cardio Card (only live today) */}
+      {!isCardioRunning && isToday && prescription && (
         <section className="bay-card p-4 space-y-3" aria-label="Cardio prescrito do protocolo">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`bay-pill ${
-                    resolvedDay?.cardioPrescribedToday
+                    dayResolved?.cardioPrescribedToday
                       ? 'bg-[#D1FAE5] text-[#064E3B]'
                       : 'bg-[#EEF1F8] text-[#111318]'
                   }`}
                 >
-                  {resolvedDay?.cardioPrescribedToday
+                  {dayResolved?.cardioPrescribedToday
                     ? 'Recomendado hoje'
                     : 'Opcional hoje'}
                 </span>
@@ -559,21 +622,25 @@ export const CardioTab: React.FC = () => {
       {!isCardioRunning && <section className="bay-card p-4 space-y-3" aria-label="Cardio alternativo">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display font-bold text-base">{manual ? 'Registrar cardio' : 'Cardio extra'}</h3>
+            <h3 className="font-display font-bold text-base">
+              {manual ? `Registrar cardio ${headingSuffix}` : !isToday ? `Registrar cardio ${headingSuffix}` : 'Cardio extra'}
+            </h3>
           </div>
-          <button
-            type="button"
-            disabled={saving}
-            aria-expanded={showAltForm}
-            onClick={() => {
-              setEntryError('');
-              if (!showAltForm && altModality === 'Outra') setAltModality(ALTERNATIVE_MODALITIES[0]);
-              setEntry(showAltForm ? null : 'timer');
-            }}
-            className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
-          >
-            {showAltForm ? "Fechar" : "Adicionar cardio"}
-          </button>
+          {(isToday || showAltForm) && (
+            <button
+              type="button"
+              disabled={saving}
+              aria-expanded={showAltForm}
+              onClick={() => {
+                setEntryError('');
+                if (!showAltForm && altModality === 'Outra') setAltModality(ALTERNATIVE_MODALITIES[0]);
+                setEntry(showAltForm ? null : isToday ? 'timer' : 'manual');
+              }}
+              className="bay-btn bay-btn-soft text-xs px-3 shrink-0"
+            >
+              {showAltForm ? "Fechar" : "Adicionar cardio"}
+            </button>
+          )}
         </div>
 
         {!showAltForm && (
@@ -708,22 +775,26 @@ export const CardioTab: React.FC = () => {
         )}</AnimatePresence>
       </section>}
 
-      {/* Today's Completed Cardio Logs */}
-      <section className="bay-card p-4 space-y-2.5" aria-label="Cardios registrados hoje">
+      {/* Selected Day's Completed Cardio Logs */}
+      <section className="bay-card p-4 space-y-2.5" aria-label={`Cardios registrados ${headingSuffix}`}>
         <div className="flex items-center justify-between">
-          <motion.h3 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={timing('data')} className="font-display font-bold text-base">Cardio de hoje</motion.h3>
+          <motion.h3 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={timing('data')} className="font-display font-bold text-base">Cardio {headingSuffix}</motion.h3>
           <span className="text-xs font-mono-num font-bold text-[#525866]">
-            {todayCardioLogs.length} {todayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
+            {dayCardioLogs.length} {dayCardioLogs.length === 1 ? 'sessão' : 'sessões'}
           </span>
         </div>
 
-        {todayCardioLogs.length === 0 ? (
+        {dayCardioLogs.length === 0 ? (
           <p className="text-xs text-[#525866] py-2">
-            Nenhum cardio registrado hoje.
+            {headingSuffix === 'de hoje'
+              ? 'Nenhum cardio registrado hoje.'
+              : headingSuffix === 'de ontem'
+                ? 'Nenhum cardio registrado ontem.'
+                : `Nenhum cardio registrado em ${headingSuffix.replace(/^de /, '')}.`}
           </p>
         ) : (
           <RecordList>
-            {todayCardioLogs.map((log) => {
+            {dayCardioLogs.map((log) => {
               const totalMin = Math.max(
                 1,
                 Math.round((log.duracao_real_seg + log.tempo_prolongado_seg) / 60)

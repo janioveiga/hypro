@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.25",
+    "code": 128,
+    "description": "Corrige aderência de treinos, Progressão Dupla e calibração RIR, guia na tela de treino, saldo basal, notificações Android e cardio retroativo com distância"
+  },
+  {
     "version": "3.24",
     "code": 127,
     "description": "Adiciona seleção de dias anteriores com calendário nas abas Água, Alimentação, Sono e Autoavaliação"

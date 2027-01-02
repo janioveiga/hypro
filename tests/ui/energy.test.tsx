@@ -57,8 +57,16 @@ afterEach(() => {
   cleanup();
   useBayGymStore.setState(base);
 });
+const completeProfile = {
+  idade: 25,
+  sexo: 'feminino',
+  altura_cm: 165,
+  peso_inicial_kg: null,
+} as NonNullable<typeof base.userProfile>;
+
 it('updates the balance on Hoje and explains which energy is counted', async () => {
   useBayGymStore.setState({
+    userProfile: completeProfile,
     todayIso: date,
     todayMeals: [meal],
     todayCardioLogs: [cardio],
@@ -68,18 +76,20 @@ it('updates the balance on Hoje and explains which energy is counted', async () 
   expect(screen.getByText('Falta o peso')).toBeVisible();
   expect(screen.getByText('Consumidas 430')).toBeVisible();
   act(() => useBayGymStore.setState({ recentCheckins: [weight] }));
-  await waitFor(() => expect(screen.getByText('280 calorias')).toBeVisible());
-  expect(screen.getByText('Gastas 150')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('-1.065 calorias')).toBeVisible());
+  const card = screen.getByLabelText('Calorias de hoje');
+  expect(card).toHaveTextContent('Gasto basal 1.345');
+  expect(card).toHaveTextContent('Atividades 150');
   fireEvent.click(screen.getByText('Saldo estimado de hoje'));
   expect(screen.getByText(/gasto em repouso/)).toBeVisible();
-  expect(screen.getByText('150')).toBeVisible();
   act(() =>
-    useBayGymStore.setState({ todayMeals: [{ ...meal, calorias_kcal: 100 }] }),
+    useBayGymStore.setState({ todayMeals: [{ ...meal, calorias_kcal: 1600 }] }),
   );
-  await waitFor(() => expect(screen.getByText('-50 calorias')).toBeVisible());
+  await waitFor(() => expect(screen.getByText('105 calorias')).toBeVisible());
 });
 it('filters the calorie history by period and allows earlier days without losing records', () => {
   useBayGymStore.setState({
+    userProfile: { ...completeProfile, peso_inicial_kg: 60 },
     todayIso: date,
     allMealLogs: [
       meal,
@@ -92,22 +102,27 @@ it('filters the calorie history by period and allows earlier days without losing
   render(<MetricsTab />);
   const history = () =>
     within(screen.getByRole('region', { name: 'Histórico de calorias' }));
-  expect(history().getByText('280 calorias')).toBeVisible();
-  expect(history().queryByText('500 calorias')).toBeNull();
+  expect(history().getByText('-1.065 calorias')).toBeVisible();
+  expect(history().queryByText('-845 calorias')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '28 dias' }));
-  expect(history().getByText('500 calorias')).toBeVisible();
-  expect(history().queryByText('600 calorias')).toBeNull();
+  expect(history().getByText('-845 calorias')).toBeVisible();
+  expect(history().queryByText('-745 calorias')).toBeNull();
   fireEvent.click(
     history().getByRole('button', { name: 'Ver dias anteriores' }),
   );
-  expect(history().getByText('600 calorias')).toBeVisible();
+  expect(history().getByText('-745 calorias')).toBeVisible();
   fireEvent.click(history().getByRole('button', { name: 'Voltar ao período' }));
-  expect(history().queryByText('600 calorias')).toBeNull();
+  expect(history().queryByText('-745 calorias')).toBeNull();
 });
 
 it('hides both counters without deleting meal records, including after remount', async () => {
   const { CaloriePreference } = await import('@/components/CaloriePreference');
-  useBayGymStore.setState({ todayIso:date, todayMeals:[meal], allMealLogs:[meal] });
+  useBayGymStore.setState({
+    userProfile: { ...completeProfile, peso_inicial_kg: 60 },
+    todayIso: date,
+    todayMeals: [meal],
+    allMealLogs: [meal],
+  });
   const mount = () => render(<><CaloriePreference/><EnergyToday/><MetricsTab/></>);
   const button = () => screen.getByRole('switch',{name:'Contador de calorias'});
   mount();
@@ -118,8 +133,8 @@ it('hides both counters without deleting meal records, including after remount',
   expect(screen.queryByLabelText('Calorias de hoje')).toBeNull();
   expect(screen.queryByLabelText('Histórico de calorias')).toBeNull();
   fireEvent.click(button());
-  expect(screen.getByLabelText('Calorias de hoje')).toHaveTextContent('430 calorias');
-  expect(screen.getByLabelText('Histórico de calorias')).toHaveTextContent('430 calorias');
+  expect(screen.getByLabelText('Calorias de hoje')).toHaveTextContent('-915 calorias');
+  expect(screen.getByLabelText('Histórico de calorias')).toHaveTextContent('-915 calorias');
   localStorage.clear();
 });
 
@@ -138,4 +153,21 @@ it('shows basal separately from exercise and includes it once in Hoje and Métri
   const history = screen.getByLabelText('Histórico de calorias');
   expect(history).toHaveTextContent('Gastas 1.495');
   expect(history).toHaveTextContent('-1.065 calorias');
+});
+
+it('shows Sem gasto basal instead of inflated balance when height/age/sex are missing', () => {
+  useBayGymStore.setState({
+    userProfile: { idade: 25, sexo: 'outro', altura_cm: null, peso_inicial_kg: 60 } as NonNullable<typeof base.userProfile>,
+    todayIso: date,
+    todayMeals: [meal],
+    allMealLogs: [meal],
+    todayCardioLogs: [cardio],
+    allCardioLogs: [cardio],
+    recentCheckins: [],
+  });
+  render(<><EnergyToday/><MetricsTab/></>);
+  expect(screen.getByLabelText('Calorias de hoje')).toHaveTextContent('Sem gasto basal');
+  expect(screen.getByLabelText('Calorias de hoje')).not.toHaveTextContent('280 calorias');
+  expect(screen.getByLabelText('Histórico de calorias')).toHaveTextContent('Sem gasto basal');
+  expect(screen.getByLabelText('Histórico de calorias')).not.toHaveTextContent('280 calorias');
 });

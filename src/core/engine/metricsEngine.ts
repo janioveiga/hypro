@@ -368,19 +368,28 @@ export function isDoubleProgressionReady(exec: ExerciseExecutionLog, sets: SetLo
   if (exec.concluido_direto || exec.substituted_exercicio_id !== null || exec.prescribed_sets <= 0) {
     return false;
   }
-  const workingCompleted = sets.filter((s) => s.tipo_serie === 'trabalho' && s.status_serie === 'concluida');
-  if (workingCompleted.length < exec.prescribed_sets) {
+  const eligibleCompleted = sets.filter(
+    (s) =>
+      (s.tipo_serie === 'trabalho' || s.tipo_serie === 'calibracao') &&
+      s.status_serie === 'concluida'
+  );
+  if (!eligibleCompleted.some((s) => s.tipo_serie === 'trabalho')) {
     return false;
   }
-  return workingCompleted.every(
-    (s) =>
+  if (eligibleCompleted.length < exec.prescribed_sets) {
+    return false;
+  }
+  return eligibleCompleted.every((s) => {
+    const minRir =
+      s.tipo_serie === 'calibracao' ? 0 : (s.meta_individual?.rir_alvo ?? exec.prescribed_rir_min);
+    return (
       s.reps_feitas !== null &&
       s.reps_feitas >= (s.meta_individual?.reps_alvo ?? exec.prescribed_reps_max) &&
       s.rir_real !== null &&
-      s.rir_real >= (s.meta_individual?.rir_alvo ?? exec.prescribed_rir_min) &&
-      s.rir_real <= (s.meta_individual?.rir_alvo ?? exec.prescribed_rir_max) &&
+      s.rir_real >= minRir &&
       s.amplitude_rom === 'completa'
-  );
+    );
+  });
 }
 
 /**
@@ -609,13 +618,21 @@ export function computeReviewAggregates(
     };
   }
 
-  // Workout attendance
-  const expectedWorkouts = Math.max(
-    1,
-    Math.round((plan.perfil_resumo.disponibilidade_dias_semana / 7) * totalDias)
-  );
+  // Workout attendance (based on prescribed training days in the plan, never raw availability)
+  const scheduledDays = plan.mesociclo_ativo.parametros_fixos_ciclo.dias_semana_mapa.filter(
+    (slot) => slot.tipo_dia === 'treino'
+  ).length;
+  const prescribedPerWeek =
+    scheduledDays > 0
+      ? scheduledDays
+      : plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.length > 0
+        ? plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.length
+        : plan.perfil_resumo.disponibilidade_dias_semana;
+  const expectedWorkouts =
+    prescribedPerWeek > 0 ? Math.max(1, Math.round((prescribedPerWeek / 7) * totalDias)) : 0;
   const completedWorkouts = sessionsInWindow.length;
-  const workoutRegistroPct = round2(Math.min(100, (completedWorkouts / expectedWorkouts) * 100));
+  const workoutRegistroPct =
+    expectedWorkouts > 0 ? round2(Math.min(100, (completedWorkouts / expectedWorkouts) * 100)) : 0;
 
   // Cardio
   const cardioInWindow = input.cardioLogs.filter((c) => inWindow(c.date));
@@ -733,7 +750,8 @@ export function computeReviewAggregates(
       sessoes_concluidas: completedWorkouts,
       sessoes_esperadas: expectedWorkouts,
       aderencia_registro_pct: workoutRegistroPct,
-      aderencia_meta_pct: completedWorkouts > 0 ? workoutRegistroPct : null,
+      aderencia_meta_pct:
+        expectedWorkouts > 0 && completedWorkouts > 0 ? workoutRegistroPct : null,
     },
     volume: {
       volume_direto_verificado_por_grupo: volumeDireto,

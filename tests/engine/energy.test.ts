@@ -39,8 +39,9 @@ const input = {
   ],
   initialWeight: 50,
 };
+const fullProfile = { idade: 25, sexo: 'feminino' as const, altura_cm: 165 };
 it('uses the last known weight on that date and counts extensions and all meals exactly once', () => {
-  const result = dailyEnergy(activityHistory(input), [
+  const result = dailyEnergy(activityHistory({ ...input, profile: fullProfile }), [
     { date, calorias_kcal: 750 },
     { date, calorias_kcal: 550 },
     { date: '2026-11-01', calorias_kcal: 450 },
@@ -50,34 +51,39 @@ it('uses the last known weight on that date and counts extensions and all meals 
     meals: 1300,
     workout: 105,
     cardio: 150,
-    spent: 255,
-    balance: 1045,
+    basal: 1345,
+    spent: 1600,
+    balance: -300,
   });
   expect(result[1]).toMatchObject({
     date: '2026-11-01',
     meals: 450,
     workout: null,
     cardio: null,
-    balance: 450,
+    basal: 1245,
+    spent: 1245,
+    balance: -795,
   });
 });
 it('distinguishes a missing weight from a day with no activity or a true zero', () => {
-  const meals = [{ date, calorias_kcal: 255 }];
-  expect(dailyEnergy(activityHistory(input), meals)[0].balance).toBe(0);
+  const meals = [{ date, calorias_kcal: 1600 }];
+  expect(dailyEnergy(activityHistory({ ...input, profile: fullProfile }), meals)[0].balance).toBe(0);
   const noWeight = activityHistory({
     ...input,
+    profile: fullProfile,
     recentCheckins: input.recentCheckins.slice(0, 1),
     initialWeight: null,
   });
   expect(dailyEnergy(noWeight, meals)[0]).toMatchObject({
-    meals: 255,
+    meals: 1600,
     balance: null,
     spent: null,
     needsWeight: true,
   });
-  expect(dailyEnergy(activityHistory(input), [])[0]).toMatchObject({
+  expect(dailyEnergy(activityHistory({ ...input, profile: fullProfile }), [])[0]).toMatchObject({
     meals: null,
-    spent: 255,
+    basal: 1345,
+    spent: 1600,
     balance: null,
   });
 });
@@ -124,10 +130,11 @@ it('reuses partial session time and ignores skipped sets without double counting
   };
   const records = {
     ...input,
+    profile: fullProfile,
     exerciseExecutions: [execution],
     setLogs: [set, { ...set, id: 'b', status_serie: 'pulada' as const }],
   };
-  const meals = [{ date, calorias_kcal: 400 }];
+  const meals = [{ date, calorias_kcal: 2000 }];
   const partial = dailyEnergy(
     activityHistory({ ...records, workoutSessions: [recording] }),
     meals,
@@ -135,25 +142,29 @@ it('reuses partial session time and ignores skipped sets without double counting
   expect(partial[0]).toMatchObject({
     partial: true,
     workout: 10.5,
-    spent: 160.5,
-    balance: 239.5,
+    basal: 1345,
+    spent: 1505.5,
+    balance: 494.5,
   });
   expect(dailyEnergy(activityHistory(records), meals)[0]).toMatchObject({
     partial: false,
     workout: 105,
-    balance: 145,
+    basal: 1345,
+    spent: 1600,
+    balance: 400,
   });
 });
-it('counts resting expenditure once even on meal-only days, with weight known on that date', () => {
-  const profile = { idade: 25, sexo: 'feminino' as const, altura_cm: 165 };
-  const rows = dailyEnergy(activityHistory({ ...input, profile }), [
+it('counts resting expenditure once and returns null balance when basal cannot be calculated', () => {
+  const rows = dailyEnergy(activityHistory({ ...input, profile: fullProfile }), [
     { date, calorias_kcal: 1800 }, { date, calorias_kcal: 100 },
     { date: '2027-01-02', calorias_kcal: 1500 }
   ]);
-  expect(rows[0]).toMatchObject({basal:1345, spent:1600, balance:300});
-  expect(rows[1]).toMatchObject({basal:1245, spent:1245, balance:255});
-  for (const partial of [{...profile, sexo:'outro' as const}, {...profile, idade:17}, {...profile, altura_cm:null}]) {
-    expect(dailyEnergy(activityHistory({...input,profile:partial}), [{ date, calorias_kcal: 1800 }])[0])
-      .toMatchObject({basal:null,spent:255,balance:1545});
+  expect(rows[0]).toMatchObject({ basal: 1345, spent: 1600, balance: 300 });
+  expect(rows[1]).toMatchObject({ basal: 1245, spent: 1245, balance: 255 });
+  expect(dailyEnergy(activityHistory(input), [{ date, calorias_kcal: 1800 }])[0])
+    .toMatchObject({ basal: null, spent: 255, balance: null });
+  for (const partial of [{ ...fullProfile, sexo: 'outro' as const }, { ...fullProfile, idade: 17 }, { ...fullProfile, altura_cm: null }]) {
+    expect(dailyEnergy(activityHistory({ ...input, profile: partial }), [{ date, calorias_kcal: 1800 }])[0])
+      .toMatchObject({ basal: null, spent: 255, balance: null });
   }
 });

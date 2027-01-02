@@ -204,6 +204,9 @@ export async function triggerBayHaptic(kind: 'light' | 'medium' | 'heavy' = 'med
   }
 }
 
+const REST_NOTIFICATION_CHANNEL_ID = 'gymbay_rest_timer';
+let restChannelReady = false;
+
 export async function scheduleRestEndNotification(
   delaySec: number,
   exerciseName: string
@@ -216,15 +219,29 @@ export async function scheduleRestEndNotification(
       const req = await LocalNotifications.requestPermissions();
       if (req.display !== 'granted') return;
     }
+    if (!restChannelReady && Capacitor.getPlatform() === 'android') {
+      await LocalNotifications.createChannel({
+        id: REST_NOTIFICATION_CHANNEL_ID,
+        name: 'Descanso entre séries',
+        description: 'Aviso ao concluir o descanso entre séries do treino',
+        importance: 4,
+        vibration: true,
+      }).catch(() => {});
+      restChannelReady = true;
+    }
     await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
     await LocalNotifications.schedule({
       notifications: [
         {
           id: REST_NOTIFICATION_ID,
+          channelId: REST_NOTIFICATION_CHANNEL_ID,
           title: 'GymBay — Descanso concluído!',
           body: `Hora da próxima série de ${exerciseName}.`,
-          schedule: { at: new Date(Date.now() + delaySec * 1000) },
-          smallIcon: 'ic_stat_icon_config_sample',
+          schedule: {
+            at: new Date(Date.now() + delaySec * 1000),
+            allowWhileIdle: true,
+          },
+          smallIcon: 'ic_stat_gymbay',
         },
       ],
     });
@@ -2018,8 +2035,11 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   saveCardioLog: async (input) => {
+    const todayIso = get().todayIso;
+    const targetDate = clampRoutineDate(input.date, todayIso);
     const record: CardioLog = {
       ...input,
+      date: targetDate,
       id: genId('cardio'),
     };
     const repo = getRepo();
@@ -2037,7 +2057,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       'cardio',
       30,
       `Cardio concluído: ${record.modalidade} (${Math.round((record.duracao_real_seg + record.tempo_prolongado_seg) / 60)} min)`,
-      true
+      true,
+      undefined,
+      { date: targetDate }
     );
     await triggerBayHaptic('heavy');
     return record;

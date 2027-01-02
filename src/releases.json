@@ -1,8 +1,8 @@
 [
   {
-    "version": "3.30-newui",
-    "code": 134,
-    "description": "Refatoração estética completa (Obsidian, Electric Lime e porcelana limpa) com transições fluidas, menos poluição visual, barra de progresso por exercício e preservação de 100% das funções e da dualidade clínica"
+    "version": "3.31",
+    "code": 135,
+    "description": "Refinamento visual da estética 3.30 original: hierarquia e espaçamento uniformes, remoção do excesso de '+ / −' e traços/tags redundantes, transições fluidas e correção definitiva do botão Trocar treino sobre o Foco da semana"
   },
   {
     "version": "3.30",

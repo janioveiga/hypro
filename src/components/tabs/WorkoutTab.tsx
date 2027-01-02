@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  ChevronDown,
   Dumbbell,
   Play,
   RefreshCw,
@@ -157,6 +158,32 @@ export const WorkoutTab: React.FC = () => {
 
   const swapDialogRef = useRef<HTMLDialogElement | null>(null);
   useModalDialog(swapDialogRef, Boolean(swapTarget));
+
+  const plansRef = useRef<HTMLDetailsElement | null>(null);
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const el = plansRef.current;
+      if (!el?.open) return;
+      const target = event.target as Node | null;
+      if (target && !el.contains(target)) {
+        el.open = false;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const el = plansRef.current;
+      if (event.key === 'Escape' && el?.open) {
+        event.preventDefault();
+        el.open = false;
+        (el.querySelector('summary') as HTMLElement | null)?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   const closeSwap=()=>{
     const dialog=swapDialogRef.current;
@@ -497,14 +524,18 @@ export const WorkoutTab: React.FC = () => {
             </g>
           </svg>
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="session-top flex items-center justify-between gap-2">
           <span className="eyebrow">Semana {resolvedDay?.weekNumber ?? 1}</span>
-          {allSessions.length > 0 && <details className="plans">
-            <summary>{effectiveSession ? 'Trocar treino' : 'Escolher treino'}</summary>
-            <div className="bay-card">
+          {allSessions.length > 0 && <details ref={plansRef} className="plans">
+            <summary>
+              <span>{effectiveSession ? 'Trocar treino' : 'Escolher treino'}</span>
+              <ChevronDown size={15} className="plans-chevron" aria-hidden="true" />
+            </summary>
+            <div className="bay-card" role="group" aria-label="Sessões disponíveis">
               {allSessions.map((s) => (
                 <button
                   key={s.sessao_id}
+                  type="button"
                   aria-pressed={(selectedSessionId ?? effectiveSession?.sessao_id) === s.sessao_id}
                   onClick={(e) => {
                     e.currentTarget.closest('details')?.removeAttribute('open');
@@ -520,8 +551,10 @@ export const WorkoutTab: React.FC = () => {
                     selectSessionForToday(s.sessao_id);
                   }}
                 >
-                  {s.nome}
-                  {resolvedDay?.session?.sessao_id === s.sessao_id ? ' · Hoje' : ''}
+                  <span>{s.nome}</span>
+                  {resolvedDay?.session?.sessao_id === s.sessao_id && (
+                    <small className="plans-today-tag">Hoje</small>
+                  )}
                 </button>
               ))}
             </div>
@@ -626,17 +659,17 @@ export const WorkoutTab: React.FC = () => {
             pontos de experiência
           </p>
           <div className="my-4 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-[var(--surface-subtle)] p-3">
-              <strong className="block text-xl text-[var(--brand)]">
+            <div className="rounded-2xl bg-[#f5f7ff] p-3">
+              <strong className="block text-xl text-[#315df5]">
                 {minutes ?? '—'}
               </strong>
-              <span className="text-sm text-[var(--muted-ink)]">
+              <span className="text-sm text-slate-600">
                 {minutes === 1 ? 'minuto' : 'minutos'}{sessionTiming?.estimated ? ' · estimativa' : ' · tempo total'}
               </span>
             </div>
-            <div className="rounded-2xl bg-[var(--surface-subtle)] p-3">
-              <strong className="block text-xl text-[var(--brand)]">{sessionSetCount}</strong>
-              <span className="text-sm text-[var(--muted-ink)]">séries registradas</span>
+            <div className="rounded-2xl bg-[#f1fbfa] p-3">
+              <strong className="block text-xl text-[#078f89]">{sessionSetCount}</strong>
+              <span className="text-sm text-slate-600">séries registradas</span>
             </div>
           </div>
           {sessionExecutions.some((e) => e.concluido_direto) && (
@@ -691,14 +724,6 @@ export const WorkoutTab: React.FC = () => {
               const completedWorkingCount = loggedForThis.filter(
                 (s) => s.tipo_serie !== 'aquecimento' && s.status_serie !== 'pulada'
               ).length;
-              const exerciseTargetSets = Math.max(1, prescribed.series_alvo);
-              const exerciseCompleted =
-                isDirectDone ||
-                Boolean(exec?.encerramento) ||
-                completedWorkingCount >= exerciseTargetSets;
-              const exerciseProgressPct = isDirectDone
-                ? 100
-                : Math.min(100, Math.round((completedWorkingCount / exerciseTargetSets) * 100));
 
               const painAdvisory = painAdvisories[executedId];
               const readyForLoadUp = Boolean(
@@ -713,7 +738,6 @@ export const WorkoutTab: React.FC = () => {
                   layoutDependency={idx}
                   layout={reducedMotion ? false : 'position'}
                   transition={timing('snap')}
-                  data-completed={exerciseCompleted ? 'true' : undefined}
                   className={`bay-card exercise p-4 space-y-2 ${isDisabled ? 'exercise-disabled' : ''}`}
                 >
                   <div className="exercise-row">
@@ -742,28 +766,13 @@ export const WorkoutTab: React.FC = () => {
                       {completedWorkingCount > 0 ? 'Continuar' : 'Iniciar'}</>}
                     </button>
                   </div>
-                  {!isDisabled && (
-                    <div className="exercise-progress-row" aria-hidden="true">
-                      <div className="exercise-progress-track">
-                        <div
-                          className="exercise-progress-fill"
-                          style={{ width: `${exerciseProgressPct}%` }}
-                        />
-                      </div>
-                      <span className="exercise-progress-label">
-                        {isDirectDone
-                          ? `${exerciseTargetSets}/${exerciseTargetSets}`
-                          : `${Math.min(completedWorkingCount, exerciseTargetSets)}/${exerciseTargetSets}`}
-                      </span>
-                    </div>
-                  )}
                   {openError?.source === 'card' && openError.id === prescribed.exercicio_id && (
                     <p role="alert">Não foi possível abrir o exercício. Confira o armazenamento e tente novamente.</p>
                   )}
                   {/* Double Progression Banner */}
                   {readyForLoadUp && !isDisabled && (
-                    <div className="exercise-progression-chip">
-                      <TrendingUp className="w-4 h-4 shrink-0" />
+                    <div className="flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl bg-[#FFEDD5] border-2 border-[#111318] text-[#7C2D12]">
+                      <TrendingUp className="w-4 h-4 text-[#FF6B00] shrink-0" />
                       Você atingiu a meta de repetições. Já pode aumentar a carga.
                     </div>
                   )}
@@ -791,19 +800,19 @@ export const WorkoutTab: React.FC = () => {
                     </div>
                   )}
                   {isDirectDone && (
-                    <div className="exercise-logged-chip">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-700">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       Concluído sem verificar as séries. Você ganhou 10 pontos.
                     </div>
                   )}
                   {completedWorkingCount > 0 && (!done || completedWorkingCount !== prescribed.series_alvo) && (
-                    <div className="exercise-logged-chip">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-[#D1FAE5] border border-[#111318] text-[#064E3B]">
+                      <Sparkles className="w-3.5 h-3.5" />
                       {completedWorkingCount}/{prescribed.series_alvo} séries registradas
                     </div>
                   )}
                   {isDisabled && (
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] text-[var(--muted-ink)]">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700">
                       <Ban className="w-3.5 h-3.5" />
                       Desativado manualmente (não será prescrito na próxima revisão)
                     </div>

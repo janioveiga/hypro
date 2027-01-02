@@ -314,7 +314,7 @@ async function run() {
           globalThis.Date = FrozenDate;
           localStorage.setItem(
             'gymbay.appearance.v1',
-            JSON.stringify({ movement: 'Mínimo', color: 'Lima', mode })
+            JSON.stringify({ movement: 'Mínimo', color: 'Azul', mode })
           );
         },
         { iso: FROZEN_DATE_ISO, mode: c.mode }

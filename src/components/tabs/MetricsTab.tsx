@@ -530,7 +530,7 @@ export function MetricsTab() {
   if (body) {
     return (
       <Suspense fallback={<p role="status">Abrindo medidas…</p>}>
-        <Measurements back={() => setBody(false)} />
+        <Measurements back={() => setBody(false)} initialTab="peso" />
       </Suspense>
     );
   }

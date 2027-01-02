@@ -12,6 +12,7 @@ import type {
   MealLog,
   PendingAiQueueItem,
   PlanVersionRecord,
+  ProgressPhotoRecord,
   SetLog,
   SleepLog,
   UserProfile,
@@ -671,6 +672,29 @@ export class WebHyproRepository implements HyproRepository {
       b.created_at.localeCompare(a.created_at)
     );
     return structuredClone(typeof limit === 'number' ? sorted.slice(0, limit) : sorted);
+  }
+
+  async saveProgressPhoto(photo: ProgressPhotoRecord): Promise<void> {
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      progress_photos: upsertByKey(current.progress_photos ?? [], structuredClone(photo), (p) => p.id),
+    }));
+  }
+
+  async deleteProgressPhoto(id: string): Promise<void> {
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      progress_photos: (current.progress_photos ?? []).filter((p) => p.id !== id),
+    }));
+  }
+
+  async getProgressPhotos(): Promise<ProgressPhotoRecord[]> {
+    await this.ensureLoaded();
+    return structuredClone(
+      [...(this.memorySnapshot.progress_photos ?? [])].sort(
+        (a, b) => a.date.slice(0, 10).localeCompare(b.date.slice(0, 10)) || a.taken_at.localeCompare(b.taken_at)
+      )
+    );
   }
 
   async saveActiveTimer(timer: ActiveTimerSnapshot): Promise<void> {

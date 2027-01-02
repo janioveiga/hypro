@@ -10,6 +10,7 @@ import '@/styles/contrast.css';
 import '@/styles/layout.css';
 import '@/styles/elevation.css';
 import '@/styles/premium.css';
+import '@/styles/newui.css';
 import { installInteractions } from '@/components/interactions';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { App } from './App';

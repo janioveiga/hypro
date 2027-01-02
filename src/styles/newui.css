@@ -1,0 +1,929 @@
+/* ============================================================================
+   GymBay 3.30-newui — Obsidian, Electric Lime & Crisp Porcelain Design Layer
+   Minimalist athletic aesthetic, fluid motion, clean hierarchy, zero clutter.
+   Strictly preserves .clinical-studio objective anatomy surfaces.
+   ============================================================================ */
+
+:root {
+  --brand: #3d6e00;
+  --solid: #a4f624;
+  --accent: #a4f624;
+  --on-solid: #11160b;
+
+  /* Crisp Porcelain Light Palette */
+  --paper: #f6f7f4;
+  --surface: #ffffff;
+  --surface-subtle: #eff1ec;
+  --surface-soft: #eff1ec;
+  --ink: #12150f;
+  --muted-ink: #5d6459;
+  --line: #e3e6de;
+  --line-soft: rgba(18, 21, 15, 0.075);
+  --tint: color-mix(in srgb, var(--accent) 16%, var(--surface));
+
+  /* Obsidian Hero Surface (signature dark card on light canvas) */
+  --hero-bg-start: #181c14;
+  --hero-bg-mid: #20261b;
+  --hero-bg-end: #141811;
+  --hero-ink: #f7faf3;
+  --hero-muted: rgba(243, 247, 238, 0.72);
+  --hero-border: rgba(255, 255, 255, 0.08);
+  --hero-pill-bg: rgba(255, 255, 255, 0.1);
+  --hero-pill-hover: rgba(255, 255, 255, 0.18);
+
+  /* Soft Diffused Elevation */
+  --lift: 0 8px 26px -14px rgba(18, 21, 15, 0.11),
+    0 1px 2px rgba(18, 21, 15, 0.045),
+    inset 0 0 0 1px var(--line-soft);
+  --lift-small: 0 2px 8px -4px rgba(18, 21, 15, 0.08),
+    inset 0 0 0 1px var(--line-soft);
+  --dock-shadow: 0 12px 34px -10px rgba(18, 21, 15, 0.16),
+    inset 0 0 0 1px rgba(18, 21, 15, 0.06);
+
+  /* Fluid Modern Geometry & Motion */
+  --radius-card: 24px;
+  --radius-control: 16px;
+  --curve: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Sync legacy BayGym tokens cleanly */
+  --bay-bg: var(--paper);
+  --bay-surface: var(--surface);
+  --bay-surface-soft: var(--surface-subtle);
+  --bay-ink: var(--ink);
+  --bay-ink-muted: var(--muted-ink);
+}
+
+:root[data-scheme="dark"] {
+  /* Deep Organic Carbon Dark Palette */
+  --paper: #0b0d0a;
+  --surface: #141812;
+  --surface-subtle: #1c2119;
+  --surface-soft: #1c2119;
+  --ink: #f3f6ef;
+  --muted-ink: #9ca797;
+  --line: #283024;
+  --line-soft: rgba(243, 246, 239, 0.085);
+  --tint: color-mix(in srgb, var(--accent) 15%, var(--surface));
+
+  --hero-bg-start: #1a1f16;
+  --hero-bg-mid: #232a1d;
+  --hero-bg-end: #141811;
+  --hero-border: rgba(255, 255, 255, 0.1);
+
+  --lift: 0 12px 32px -14px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 1px var(--line-soft);
+  --lift-small: 0 4px 12px -4px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 1px var(--line-soft);
+  --dock-shadow: 0 14px 40px -10px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Crisp flat porcelain/carbon canvas — no noisy dot grid */
+html,
+html body,
+html #root {
+  background: var(--paper);
+  background-image: none;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Smooth fluid transitions honoring all 3 motion levels & reduced-motion */
+body #root :is(.bay-card, .metrics-card, .history-card, .exercise, .session, .today-panel, .rail, .appbar) {
+  transition:
+    background-color var(--motion, 210ms) var(--curve),
+    box-shadow var(--motion, 210ms) var(--curve),
+    color var(--motion, 210ms) var(--curve);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body #root * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+:root[data-motion="light"] body #root :is(.bay-card, .metrics-card, .history-card, .exercise, .session, .today-panel, .exercise-progress-fill) {
+  transition: none !important;
+}
+
+/* ============================================================================
+   1. Unified Primary Solid & Active Pill Contrast (--solid + --on-solid)
+   Ensures AAA contrast on Electric Lime (#11160b ink) & all classic palettes (#fff)
+   ============================================================================ */
+body #root :is(
+    .bay-btn-primary,
+    .bay-btn-ink,
+    .history-primary,
+    .metrics-period[aria-pressed="true"],
+    .gb-slide,
+    .flow .steps button[aria-current],
+    .steps b,
+    .week button[aria-pressed="true"],
+    .mode-toggle button[aria-pressed="true"],
+    .rail .flyout button[aria-current],
+    [data-ui-state="selected"],
+    .appbar .library-shortcut[aria-current="page"],
+    .score-mark,
+    [class~="bg-[var(--solid)]"][class~="text-white"],
+    [class~="bg-[var(--brand)]"][class~="text-white"],
+    [class~="bg-[#315df5]"][class~="text-white"]
+  ) {
+  background: var(--solid) !important;
+  background-color: var(--solid) !important;
+  color: var(--on-solid) !important;
+  box-shadow: none !important;
+}
+
+body #root :is(.bay-btn-primary, .bay-btn-ink):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--solid) 90%, var(--ink)) !important;
+  color: var(--on-solid) !important;
+}
+
+body #root .bay-btn-primary,
+body #root .bay-btn-ink {
+  border-radius: 999px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+body #root .bay-btn-soft {
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+body #root .bay-btn-soft:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-subtle) 78%, var(--ink) 7%);
+}
+
+/* Direct selection active buttons (RIR / ROM / set slots / cardio chips) */
+body #root [data-direct-selection] button[aria-pressed="true"],
+body #root button[data-set-slot][aria-pressed="true"],
+body #root .exercise-runner .runner-rating-chips > button[aria-pressed="true"],
+body #root .exercise-runner .rom-options > button[aria-pressed="true"] {
+  background: var(--solid) !important;
+  color: var(--on-solid) !important;
+}
+
+body #root button[data-set-slot][aria-pressed="true"] :is(span, small, strong, svg),
+body #root [data-direct-selection] button[aria-pressed="true"] :is(span, small, strong, svg) {
+  color: var(--on-solid) !important;
+}
+
+body #root .exercise-runner .fatigue-checkbox:checked {
+  background: var(--solid);
+  border-color: var(--solid) !important;
+  color: var(--on-solid);
+}
+
+/* Appearance color swatch checkmark contrast for bright Lima */
+body #root .preferences .gb-colors button[data-color="Lima"] i svg {
+  color: #11160b !important;
+}
+
+body #root .preferences .gb-colors button[aria-pressed="true"] i {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink) !important;
+}
+
+/* ============================================================================
+   2. Minimalist Frosted Header (.appbar)
+   ============================================================================ */
+body #root .shell.gymbay .appbar {
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  padding-block: max(10px, env(safe-area-inset-top)) 10px;
+  gap: 8px;
+}
+
+body #root .shell.gymbay .appbar .profile {
+  gap: 10px;
+  padding: 2px 6px 2px 2px;
+  border-radius: 999px;
+}
+
+body #root .shell.gymbay .appbar .profile::after {
+  content: none !important;
+}
+
+body #root .shell.gymbay .appbar .profile > svg:first-child {
+  background: var(--surface);
+  color: var(--ink) !important;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  box-shadow: var(--lift-small) !important;
+}
+
+body #root .shell.gymbay .appbar .profile strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+
+body #root .shell.gymbay .appbar .profile small {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-ink);
+  gap: 6px;
+}
+
+body #root .shell.gymbay .appbar .profile i {
+  width: 48px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 999px;
+}
+
+body #root .shell.gymbay .appbar .profile b {
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: none !important;
+}
+
+body #root .shell.gymbay .appbar button:not(.profile) {
+  width: 44px;
+  height: 44px;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: transparent;
+}
+
+body #root .shell.gymbay .appbar button:not(.profile):not([aria-current="page"]):hover:not(:disabled) {
+  background: var(--surface);
+  box-shadow: var(--lift-small) !important;
+}
+
+/* ============================================================================
+   3. Clean Floating/Docked Bottom Navigation & Desktop Rail (.rail)
+   Obsidian active pill + single Electric Lime central Routine action button
+   ============================================================================ */
+body #root .shell.gymbay .rail {
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: var(--dock-shadow) !important;
+}
+
+body #root .shell.gymbay .rail > button {
+  color: var(--muted-ink);
+  border-radius: 16px;
+  transition:
+    color var(--motion, 210ms) var(--curve),
+    background-color var(--motion, 210ms) var(--curve),
+    transform 120ms var(--curve);
+}
+
+body #root .shell.gymbay .rail > button:hover {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+/* Active tab: refined Obsidian pill (Light) / Luminous Carbon pill (Dark) */
+body #root .shell.gymbay .rail > button[aria-current="page"] {
+  color: var(--accent) !important;
+  background: transparent;
+}
+
+body #root .shell.gymbay .rail > button[aria-current="page"] svg {
+  color: var(--accent) !important;
+}
+
+body #root .shell.gymbay .rail .nav-marker {
+  background: #181c14;
+  border-radius: 16px;
+  box-shadow: none !important;
+}
+
+:root[data-scheme="dark"] body #root .shell.gymbay .rail .nav-marker {
+  background: #232a1d;
+  box-shadow: inset 0 0 0 1px rgba(184, 255, 56, 0.24) !important;
+}
+
+/* Signature central Routine action pill (echoes reference's electric lime + button) */
+body #root .shell.gymbay .rail > button.routine {
+  background: var(--solid) !important;
+  color: var(--on-solid) !important;
+  border-radius: 999px;
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--solid) 72%, transparent) !important;
+}
+
+body #root .shell.gymbay .rail > button.routine svg {
+  color: var(--on-solid) !important;
+}
+
+body #root .shell.gymbay .rail > button.routine:hover {
+  background: color-mix(in srgb, var(--solid) 90%, var(--ink)) !important;
+  color: var(--on-solid) !important;
+}
+
+body #root .shell.gymbay .rail > button.routine .nav-marker {
+  border-radius: 999px;
+  background: #181c14;
+}
+
+body #root .shell.gymbay .rail > button.routine[data-selected="true"],
+body #root .shell.gymbay .rail > button.routine[data-selected="true"] svg {
+  color: var(--accent) !important;
+}
+
+body #root .shell.gymbay .rail .flyout {
+  background: var(--surface);
+  box-shadow: 0 20px 48px -12px rgba(18, 21, 15, 0.24),
+    inset 0 0 0 1px var(--line-soft) !important;
+}
+
+body #root .shell.gymbay .rail .flyout button:not([aria-current]) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-radius: 16px;
+  box-shadow: none !important;
+}
+
+body #root .shell.gymbay .rail .flyout button:not([aria-current]):hover {
+  background: var(--tint);
+}
+
+@media (max-width: 899px) and (min-height: 541px) {
+  body #root .shell.gymbay .rail {
+    border-radius: 26px 26px 0 0;
+    padding-top: 8px;
+  }
+  body #root .shell.gymbay .rail > button.routine {
+    max-width: 52px;
+    min-width: 48px;
+    height: 48px;
+    margin: auto 4px;
+    flex: 0 0 48px !important;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 541px) {
+  body #root .shell.gymbay .rail {
+    border-radius: 26px;
+    padding: 10px;
+  }
+  body #root .shell.gymbay .rail > button.routine {
+    width: 52px;
+    height: 52px;
+    margin-inline: auto;
+  }
+}
+
+/* ============================================================================
+   4. Signature Obsidian Workout Hero Card (.session)
+   Directly inspired by the reference's dark "Today's Activities" obsidian card
+   ============================================================================ */
+body #root .shell.gymbay .session {
+  background:
+    radial-gradient(
+      circle at 92% 10%,
+      color-mix(in srgb, var(--accent) 22%, transparent) 0%,
+      transparent 54%
+    ),
+    linear-gradient(150deg, var(--hero-bg-start) 0%, var(--hero-bg-mid) 56%, var(--hero-bg-end) 100%);
+  color: var(--hero-ink);
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow:
+    0 18px 40px -18px rgba(18, 21, 15, 0.42),
+    inset 0 0 0 1px var(--hero-border) !important;
+}
+
+body #root .shell.gymbay .session .session-art {
+  color: var(--accent);
+}
+
+body #root .shell.gymbay .session .session-art svg {
+  opacity: 0.16;
+}
+
+body #root .shell.gymbay .session .eyebrow {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+body #root .shell.gymbay .session h1 {
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin-top: 8px;
+}
+
+body #root .shell.gymbay .session > p {
+  color: var(--hero-muted);
+  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+body #root .shell.gymbay .session .plans > summary {
+  background: var(--hero-pill-bg);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+}
+
+body #root .shell.gymbay .session .plans > summary:hover {
+  background: var(--hero-pill-hover);
+}
+
+body #root .shell.gymbay .session .plans > .bay-card {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 20px;
+}
+
+body #root .shell.gymbay .session .plans button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 750;
+}
+
+body #root .shell.gymbay .session .session-cta {
+  background: var(--solid);
+  color: var(--on-solid);
+  border-radius: 999px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  min-height: 50px;
+  margin-top: 14px;
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--solid) 75%, transparent) !important;
+}
+
+body #root .shell.gymbay .session .session-cta:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--solid) 90%, #ffffff);
+  color: var(--on-solid);
+}
+
+body #root .shell.gymbay .session[data-finished="true"] {
+  box-shadow:
+    0 18px 40px -18px rgba(18, 21, 15, 0.36),
+    inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent) !important;
+}
+
+/* ============================================================================
+   5. Weekly Focus & Reference-Style Vertical 7-Day Strip (.gb-focus, .gb-week)
+   ============================================================================ */
+body #root .shell.gymbay .gb-focus {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  gap: 16px;
+}
+
+body #root .shell.gymbay .gb-focus .focus-ring svg circle:first-child {
+  stroke: var(--surface-subtle);
+}
+
+body #root .shell.gymbay .gb-focus .focus-ring svg circle:last-child {
+  stroke: var(--accent);
+}
+
+body #root .shell.gymbay .gb-focus .gb-score strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+body #root .shell.gymbay .gb-focus .focus-title h2 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+body #root .shell.gymbay .gb-focus .focus-title p {
+  color: var(--muted-ink);
+  font-weight: 500;
+}
+
+/* Vertical Pill Day Strip inspired by the reference's "Daily Plan" week bar */
+body #root .shell.gymbay .gb-week > div:first-of-type {
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  gap: 4px;
+}
+
+body #root .shell.gymbay .gb-week button {
+  min-width: 0;
+  border-radius: 999px;
+  padding: 7px 2px;
+  gap: 6px;
+  min-height: 60px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted-ink);
+  background: transparent;
+  transition:
+    background-color var(--motion, 210ms) var(--curve),
+    color var(--motion, 210ms) var(--curve),
+    transform 120ms var(--curve);
+}
+
+@media (max-width: 420px) {
+  body #root .shell.gymbay .gb-focus {
+    padding: 14px 10px;
+    gap: 12px;
+  }
+  body #root .shell.gymbay .gb-week > div:first-of-type {
+    gap: 2px;
+  }
+  body #root .shell.gymbay .gb-week button {
+    min-width: 0;
+    min-height: 54px;
+    padding: 6px 0;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 339px) {
+  body #root .shell.gymbay .gb-week > div:first-of-type {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    row-gap: 6px;
+  }
+}
+
+body #root .shell.gymbay .gb-week button:not(:disabled):hover {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+body #root .shell.gymbay .gb-week button span {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 0.85rem;
+  box-shadow: none !important;
+  width: 28px;
+  height: 28px;
+}
+
+body #root .shell.gymbay .gb-week button[data-qualified="true"] span {
+  background: color-mix(in srgb, var(--solid) 24%, var(--surface-subtle));
+  color: var(--ink);
+}
+
+body #root .shell.gymbay .gb-week button svg {
+  background: var(--solid);
+  color: var(--on-solid);
+  padding: 5px;
+}
+
+/* Highlight Today & Selected Day as the signature vertical Electric Lime pill */
+body #root .shell.gymbay .gb-week button[data-today="true"],
+body #root .shell.gymbay .gb-week button[aria-expanded="true"] {
+  background: var(--solid);
+  color: var(--on-solid);
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--solid) 80%, transparent) !important;
+}
+
+body #root .shell.gymbay .gb-week button[data-today="true"] span,
+body #root .shell.gymbay .gb-week button[aria-expanded="true"] span {
+  background: transparent;
+  color: var(--on-solid);
+  font-weight: 850;
+  box-shadow: none !important;
+}
+
+body #root .shell.gymbay .gb-week button[data-today="true"] svg,
+body #root .shell.gymbay .gb-week button[aria-expanded="true"] svg {
+  background: rgba(17, 22, 11, 0.14);
+  color: var(--on-solid);
+}
+
+body #root .shell.gymbay .gb-week footer {
+  background: var(--surface-subtle);
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  gap: 8px 14px;
+}
+
+body #root .shell.gymbay .gb-week footer [data-ok="true"] {
+  color: var(--brand);
+}
+
+/* ============================================================================
+   6. Clean Today Habit Panel (.today-panel, .day-cards, .energy-embedded)
+   ============================================================================ */
+body #root .shell.gymbay .today-panel {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 8px 16px;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button {
+  padding: 13px 6px;
+  border-radius: 14px;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+/* Calm tinted circular icon badges instead of loud saturated squares */
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button i {
+  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="agua"] i {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0284c7;
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="agua"] i {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="macros"] i {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-subtle));
+  color: var(--brand);
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="sono"] i {
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="sono"] i {
+  background: rgba(167, 139, 250, 0.16);
+  color: #c4b5fd;
+}
+
+body #root .shell.gymbay .today-panel .energy-row-embedded .energy-icon {
+  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  background: rgba(249, 115, 22, 0.14);
+  color: #c2410c;
+}
+:root[data-scheme="dark"] body #root .shell.gymbay .today-panel .energy-row-embedded .energy-icon {
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
+}
+
+/* Thin minimalist progress tracks (3-4px like reference) */
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button > .habit-progress {
+  height: 4px;
+  background: var(--surface-subtle);
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="agua"] > .habit-progress > div {
+  background: #0ea5e9;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="macros"] > .habit-progress > div {
+  background: var(--accent);
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button[data-habit="sono"] > .habit-progress > div {
+  background: #8b5cf6;
+}
+
+/* ============================================================================
+   7. Minimalist Exercise Cards (.exercise) — Inspired by "Daily Plan" cards
+   Clean porcelain surface, calm badge, linear lime progress bar, low clutter
+   ============================================================================ */
+body #root .shell.gymbay .hoje-exercises-title {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  padding-inline: 2px;
+}
+
+body #root .shell.gymbay .exercise-list {
+  gap: 12px;
+}
+
+body #root .shell.gymbay .exercise {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 16px 18px 10px;
+}
+
+body #root .shell.gymbay .exercise-row {
+  gap: 12px;
+}
+
+body #root .shell.gymbay .sequence {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font: 800 0.875rem var(--font-display);
+  box-shadow: none !important;
+}
+
+body #root .shell.gymbay .exercise[data-completed="true"] .sequence {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+body #root .shell.gymbay .exercise-row h3 {
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+body #root .shell.gymbay .exercise-row p {
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+  margin-top: 2px;
+  font-weight: 500;
+}
+
+body #root .shell.gymbay .exercise-row .bay-btn {
+  padding-inline: 16px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  border-radius: 999px;
+}
+
+/* Thin linear set-progress bar inside each exercise card */
+body #root .shell.gymbay .exercise-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+body #root .shell.gymbay .exercise-progress-track {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+body #root .shell.gymbay .exercise-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--time-data, 220ms) var(--curve);
+}
+
+body #root .shell.gymbay .exercise-progress-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Clean softened status chips (replaces heavy comic border-2 border-[#111318]) */
+body #root .shell.gymbay .exercise-progression-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning-line) 42%, transparent) !important;
+}
+
+body #root .shell.gymbay .exercise-logged-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--tint);
+  color: var(--ink);
+  box-shadow: none !important;
+}
+
+body #root .shell.gymbay .exercise-tools summary {
+  color: var(--muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  min-height: 44px;
+  padding-top: 2px;
+  box-shadow: inset 0 1px 0 var(--line-soft);
+  margin-top: 6px;
+}
+
+body #root .shell.gymbay .exercise-tools summary:hover {
+  color: var(--ink);
+}
+
+/* ============================================================================
+   8. Harmonized Cards, Inputs, Metrics, Corpo, History & Dialogs
+   ============================================================================ */
+body #root :is(.bay-card, .history-card, .metrics-card, .preferences section, .fields) {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-card);
+}
+
+body #root :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea, .bay-input, .gb-trigger) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-radius: var(--radius-control);
+}
+
+body #root :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea, .bay-input):focus {
+  background: var(--surface);
+}
+
+body #root .metrics-range {
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+body #root .metrics-range .metrics-period {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+body #root .metrics-chart {
+  background: var(--surface-subtle);
+  border-radius: 16px;
+}
+
+body #root .metrics-chart .metrics-bar:not(.metrics-bar-missing) {
+  background: var(--accent);
+  border-radius: 999px 999px 4px 4px;
+}
+
+body #root .metrics-grid .metrics-icon,
+body #root .metrics-body-grid .metrics-icon {
+  background: var(--surface-subtle);
+  color: var(--brand);
+  border-radius: 12px;
+}
+
+body #root .gb-modes {
+  background: var(--surface-subtle);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+body #root .gb-modes i {
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+body #root dialog[open] {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 28px;
+  box-shadow: 0 28px 64px -18px rgba(0, 0, 0, 0.38),
+    inset 0 0 0 1px var(--line-soft) !important;
+}
+
+body #root dialog::backdrop {
+  background: rgba(11, 13, 10, 0.56);
+  backdrop-filter: blur(8px);
+}
+
+/* Global Workout Session Bar */
+body #root .shell.gymbay .workout-session-bar {
+  background: var(--surface);
+  border-radius: 22px;
+  padding: 10px 14px;
+}
+
+body #root .shell.gymbay .workout-session-bar-icon {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-subtle));
+  color: var(--brand);
+  border-radius: 12px;
+}
+
+/* ============================================================================
+   9. STRICT VISUAL DUALITY GUARD: Clinical Studio stays 100% objective
+   ============================================================================ */
+body #root .clinical-studio {
+  background: var(--clinical-bg) !important;
+  color: var(--clinical-ink) !important;
+  border: 1px solid var(--clinical-border) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+body #root .clinical-studio .clinical-btn[aria-pressed="true"] {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}

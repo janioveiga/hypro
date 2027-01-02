@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.28",
+    "code": 131,
+    "description": "Adiciona incrementos por equipamento, calculadora de anilhas, controles de descanso com áudio suave, notificação de cardio, histórico inline com PRs ao vivo, exclusão de séries e correções de execução/HistoryTab"
+  },
+  {
     "version": "3.27",
     "code": 130,
     "description": "Adiciona Plano Alimentar editável, diferenciação real de metas treino vs descanso, templates com categorias e porções, edição inline, rollback atômico de XP, gestão da fila offline e virada automática à meia-noite"

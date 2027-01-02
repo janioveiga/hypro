@@ -293,3 +293,86 @@ export function resolveDailyPlan(
     supplements: metas.suplementacao_diaria,
   };
 }
+
+/**
+ * Resolves a specific prescribed session ID against the exact `dateIso` week deltas
+ * and active temporary override (without shifting `dateIso` to another weekday).
+ */
+export function resolvePrescribedSessionForDate(
+  plan: PlanoAtivo,
+  dateIso: string,
+  sessaoId: string,
+  lastLoadsByExercise: Record<string, number> = {},
+  disabledExerciseIds: Set<string> = new Set()
+): ResolvedSession | null {
+  const metas = plan.mesociclo_ativo.metas_diarias_e_por_serie;
+  const rawSession = metas.sessoes_treino.find((s) => s.sessao_id === sessaoId);
+  if (!rawSession) return null;
+
+  const day = resolveDailyPlan(plan, dateIso, lastLoadsByExercise, disabledExerciseIds);
+  if (day.session?.sessao_id === sessaoId) {
+    return day.session;
+  }
+
+  const ajustes = day.weekMeta?.ajustes_series_por_exercicio ?? {};
+  const ov = day.overrideApplied;
+  const overrideRirRange = ov ? parseRirRange(ov.rir_alvo) : null;
+  const overrideMultiplier =
+    ov && typeof ov.multiplicador_series === 'number' && ov.multiplicador_series > 0
+      ? ov.multiplicador_series
+      : null;
+
+  return {
+    sessao_id: rawSession.sessao_id,
+    nome: rawSession.nome,
+    dia_semana: rawSession.dia_semana,
+    duracao_alvo_min: rawSession.duracao_alvo_min,
+    exercicios: rawSession.exercicios.map((ex) => {
+      const delta = resolveExerciseWeeklyDelta(ajustes, rawSession.sessao_id, ex.exercicio_id);
+      const weekSets = Math.max(0, ex.series_validas_base + delta);
+      const finalSets =
+        overrideMultiplier !== null && weekSets > 0
+          ? Math.max(1, Math.round(weekSets * overrideMultiplier))
+          : weekSets;
+      const lastLoad =
+        typeof lastLoadsByExercise[ex.exercicio_id] === 'number' &&
+        lastLoadsByExercise[ex.exercicio_id] > 0
+          ? lastLoadsByExercise[ex.exercicio_id]
+          : null;
+      const aquecimento_resolvido: ResolvedWarmupSet[] = ex.series_aquecimento_sugeridas.map(
+        (w) => ({
+          ...w,
+          carga_sugerida_kg:
+            lastLoad !== null ? roundToHalfKg((lastLoad * w.pct_carga_trabalho) / 100) : null,
+        })
+      );
+      return {
+        ...ex,
+        ...(ex.series_personalizadas && {
+          series_personalizadas: ex.series_personalizadas.slice(0, finalSets).map((row) => {
+            if (!overrideRirRange) return row;
+            const reserve = Math.min(
+              5,
+              Math.max(overrideRirRange.min, Math.min(overrideRirRange.max, row.rir_alvo))
+            );
+            return {
+              ...row,
+              rir_alvo: reserve,
+              tipo_serie:
+                row.tipo_serie === 'ate_falha' && reserve > 0
+                  ? ('trabalho' as const)
+                  : row.tipo_serie,
+            };
+          }),
+        }),
+        series_alvo: finalSets,
+        delta_semanal: delta,
+        rir_alvo_min: overrideRirRange ? overrideRirRange.min : ex.rir_alvo_min,
+        rir_alvo_max: overrideRirRange ? overrideRirRange.max : ex.rir_alvo_max,
+        aquecimento_resolvido,
+        ultima_carga_kg: lastLoad,
+        isDisabled: disabledExerciseIds.has(ex.exercicio_id),
+      };
+    }),
+  };
+}

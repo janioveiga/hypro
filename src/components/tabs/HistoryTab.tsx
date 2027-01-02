@@ -21,10 +21,10 @@ const duration = (seconds: number | null) => seconds === null ? 'Sem registro'
 const calories = (value: number | null) => value === null ? 'Sem estimativa'
   : `${Math.round(value)} calorias estimadas`;
 
-function NumericField({ name, label, value, max, min = 0, step = 'any' }: {
-  name: string; label: string; value: number | null; max?: number; min?: number; step?: number | 'any';
+function NumericField({ name, label, value, max, min = 0, step = 'any', optional = false }: {
+  name: string; label: string; value: number | null; max?: number; min?: number; step?: number | 'any'; optional?: boolean;
 }) {
-  return <label>{label}<input name={name} type="number" min={min} max={max} step={step} defaultValue={value ?? ''} required={value !== null} /></label>;
+  return <label>{label}<input name={name} type="number" min={min} max={max} step={step} defaultValue={value ?? ''} required={!optional} /></label>;
 }
 
 function Choice({ name, label, value, options }: {
@@ -42,15 +42,15 @@ import { setRatings, type SetRating, setLabels as setLabel } from '@/core/types/
 function fieldsFor(edit: HistoryEdit) {
   switch (edit.kind) {
     case 'workout':
-      return <NumericField name="duration" label="Duração em minutos" value={edit.record.tempo_total_treino_min} />;
+      return <NumericField name="duration" label="Duração em minutos" value={edit.record.tempo_total_treino_min} optional />;
     case 'set':
       return <>
-        <NumericField name="load" label="Carga em quilogramas" value={edit.record.carga_kg} />
-        <NumericField name="reps" label="Repetições feitas" value={edit.record.reps_feitas} step={1} />
-        <NumericField name="reserve" label="Repetições em reserva" value={edit.record.rir_real} step={1} />
-        <NumericField name="execution" label="Execução em segundos" value={edit.record.tempo_execucao_serie_seg} step={1} />
-        <NumericField name="rest" label="Descanso em segundos" value={edit.record.descanso_real_seg} step={1} />
-        <NumericField name="pain" label="Dor de 0 a 10" value={edit.record.dor_0_10} max={10} step={1} />
+        <NumericField name="load" label="Carga em quilogramas" value={edit.record.carga_kg} optional />
+        <NumericField name="reps" label="Repetições feitas" value={edit.record.reps_feitas} step={1} optional />
+        <NumericField name="reserve" label="Repetições em reserva" value={edit.record.rir_real} step={1} optional />
+        <NumericField name="execution" label="Execução em segundos" value={edit.record.tempo_execucao_serie_seg} step={1} optional />
+        <NumericField name="rest" label="Descanso em segundos" value={edit.record.descanso_real_seg} step={1} optional />
+        <NumericField name="pain" label="Dor de 0 a 10" value={edit.record.dor_0_10} max={10} step={1} optional />
         <Choice name="range" label="Amplitude de movimento" value={edit.record.amplitude_rom ?? ''} options={[
           ['', 'Sem registro'], ['completa', 'Completa'], ['parcial', 'Parcial'], ['comprometida', 'Comprometida'],
         ]} />
@@ -85,9 +85,9 @@ function fieldsFor(edit: HistoryEdit) {
       </>;
     case 'checkin':
       return <>
-        <NumericField name="fatigue" label="Fadiga de 1 a 5" value={edit.record.fadiga_1_5} min={1} max={5} step={1} />
-        <NumericField name="weight" label="Peso em quilogramas" value={edit.record.peso_jejum_kg} min={1} />
-        <NumericField name="waist" label="Cintura em centímetros" value={edit.record.cintura_cm} min={1} />
+        <NumericField name="fatigue" label="Fadiga de 1 a 5" value={edit.record.fadiga_1_5} min={1} max={5} step={1} optional />
+        <NumericField name="weight" label="Peso em quilogramas" value={edit.record.peso_jejum_kg} min={1} optional />
+        <NumericField name="waist" label="Cintura em centímetros" value={edit.record.cintura_cm} min={1} optional />
         <Choice name="creatine" label="Creatina" value={String(edit.record.creatina_tomada ?? '')} options={[
           ['', 'Sem registro'], ['true', 'Tomada'], ['false', 'Não tomada'],
         ]} />
@@ -223,6 +223,23 @@ export default function HistoryTab() {
     }
   }
 
+  const workoutTitlesByVersion = useMemo(() => {
+    const byVersion = new Map<number, Map<string, string>>();
+    for (const pv of planVersions) {
+      try {
+        const plan = JSON.parse(pv.plan_json) as PlanoAtivo;
+        const sessions = new Map<string, string>();
+        for (const s of plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino) {
+          sessions.set(s.sessao_id, s.nome);
+        }
+        byVersion.set(pv.version, sessions);
+      } catch {
+        // Ignore corrupt historical plan_json entries
+      }
+    }
+    return byVersion;
+  }, [planVersions]);
+
   return (
     <div className="history-tab">
       <header className="library-entry"><h1 className="font-display"><CalendarDays size={24} /> Histórico</h1><LibraryButton /></header>
@@ -263,8 +280,7 @@ export default function HistoryTab() {
         <section key={date} className="history-day">
           <h2>{date === todayIso ? 'Hoje · ' : ''}{dateFormat.format(new Date(date))}</h2>
           {workoutsByDay.get(date)?.map(({ session, executions, sets, timing, summary, calories: kcal }) => {
-            const version = planVersions.find(({ version }) => version === session.plan_version);
-            const planTitle = version ? readWorkoutTitle(version.plan_json, session.sessao_id) : null;
+            const planTitle = workoutTitlesByVersion.get(session.plan_version)?.get(session.sessao_id) ?? null;
             return (
               <article className="history-card" key={session.id}>
                 <div className="history-heading">
@@ -328,13 +344,4 @@ export default function HistoryTab() {
 
 function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className="history-edit" aria-label={label} onClick={onClick}><Pencil size={16} aria-hidden="true" /></button>;
-}
-
-function readWorkoutTitle(planJson: string, id: string) {
-  try {
-    const plan = JSON.parse(planJson) as PlanoAtivo;
-    return plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.find((session) => session.sessao_id === id)?.nome ?? null;
-  } catch {
-    return null;
-  }
 }

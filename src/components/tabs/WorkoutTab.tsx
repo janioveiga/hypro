@@ -508,6 +508,15 @@ export const WorkoutTab: React.FC = () => {
                   aria-pressed={(selectedSessionId ?? effectiveSession?.sessao_id) === s.sessao_id}
                   onClick={(e) => {
                     e.currentTarget.closest('details')?.removeAttribute('open');
+                    if (
+                      activeWorkoutSession?.status === 'in_progress' &&
+                      activeWorkoutSession.sessao_id !== s.sessao_id
+                    ) {
+                      const confirmed = window.confirm(
+                        'Você tem um treino em andamento. Deseja alternar de sessão agora? Seu progresso atual permanecerá salvo e poderá ser retomado ao voltar.'
+                      );
+                      if (!confirmed) return;
+                    }
                     selectSessionForToday(s.sessao_id);
                   }}
                 >
@@ -763,7 +772,7 @@ export const WorkoutTab: React.FC = () => {
                       Concluído sem verificar as séries. Você ganhou 10 pontos.
                     </div>
                   )}
-                  {!isDirectDone && completedWorkingCount > 0 && (!done || completedWorkingCount !== prescribed.series_alvo) && (
+                  {completedWorkingCount > 0 && (!done || completedWorkingCount !== prescribed.series_alvo) && (
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-[#D1FAE5] border border-[#111318] text-[#064E3B]">
                       <Sparkles className="w-3.5 h-3.5" />
                       {completedWorkingCount}/{prescribed.series_alvo} séries registradas
@@ -826,7 +835,7 @@ export const WorkoutTab: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        disabled={isDisabled || Boolean(exec?.encerramento)}
+                        disabled={done || isDisabled || Boolean(exec?.encerramento)}
                         onClick={() => handleDirectComplete(prescribed, exec)}
                         className="bay-btn bay-btn-soft text-xs"
                       >
@@ -837,7 +846,7 @@ export const WorkoutTab: React.FC = () => {
                       <button
                         type="button"
                         disabled={
-                          isDisabled || Boolean(exec?.encerramento) || loggedForThis.some((s) => s.status_serie !== 'pulada')
+                          done || isDisabled || Boolean(exec?.encerramento) || loggedForThis.some((s) => s.status_serie !== 'pulada')
                         }
                         onClick={() => handleOpenSwap(prescribed, exec)}
                         className="bay-btn bay-btn-soft text-xs"

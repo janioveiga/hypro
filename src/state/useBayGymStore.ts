@@ -40,6 +40,7 @@ import {
   computeWorkoutXp,
   evaluatePainGate,
   resolveDailyPlan,
+  resolvePrescribedSessionForDate,
   upgradeV1ToV1_1,
   validatePlanoAtivo,
   type PainGateAdvisory,
@@ -77,7 +78,7 @@ import type {
   UserProfile,
   WorkoutSessionLog,
 } from '@/core/types/logs';
-import type { DailyNutritionTarget, DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
+import type { DailyNutritionTarget, PlanoAtivo } from '@/core/types/protocol';
 
 export { getTodayIsoLocal };
 
@@ -250,6 +251,65 @@ export async function cancelRestEndNotification(): Promise<void> {
   }
 }
 
+const CARDIO_NOTIFICATION_ID = 42002;
+
+export async function scheduleCardioEndNotification(
+  delaySec: number,
+  modalidade: string
+): Promise<void> {
+  if (delaySec <= 0) return;
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') {
+      const req = await LocalNotifications.requestPermissions();
+      if (req.display !== 'granted') return;
+    }
+    if (!restChannelReady && Capacitor.getPlatform() === 'android') {
+      try {
+        await LocalNotifications.createChannel({
+          id: REST_NOTIFICATION_CHANNEL_ID,
+          name: 'Descanso e cronômetros',
+          description: 'Avisos ao concluir o descanso entre séries ou a meta de cardio',
+          importance: 4,
+          vibration: true,
+        });
+        restChannelReady = true;
+      } catch {
+        // retry on next schedule
+      }
+    }
+    await LocalNotifications.cancel({ notifications: [{ id: CARDIO_NOTIFICATION_ID }] });
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: CARDIO_NOTIFICATION_ID,
+          channelId: REST_NOTIFICATION_CHANNEL_ID,
+          title: 'GymBay — Meta de cardio concluída!',
+          body: `Seu tempo alvo de ${modalidade} chegou ao fim.`,
+          schedule: {
+            at: new Date(Date.now() + delaySec * 1000),
+            allowWhileIdle: true,
+          },
+          extra: { kind: 'cardio' },
+          smallIcon: 'ic_stat_gymbay',
+        },
+      ],
+    });
+  } catch {
+    // safe no-op
+  }
+}
+
+export async function cancelCardioEndNotification(): Promise<void> {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    await LocalNotifications.cancel({ notifications: [{ id: CARDIO_NOTIFICATION_ID }] });
+  } catch {
+    // safe no-op
+  }
+}
+
 export type OnboardingProfileInput = Omit<
   UserProfile,
   'id' | 'modelo_agente_protocolo' | 'modelo_assistente_rapido' | 'created_at' | 'updated_at'
@@ -282,45 +342,7 @@ function resolveSessionById(
   lastLoads: Record<string, number>,
   disabledIds: Set<string>
 ): ResolvedSession | null {
-  const targetSession = plan.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino.find(
-    (s) => s.sessao_id === sessaoId
-  );
-  if (!targetSession) return null;
-
-  // Reuse resolveDailyPlan by finding any date matching targetSession.dia_semana within the same week
-  const dayOrder: DayOfWeek[] = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
-  const currentDayIdx = new Date(`${dateIso.slice(0, 10)}T12:00:00Z`).getUTCDay();
-  const targetDayIdx = dayOrder.indexOf(targetSession.dia_semana);
-  const offset = targetDayIdx >= 0 ? targetDayIdx - currentDayIdx : 0;
-  const matchedDateIso = addDaysIso(dateIso, offset);
-
-  const resolved = resolveDailyPlan(plan, matchedDateIso, lastLoads, disabledIds);
-  if (resolved.session && resolved.session.sessao_id === sessaoId) {
-    return resolved.session;
-  }
-
-  // Fallback direct mapping if multiple sessions share or differ from schedule slot
-  return {
-    sessao_id: targetSession.sessao_id,
-    nome: targetSession.nome,
-    dia_semana: targetSession.dia_semana,
-    duracao_alvo_min: targetSession.duracao_alvo_min,
-    exercicios: targetSession.exercicios.map((ex) => {
-      const lastLoad = lastLoads[ex.exercicio_id] ?? null;
-      return {
-        ...ex,
-        series_alvo: ex.series_validas_base,
-        delta_semanal: 0,
-        aquecimento_resolvido: ex.series_aquecimento_sugeridas.map((w) => ({
-          ...w,
-          carga_sugerida_kg:
-            lastLoad !== null ? Math.round(((lastLoad * w.pct_carga_trabalho) / 100) * 2) / 2 : null,
-        })),
-        ultima_carga_kg: lastLoad,
-        isDisabled: disabledIds.has(ex.exercicio_id),
-      };
-    }),
-  };
+  return resolvePrescribedSessionForDate(plan, dateIso, sessaoId, lastLoads, disabledIds);
 }
 
 function computeDerived(params: {
@@ -536,10 +558,12 @@ export interface BayGymState {
     exerciseName: string
   ) => Promise<ActiveTimerSnapshot>;
   clearActiveTimer: () => Promise<void>;
+  adjustActiveRestTimer: (deltaSec: number) => Promise<ActiveTimerSnapshot | null>;
   logSet: (
     setLog: SetLog,
     target: { rirMin: number; rirMax: number; restSeg: number }
   ) => Promise<void>;
+  deleteSetLog: (setId: string) => Promise<void>;
   startWorkoutSession: (sessaoIdOverride?: string) => Promise<WorkoutSessionLog | null>;
   toggleWorkoutPause: () => Promise<WorkoutSessionLog | null>;
   finishWorkoutSession: () => Promise<void>;
@@ -1371,6 +1395,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const state = get();
     const target = state.exerciseExecutions.find((e) => e.id === executionId);
     if (!target || target.encerramento) return;
+    const parentSession = state.workoutSessions.find((ws) => ws.id === target.session_id);
+    if (parentSession?.status === 'completed') return;
 
     const updated: ExerciseExecutionLog = {
       ...target,
@@ -1380,35 +1406,50 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const repo = getRepo();
     await repo.saveExerciseExecution(updated);
 
-    set({
-      exerciseExecutions: state.exerciseExecutions.map((e) =>
+    if (
+      updated.concluido_direto &&
+      state.activeTimer &&
+      state.activeTimer.kind !== 'cardio' &&
+      state.activeTimer.ref_id.startsWith(`${executionId}:`)
+    ) {
+      await get().clearActiveTimer();
+    }
+
+    set((latest) => ({
+      exerciseExecutions: latest.exerciseExecutions.map((e) =>
         e.id === executionId ? updated : e
       ),
-    });
+    }));
 
     if (updated.concluido_direto) {
-      const xpRes = computeWorkoutXp({
-        exercises: [
-          {
-            exercicio_id: updated.exercicio_id,
-            concluido_direto: true,
-            sets: [],
-            target: {
-              rirMin: updated.prescribed_rir_min,
-              rirMax: updated.prescribed_rir_max,
-              restSeg: updated.prescribed_rest_seg,
-            },
-          },
-        ],
-      });
-      await get().awardXp(
-        'treino',
-        xpRes.totalXp,
-        `Concluído direto: ${getCatalogExercise(updated.exercicio_id)?.nome ?? updated.exercicio_id}`,
-        false,
-        undefined,
-        { sessionId: updated.session_id }
+      const exLabel = `Concluído direto: ${getCatalogExercise(updated.exercicio_id)?.nome ?? updated.exercicio_id}`;
+      const alreadyAwarded = get().gamificationEvents.some(
+        (ev) => ev.session_id === updated.session_id && ev.label === exLabel
       );
+      if (!alreadyAwarded) {
+        const xpRes = computeWorkoutXp({
+          exercises: [
+            {
+              exercicio_id: updated.exercicio_id,
+              concluido_direto: true,
+              sets: [],
+              target: {
+                rirMin: updated.prescribed_rir_min,
+                rirMax: updated.prescribed_rir_max,
+                restSeg: updated.prescribed_rest_seg,
+              },
+            },
+          ],
+        });
+        await get().awardXp(
+          'treino',
+          xpRes.totalXp,
+          exLabel,
+          false,
+          undefined,
+          { sessionId: updated.session_id }
+        );
+      }
       await triggerBayHaptic('light');
     }
   },
@@ -1566,17 +1607,95 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   clearActiveTimer: async () => {
-    await cancelRestEndNotification();
+    await Promise.all([cancelRestEndNotification(), cancelCardioEndNotification()]);
     await getRepo().clearActiveTimer();
     set({ activeTimer: null });
   },
 
+  adjustActiveRestTimer: async (deltaSec) => {
+    const current = get().activeTimer;
+    if (!current || current.kind !== 'workout_rest') return null;
+    const nextTarget = Math.max(15, current.target_sec + Math.round(deltaSec));
+    const updated: ActiveTimerSnapshot = {
+      ...current,
+      target_sec: nextTarget,
+    };
+    await getRepo().saveActiveTimer(updated);
+    set({ activeTimer: updated });
+
+    const nowIso = new Date().toISOString();
+    const { remainingSec } = computeElapsedTimerSec(updated, nowIso);
+    if (remainingSec > 0 && !updated.paused_at) {
+      const execId = updated.ref_id.split(':')[0];
+      const exec = get().exerciseExecutions.find((e) => e.id === execId);
+      const exId = exec?.substituted_exercicio_id ?? exec?.exercicio_id ?? '';
+      const exName = getCatalogExercise(exId)?.nome ?? 'próxima série';
+      await scheduleRestEndNotification(remainingSec, exName);
+    } else {
+      await cancelRestEndNotification();
+    }
+    await triggerBayHaptic('light');
+    return updated;
+  },
+
+  deleteSetLog: async (setId) => {
+    const state = get();
+    const existing = state.setLogs.find((s) => s.id === setId);
+    if (!existing) return;
+    const exec = state.exerciseExecutions.find((e) => e.id === existing.exercise_execution_id);
+    const parentSession = exec
+      ? state.workoutSessions.find((ws) => ws.id === exec.session_id)
+      : null;
+    if (parentSession?.status === 'completed') return;
+
+    const repo = getRepo();
+    await repo.deleteSetLog(setId);
+
+    const nextSets = state.setLogs.filter((s) => s.id !== setId);
+    const lastWorkingLoads = computeLastWorkingLoads(
+      state.workoutSessions,
+      state.exerciseExecutions,
+      nextSets
+    );
+    const derived = computeDerived({
+      plan: state.activePlan,
+      todayIso: state.todayIso,
+      lastWorkingLoads,
+      disabledExercises: state.disabledExercises,
+      workoutSessions: state.workoutSessions,
+      exerciseExecutions: state.exerciseExecutions,
+      setLogs: nextSets,
+      recentSleepLogs: state.recentSleepLogs,
+      todayCheckin: state.todayCheckin,
+    });
+
+    set({
+      setLogs: nextSets,
+      lastWorkingLoads,
+      resolvedDay: derived.resolvedDay,
+      painAdvisories: derived.painAdvisories,
+      doubleProgressionReady: derived.doubleProgressionReady,
+      themeMode: derived.themeMode,
+    });
+    await triggerBayHaptic('light');
+  },
+
   logSet: async (setLog, target) => {
+    const initialState = get();
+    const parentExec = initialState.exerciseExecutions.find(
+      (e) => e.id === setLog.exercise_execution_id
+    );
+    const parentSession = parentExec
+      ? initialState.workoutSessions.find((ws) => ws.id === parentExec.session_id)
+      : null;
+    if (parentSession?.status === 'completed') return;
+
     const repo = getRepo();
     await repo.saveSetLog(setLog);
 
     const state = get();
     const existingIdx = state.setLogs.findIndex((s) => s.id === setLog.id);
+    const prevSet = existingIdx >= 0 ? state.setLogs[existingIdx] : null;
     const nextSets =
       existingIdx >= 0
         ? state.setLogs.map((s) => (s.id === setLog.id ? setLog : s))
@@ -1660,6 +1779,28 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         badge,
         { sessionId: exec.session_id }
       );
+    } else if (
+      existingIdx >= 0 &&
+      prevSet &&
+      prevSet.descanso_real_seg === null &&
+      setLog.descanso_real_seg !== null &&
+      setLog.tipo_serie !== 'aquecimento' &&
+      setLog.status_serie !== 'pulada' &&
+      exec &&
+      target.restSeg > 0
+    ) {
+      const restMin = Math.round(target.restSeg * 0.8);
+      const restMax = Math.round(target.restSeg * 1.25);
+      if (setLog.descanso_real_seg >= restMin && setLog.descanso_real_seg <= restMax) {
+        await get().awardXp(
+          'treino',
+          7,
+          `Descanso na faixa prescrita (${setLog.descanso_real_seg}s)`,
+          true,
+          undefined,
+          { sessionId: exec.session_id }
+        );
+      }
     }
   },
 
@@ -1778,6 +1919,35 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         tempo_total_treino_min: elapsedMin,
         status: 'completed',
       };
+
+      const beforeFinish = get();
+      const runningTimer = beforeFinish.activeTimer;
+      if (runningTimer && runningTimer.kind === 'workout_rest') {
+        const sep = runningTimer.ref_id.indexOf(':');
+        if (sep > 0) {
+          const execId = runningTimer.ref_id.slice(0, sep);
+          const setIdx = Number(runningTimer.ref_id.slice(sep + 1));
+          const exec = beforeFinish.exerciseExecutions.find(
+            (row) => row.id === execId && row.session_id === session.id
+          );
+          if (exec && Number.isFinite(setIdx)) {
+            const matchingSet = beforeFinish.setLogs.find(
+              (s) => s.exercise_execution_id === execId && s.set_index === setIdx
+            );
+            if (matchingSet && matchingSet.descanso_real_seg === null) {
+              const elapsedRestSec = computeElapsedTimerSec(runningTimer, finishedAt).elapsedSec;
+              await get().logSet(
+                { ...matchingSet, descanso_real_seg: elapsedRestSec },
+                {
+                  rirMin: matchingSet.meta_individual?.rir_alvo ?? exec.prescribed_rir_min,
+                  rirMax: matchingSet.meta_individual?.rir_alvo ?? exec.prescribed_rir_max,
+                  restSeg: matchingSet.meta_individual?.descanso_seg ?? exec.prescribed_rest_seg,
+                }
+              );
+            }
+          }
+        }
+      }
 
       await repo.saveWorkoutSession(completed);
       const afterSave = get();
@@ -2008,7 +2178,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       accumulated_paused_ms: 0,
       target_sec: Math.max(60, Math.round(targetMin * 60)),
     };
-    return startTimer(timer, get().activeTimer, () => set({ activeTimer: timer }));
+    const started = await startTimer(timer, get().activeTimer, () => set({ activeTimer: timer }));
+    await scheduleCardioEndNotification(started.target_sec, meta?.modalidade ?? 'Cardio');
+    return started;
   },
 
   toggleCardioTimerPause: async () => {
@@ -2031,6 +2203,17 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       };
     }
     await getRepo().saveActiveTimer(updated);
+    if (updated.paused_at) {
+      await cancelCardioEndNotification();
+    } else {
+      const { remainingSec } = computeElapsedTimerSec(updated, nowIso);
+      if (remainingSec > 0) {
+        await scheduleCardioEndNotification(
+          remainingSec,
+          updated.cardio_meta?.modalidade ?? 'Cardio'
+        );
+      }
+    }
     await triggerBayHaptic('light');
     set({ activeTimer: updated });
     return updated;

@@ -501,6 +501,11 @@ export class SqliteHyproRepository implements HyproRepository {
     );
   }
 
+  async deleteSetLog(id: string): Promise<void> {
+    const db = await this.getDb();
+    await db.run('DELETE FROM set_logs WHERE id = ?', [id]);
+  }
+
   async getSetLogsByExecution(executionId: string): Promise<SetLog[]> {
     const db = await this.getDb();
     const res = await db.query(

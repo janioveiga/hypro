@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
 import { motion } from "framer-motion";
 import { accountStorageName } from "@/core/storage/localAccounts";
+import { safeReadJson, safeSetItem } from "@/core/utils/safeStorage";
 const key = accountStorageName("gymbay.appearance.v1");
 const colors = {
   Azul: ["#155cea", "#70b5ff", "#097aff"],
@@ -18,18 +19,19 @@ type Pref = {
   mode: keyof typeof modes;
   movement: Level;
 };
-let pref: Pref = { color: "Azul", mode: "Sistema", movement: "Máximo" };
-try {
-  const p = JSON.parse(localStorage.getItem(key) ?? "null");
-  if (p && Object.hasOwn(colors, p.color) && Object.hasOwn(modes, p.mode))
-    pref = {
+const DEFAULT_PREF: Pref = { color: "Azul", mode: "Sistema", movement: "Máximo" };
+function loadStoredPref(): Pref {
+  const p = safeReadJson<Partial<Pref>>(key);
+  if (p && p.color && Object.hasOwn(colors, p.color) && p.mode && Object.hasOwn(modes, p.mode)) {
+    return {
       color: p.color,
       mode: p.mode,
-      movement: levels.includes(p.movement) ? p.movement : "Máximo",
+      movement: p.movement && levels.includes(p.movement) ? p.movement : "Máximo",
     };
-} catch {
-  /* defaults */
+  }
+  return { ...DEFAULT_PREF };
 }
+let pref: Pref = loadStoredPref();
 const media = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
 function apply() {
   const root = document.documentElement,
@@ -47,7 +49,7 @@ function apply() {
 media?.addEventListener?.("change", apply);
 apply();
 window.addEventListener('gymbay:restore-settings', () => {
-  pref = JSON.parse(localStorage.getItem(key) ?? 'null') ?? { color: 'Azul', mode: 'Sistema', movement: 'Máximo' };
+  pref = loadStoredPref();
   apply();
 });
 export function Appearance() {
@@ -63,12 +65,7 @@ export function Appearance() {
     pref = next;
     apply();
     set(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-      warn(false);
-    } catch {
-      warn(true);
-    }
+    warn(!safeSetItem(key, JSON.stringify(next)));
   }
   return (
     <section className="gb-appearance">

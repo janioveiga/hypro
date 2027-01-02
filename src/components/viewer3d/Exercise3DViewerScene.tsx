@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { getCatalogExercise } from '@/core/catalog/exerciseCatalog';
 import type { MuscleGroup } from '@/core/types/catalog';
+import { MUSCLE_LABELS } from '@/core/utils/muscleLabels';
 import { AnatomicalMuscleMap } from './AnatomicalMuscleMap';
 
 interface Exercise3DViewerProps {
@@ -19,18 +20,6 @@ interface Exercise3DViewerProps {
   cues?: string;
   compact?: boolean;
 }
-
-const MUSCLE_LABELS: Record<MuscleGroup, string> = {
-  peito: 'Peitoral',
-  costas: 'Costas',
-  quadriceps: 'Quadríceps',
-  posterior_coxa: 'Posterior / Glúteos',
-  deltoides: 'Deltoides',
-  triceps: 'Tríceps',
-  biceps: 'Bíceps',
-  panturrilhas: 'Panturrilhas',
-  core: 'Core',
-};
 
 function releaseScene(root: THREE.Object3D) {
   root.traverse(obj => {
@@ -86,9 +75,17 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
   useEffect(() => { if (isPlaying) wake.current?.(); }, [isPlaying]);
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const webglBrokenRef = useRef(false);
 
   useEffect(() => {
-    setFallbackToMap(!resolvedHas3D || !resolvedGlbPath || typeof WebGL2RenderingContext === 'undefined');
+    setFallbackToMap(
+      webglBrokenRef.current ||
+      !resolvedHas3D ||
+      !resolvedGlbPath ||
+      typeof WebGL2RenderingContext === 'undefined'
+    );
   }, [resolvedHas3D, resolvedGlbPath, exercicioId]);
 
   useEffect(() => {
@@ -108,9 +105,17 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
     } catch {
+      webglBrokenRef.current = true;
       setFallbackToMap(true);
       return;
     }
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      webglBrokenRef.current = true;
+      setFallbackToMap(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
@@ -193,7 +198,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
 
         if (gltf.animations && gltf.animations.length > 0) {
           const mixer = new THREE.AnimationMixer(loadedModel);
-          mixer.timeScale = speed;
+          mixer.timeScale = speedRef.current;
           const action = mixer.clipAction(gltf.animations[0]);
           action.setLoop(THREE.LoopRepeat, Infinity);
           action.play();
@@ -241,6 +246,7 @@ const Exercise3DViewer: React.FC<Exercise3DViewerProps> = ({
 
     return () => {
       disposed = true;
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       controls.removeEventListener('change', frames.request);
       frames.dispose();
       resize?.disconnect();

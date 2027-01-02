@@ -1,4 +1,5 @@
 import { keys as settingsKeys } from "@/core/storage/profileSettings";
+import { safeGetItem } from "@/core/utils/safeStorage";
 import { useEffect, useState } from "react";
 import { KeyRound, Eye, EyeOff } from "lucide-react";
 import { Choice } from "./Choice";
@@ -32,7 +33,7 @@ export function AiConnection({
       }))
     );
   const [config, setConfig] = useState(() => {
-    const format = localStorage.getItem(settingsKeys.provider) as Format;
+    const format = safeGetItem(settingsKeys.provider) as Format | null;
     const base = preset(
       format && Object.hasOwn(formats, format) ? format : "gemini",
     );

@@ -83,10 +83,15 @@ const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
       return;
     }
 
-    renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * 2, 3));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      setWebglReady(false);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -383,6 +388,7 @@ const Baymax3DCompanion: React.FC<Baymax3DCompanionProps> = ({
           }
         }
       });
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

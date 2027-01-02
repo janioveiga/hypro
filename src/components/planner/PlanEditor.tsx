@@ -12,6 +12,7 @@ import {
   getManualRestRange,
 } from '@/core/engine/manualPlan';
 import type { UserProfile } from '@/core/types/logs';
+import { getTodayIsoLocal } from '@/core/utils/timeAndId';
 import {
   DAYS_OF_WEEK,
   type DayOfWeek,
@@ -76,7 +77,7 @@ export function PlanEditor({
   onSave: (plan: PlanoAtivo) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(() =>
-    createManualPlanDraft(profile, plan, new Intl.DateTimeFormat('sv-SE').format(new Date()))
+    createManualPlanDraft(profile, plan, getTodayIsoLocal())
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

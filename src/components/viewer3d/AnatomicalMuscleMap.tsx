@@ -1,5 +1,6 @@
 import React from 'react';
 import type { MuscleGroup } from '@/core/types/catalog';
+import { MUSCLE_LABELS } from '@/core/utils/muscleLabels';
 
 interface AnatomicalMuscleMapProps {
   nome: string;
@@ -8,18 +9,6 @@ interface AnatomicalMuscleMapProps {
   cues?: string;
   compact?: boolean;
 }
-
-const MUSCLE_LABELS: Record<MuscleGroup, string> = {
-  peito: 'Peitoral',
-  costas: 'Dorsal / Costas',
-  quadriceps: 'Quadríceps',
-  posterior_coxa: 'Posterior / Glúteos',
-  deltoides: 'Deltoides',
-  triceps: 'Tríceps',
-  biceps: 'Bíceps',
-  panturrilhas: 'Panturrilhas',
-  core: 'Core / Abdômen',
-};
 
 const COLOR_PRIMARY = '#DC2626';
 const COLOR_SYNERGIST = '#F59E0B';

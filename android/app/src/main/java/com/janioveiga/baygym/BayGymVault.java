@@ -27,7 +27,7 @@ public final class BayGymVault extends Plugin {
 
     private String account(PluginCall call) {
         String account = call.getString("account", "default");
-        if (!account.matches("default|[a-f0-9]{32}")) throw new IllegalArgumentException();
+        if (account == null || !account.matches("default|signed_out|[a-f0-9]{32}")) throw new IllegalArgumentException();
         return account;
     }
 
@@ -54,9 +54,16 @@ public final class BayGymVault extends Plugin {
     public synchronized void read(PluginCall call) {
         try {
             String account = account(call);
-            byte[] data = file(account).readFully();
+            AtomicFile source = file(account);
+            byte[] data = source.readFully();
+            SecretKey secret = key(account, false);
+            if (secret == null || data.length <= IV_BYTES) {
+                source.delete();
+                call.resolve(new JSObject());
+                return;
+            }
             Cipher cipher = Cipher.getInstance(MODE);
-            cipher.init(Cipher.DECRYPT_MODE, key(account, false), new GCMParameterSpec(128, data, 0, IV_BYTES));
+            cipher.init(Cipher.DECRYPT_MODE, secret, new GCMParameterSpec(128, data, 0, IV_BYTES));
             byte[] plain = cipher.doFinal(data, IV_BYTES, data.length - IV_BYTES);
             JSObject result = new JSObject();
             result.put("value", new String(plain, StandardCharsets.UTF_8));
@@ -74,10 +81,12 @@ public final class BayGymVault extends Plugin {
         FileOutputStream out = null;
         try {
             String account = account(call);
+            String value = call.getString("value");
+            if (value == null) throw new IllegalArgumentException();
             target = file(account);
             Cipher cipher = Cipher.getInstance(MODE);
             cipher.init(Cipher.ENCRYPT_MODE, key(account, true));
-            byte[] ciphertext = cipher.doFinal(call.getString("value").getBytes(StandardCharsets.UTF_8));
+            byte[] ciphertext = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
             if (cipher.getIV().length != IV_BYTES) throw new IllegalStateException();
             out = target.startWrite();
             out.write(cipher.getIV());

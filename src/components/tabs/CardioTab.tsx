@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { computeElapsedTimerSec } from '@/core/engine/metricsEngine';
 import { resolveDailyPlan } from '@/core/engine/planResolver';
+import { safeGetItem } from '@/core/utils/safeStorage';
+import { formatMmSs, shiftIsoDays } from '@/core/utils/timeAndId';
 import type {
   ActiveTimerSnapshot,
   CardioImpact,
@@ -63,13 +65,6 @@ const ALTERNATIVE_MODALITIES = [
   'Pular corda',
 ];
 
-function formatMmSs(totalSec: number): string {
-  const safe = Math.max(0, Math.floor(totalSec));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
 function normalizeIntensity(raw: string | undefined): CardioIntensity {
   const lower = (raw ?? '').toLowerCase();
   if (lower.includes('alta') || lower.includes('hiit') || lower.includes('z4') || lower.includes('z5')) {
@@ -84,7 +79,7 @@ function normalizeIntensity(raw: string | undefined): CardioIntensity {
 // Version 2.0 used a shared key. Only accept a legacy record for this exact timer.
 function readLegacyMeta(timer: ActiveTimerSnapshot): ActiveCardioMeta | null {
   try {
-    const raw = window.localStorage.getItem(CARDIO_META_STORAGE_KEY);
+    const raw = safeGetItem(CARDIO_META_STORAGE_KEY);
     if (!raw) return null;
     const meta = JSON.parse(raw);
     if (meta?.refId !== timer.ref_id) return null;
@@ -96,10 +91,7 @@ function readLegacyMeta(timer: ActiveTimerSnapshot): ActiveCardioMeta | null {
 }
 
 function getIsoDaysAgo(baseIso: string, daysAgo: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() - daysAgo);
-  return dt.toISOString().slice(0, 10);
+  return shiftIsoDays(baseIso, -daysAgo);
 }
 
 export const CardioTab: React.FC = () => {

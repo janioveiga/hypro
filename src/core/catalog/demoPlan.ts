@@ -1,6 +1,7 @@
 import { getCatalogExercise } from './exerciseCatalog';
 import { resolveExerciseWeeklyDelta } from '@/core/engine/schemaValidator';
 import { CANONICAL_MUSCLE_GROUPS } from '@/core/types/catalog';
+import { shiftIsoDays as addDaysIso } from '@/core/utils/timeAndId';
 import type {
   DayOfWeek,
   PlanoAtivo,
@@ -9,13 +10,6 @@ import type {
   WarmupSetPrescription,
   WeeklyDynamicTarget,
 } from '@/core/types/protocol';
-
-function addDaysIso(baseIso: string, days: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + days);
-  return dt.toISOString().slice(0, 10);
-}
 
 const COMPOUND_WARMUP: WarmupSetPrescription[] = [
   { pct_carga_trabalho: 50, reps: '8', descanso_seg: 60 },

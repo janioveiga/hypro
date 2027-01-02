@@ -164,6 +164,7 @@ export interface HyproRepository {
   getGamificationState(): Promise<GamificationState>;
   saveGamificationState(state: GamificationState): Promise<void>;
   addGamificationEvent(event: GamificationEvent): Promise<void>;
+  saveGamificationAward(state: GamificationState, event: GamificationEvent): Promise<void>;
   getGamificationEvents(): Promise<GamificationEvent[]>;
 
   // 16. Avatar Insights
@@ -175,7 +176,9 @@ export interface HyproRepository {
   getActiveTimer(): Promise<ActiveTimerSnapshot | null>;
   clearActiveTimer(): Promise<void>;
 
-  // Atomic Snapshot Export / Import
+  // Lifecycle & Atomic Snapshot Export / Import
+  getLoadError?(): Error | null;
+  closeConnection?(): Promise<void>;
   exportSnapshot(): Promise<HyproDatabaseSnapshot>;
   replaceAllData(snapshot: HyproDatabaseSnapshot): Promise<void>;
   clearAll(): Promise<void>;

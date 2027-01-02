@@ -2,7 +2,7 @@ import { MonitoringPanel } from './MonitoringPanel';
 import {BackupPanel} from '../BackupPanel';
 import { startSettingsDrag } from './settingsScroll';
 import releases from '@/releases.json';
-import { exitMenu, motionMs } from '@/components/movement';
+import { useModalDialog } from '@/components/useModalDialog';
 import {Appearance} from '@/components/Appearance';
 import {AiConnection} from '@/components/AiConnection';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
@@ -18,8 +18,13 @@ import {
   BayGymAvatarBadge,
 } from '@/components/avatar/BayGymAvatars';
 import { DAYS_OF_WEEK, type DayOfWeek, type DurationPerDayMap } from '@/core/types/protocol';
+import { Capacitor } from '@capacitor/core';
 import { useShallow } from 'zustand/react/shallow';
-import { useBayGymStore } from '@/state/useBayGymStore';
+import {
+  getExactAlarmStatus,
+  openExactAlarmSettings,
+  useBayGymStore,
+} from '@/state/useBayGymStore';
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   segunda: 'Seg',
@@ -86,31 +91,19 @@ export const SettingsDrawer: React.FC = () => {
   const [replanning, setReplanning] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const isAndroidNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  const [exactAlarmStatus, setExactAlarmStatus] = useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('unsupported');
+
+  useModalDialog(dialogRef, settingsOpen, { animated: true });
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (settingsOpen) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute('open', 'true');
-        }
-      }
-    } else if (dialog.open) {
-      if(typeof dialog.animate === 'function' && motionMs() > 0){
-        const exit=exitMenu(dialog)
-        exit.onfinish=()=>dialog.close()
-        return ()=>exit.cancel()
-      }
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    }
-  }, [settingsOpen]);
+    if (!isAndroidNative || !settingsOpen) return;
+    let active = true;
+    void getExactAlarmStatus().then((status) => {
+      if (active) setExactAlarmStatus(status);
+    });
+    return () => { active = false; };
+  }, [isAndroidNative, settingsOpen]);
 
   useEffect(() => {
     if (!userProfile) return;
@@ -411,6 +404,26 @@ export const SettingsDrawer: React.FC = () => {
               </div>
             </section>
           </div>
+
+          {isAndroidNative && (
+            <div className="settings-group" role="region" aria-label="Alarmes Android">
+              <h2 className="settings-group-title">Alarmes exatos de descanso</h2>
+              <section className="bay-card p-4 space-y-2 text-sm">
+                <p>
+                  {exactAlarmStatus === 'granted'
+                    ? 'Ativo: o aviso de descanso dispara no segundo exato mesmo com a tela apagada.'
+                    : 'Ative os alarmes exatos no Android para evitar atrasos no aviso de descanso durante o treino.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void openExactAlarmSettings().then(() => getExactAlarmStatus()).then(setExactAlarmStatus)}
+                  className="bay-btn bay-btn-soft w-full text-xs"
+                >
+                  Configurar no Android
+                </button>
+              </section>
+            </div>
+          )}
 
           <div className="settings-group" role="region" aria-label="Conta e assistente">
             <h2 className="settings-group-title">Conta e assistente</h2>

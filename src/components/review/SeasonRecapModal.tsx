@@ -1,6 +1,6 @@
 import { PlanChanges } from './PlanChanges';
-import { exitMenu, motionMs } from '@/components/movement';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useModalDialog } from '@/components/useModalDialog';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -68,31 +68,8 @@ export const SeasonRecapModal: React.FC = () => {
   const [installing, setInstalling] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (reviewOpen) {
-      setErrorMsg(null);
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute('open', 'true');
-        }
-      }
-    } else if (dialog.open) {
-      if(typeof dialog.animate === 'function' && motionMs() > 0){
-        const exit=exitMenu(dialog)
-        exit.onfinish=()=>dialog.close()
-        return ()=>exit.cancel()
-      }
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    }
-  }, [reviewOpen]);
+  const clearError = useCallback(() => setErrorMsg(null), []);
+  useModalDialog(dialogRef, reviewOpen, { animated: true, onOpen: clearError });
 
   const aggregates = useMemo(() => {
     if (!reviewOpen || !activePlan) return null;

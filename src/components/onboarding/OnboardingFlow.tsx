@@ -4,7 +4,7 @@ import { InitialExport } from './InitialExport';
 import {AiConnection} from '@/components/AiConnection';
 import {Expand} from '@/components/Expand';
 import {Choice} from '@/components/Choice';
-import { useState, lazy, Suspense } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -170,6 +170,16 @@ export function OnboardingFlow() {
     fail('');
     document.documentElement.scrollTop = 0;
   }
+  useEffect(() => {
+    const onBack = (event: Event) => {
+      if (step > (current ? 1 : 0)) {
+        event.preventDefault();
+        jump(step - 1);
+      }
+    };
+    window.addEventListener('baygym:onboarding-back', onBack);
+    return () => window.removeEventListener('baygym:onboarding-back', onBack);
+  }, [step, current]);
   const profile = {
     ...p,
     nome: p.nome.trim() || 'Atleta GymBay',

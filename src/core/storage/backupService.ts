@@ -48,6 +48,7 @@ export interface BackupImportSummary {
   planVersionsCount: number;
   workoutsCount: number;
   daysCount: number;
+  scope: ExportScope;
 }
 
 const FORBIDDEN_SECRET_KEY_REGEX = /(api[_-]?key|gemini[_-]?key|secret)/i;
@@ -125,6 +126,16 @@ export async function exportBackupJson(
     const plan = JSON.parse(row.plan_json);
     if (findForbiddenSecretKey(plan))
       row.plan_json = JSON.stringify(stripSecretKeysDeep(plan));
+    if (typeof row.original_json === "string") {
+      try {
+        const orig = JSON.parse(row.original_json.replace(/^\uFEFF/, ""));
+        if (findForbiddenSecretKey(orig)) {
+          row.original_json = JSON.stringify(stripSecretKeysDeep(orig));
+        }
+      } catch {
+        // Leave non-JSON/corrupt original_json untouched so import reports it cleanly
+      }
+    }
   }
 
   const envelope: HyproBackupEnvelope = {
@@ -180,9 +191,10 @@ function prepareBackupImport(rawJson: string): {
   settings?: PersonalSettings;
   summary: BackupImportSummary;
 } {
+  const cleaned = rawJson.replace(/^\uFEFF/, "");
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawJson);
+    parsed = JSON.parse(cleaned);
   } catch (err) {
     throw new Error(
       `Backup JSON inválido (erro de sintaxe): ${err instanceof Error ? err.message : String(err)}`,
@@ -252,8 +264,18 @@ function prepareBackupImport(rawJson: string): {
     ...rawData,
     plan_versions: rawData.plan_versions.map((pv) => {
       if (pv.original_json !== undefined) {
-        if (typeof pv.original_json !== 'string' || findForbiddenSecretKey(JSON.parse(pv.original_json.replace(/^\uFEFF/, ''))))
+        if (typeof pv.original_json !== 'string') {
+          throw Error('Arquivo original inválido no plano importado.');
+        }
+        let origObj: unknown;
+        try {
+          origObj = JSON.parse(pv.original_json.replace(/^\uFEFF/, ''));
+        } catch {
+          throw Error(`Arquivo original inválido ou corrompido na versão ${String(pv.version)}.`);
+        }
+        if (findForbiddenSecretKey(origObj)) {
           throw Error('Arquivo original inválido ou com credenciais.');
+        }
       }
       let planObj: unknown;
       try {
@@ -306,6 +328,7 @@ function prepareBackupImport(rawJson: string): {
       planVersionsCount: snapshot.plan_versions.length,
       workoutsCount: snapshot.workout_sessions.length,
       daysCount: uniqueDays.size,
+      scope: simple ? "simple" : "complete",
     },
   };
 }

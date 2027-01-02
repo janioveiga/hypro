@@ -1,12 +1,8 @@
 import React, { useId } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { shiftIsoDays } from '@/core/utils/timeAndId';
 
-export function shiftIsoDays(baseIso: string, delta: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return dt.toISOString().slice(0, 10);
-}
+export { shiftIsoDays };
 
 export function formatShortBrDate(iso: string): string {
   const [, m, d] = iso.slice(0, 10).split('-');

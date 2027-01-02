@@ -116,8 +116,22 @@ export class WebHyproRepository implements HyproRepository {
           db.createObjectStore(IDB_STORE_NAME);
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('Falha ao abrir IndexedDB'));
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          this.dbPromise = null;
+        };
+        resolve(db);
+      };
+      request.onerror = () => {
+        this.dbPromise = null;
+        reject(request.error ?? new Error('Falha ao abrir IndexedDB'));
+      };
+      request.onblocked = () => {
+        this.dbPromise = null;
+        reject(new Error('Banco local bloqueado por outra aba. Feche abas antigas e tente novamente.'));
+      };
     });
     return this.dbPromise;
   }
@@ -138,12 +152,30 @@ export class WebHyproRepository implements HyproRepository {
         if (loaded) {
           this.memorySnapshot = { ...createEmptyDatabaseSnapshot(), ...structuredClone(loaded) };
         }
+        this.loadError = null;
       } catch (error) {
-        // Allow read-only fallback, but never overwrite a snapshot that could not be loaded.
+        // Keep loadError visible and clear loadPromise so an explicit retry can re-attempt reading.
         this.loadError = error instanceof Error ? error : new Error('Falha ao carregar o histórico local.');
+        this.loadPromise = null;
       }
     })();
     return this.loadPromise;
+  }
+
+  getLoadError(): Error | null {
+    return this.loadError;
+  }
+
+  async closeConnection(): Promise<void> {
+    if (!this.dbPromise) return;
+    try {
+      const db = await this.dbPromise;
+      db.close();
+    } catch {
+      /* ignore close errors */
+    } finally {
+      this.dbPromise = null;
+    }
   }
 
   private queueWrite(write: () => Promise<void>): Promise<void> {
@@ -169,8 +201,15 @@ export class WebHyproRepository implements HyproRepository {
     });
   }
 
-  private async persist(): Promise<void> {
-    await this.queueWrite(() => this.writeSnapshot(this.memorySnapshot));
+  private async mutateSnapshot(
+    updater: (current: HyproDatabaseSnapshot) => HyproDatabaseSnapshot
+  ): Promise<void> {
+    await this.ensureLoaded();
+    await this.queueWrite(async () => {
+      const next = updater(this.memorySnapshot);
+      await this.writeSnapshot(next);
+      this.memorySnapshot = next;
+    });
   }
 
   async getUserProfile(): Promise<UserProfile | null> {
@@ -235,31 +274,35 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async setActivePlanVersion(versionId: string): Promise<void> {
-    await this.updatePlanVersions((versions) => versions.map((plan) => ({
-      ...plan,
-      is_active: plan.id === versionId,
-    })));
+    await this.updatePlanVersions((versions) => {
+      if (!versions.some((plan) => plan.id === versionId)) {
+        throw new Error('Versão do plano não encontrada.');
+      }
+      return versions.map((plan) => ({
+        ...plan,
+        is_active: plan.id === versionId,
+      }));
+    });
   }
 
   async setExerciseDisabled(exercicioId: string, disabled: boolean, motivo = 'Desativado manualmente pelo usuário'): Promise<void> {
-    await this.ensureLoaded();
-    if (disabled) {
-      const record: DisabledExerciseRecord = {
-        exercicio_id: exercicioId,
-        motivo,
-        disabled_at: new Date().toISOString(),
+    await this.mutateSnapshot((current) => {
+      if (disabled) {
+        const record: DisabledExerciseRecord = {
+          exercicio_id: exercicioId,
+          motivo,
+          disabled_at: new Date().toISOString(),
+        };
+        return {
+          ...current,
+          disabled_exercises: upsertByKey(current.disabled_exercises, record, (d) => d.exercicio_id),
+        };
+      }
+      return {
+        ...current,
+        disabled_exercises: current.disabled_exercises.filter((d) => d.exercicio_id !== exercicioId),
       };
-      this.memorySnapshot.disabled_exercises = upsertByKey(
-        this.memorySnapshot.disabled_exercises,
-        record,
-        (d) => d.exercicio_id
-      );
-    } else {
-      this.memorySnapshot.disabled_exercises = this.memorySnapshot.disabled_exercises.filter(
-        (d) => d.exercicio_id !== exercicioId
-      );
-    }
-    await this.persist();
+    });
   }
 
   async getDisabledExercises(): Promise<DisabledExerciseRecord[]> {
@@ -268,13 +311,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveClinicalFlag(flag: ClinicalFlagRecord): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.clinical_flags = upsertByKey(
-      this.memorySnapshot.clinical_flags,
-      structuredClone(flag),
-      (f) => f.exercicio_id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      clinical_flags: upsertByKey(current.clinical_flags, structuredClone(flag), (f) => f.exercicio_id),
+    }));
   }
 
   async getClinicalFlags(): Promise<ClinicalFlagRecord[]> {
@@ -283,16 +323,16 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveWorkoutSession(session: WorkoutSessionLog, initialExercises?: ExerciseExecutionLog[]): Promise<void> {
-    await this.ensureLoaded();
-    await this.queueWrite(async () => {
-      const current = this.memorySnapshot;
-      const sessions = upsertByKey(current.workout_sessions, structuredClone(session), s => s.id);
-      const exercises = initialExercises
-        ? [...current.exercise_executions, ...structuredClone(initialExercises)]
-        : current.exercise_executions;
-      await this.writeSnapshot({ ...current, workout_sessions: sessions, exercise_executions: exercises });
-      current.workout_sessions = sessions;
-      if (initialExercises) current.exercise_executions = exercises;
+    await this.mutateSnapshot((current) => {
+      const sessions = upsertByKey(current.workout_sessions, structuredClone(session), (s) => s.id);
+      let exercises = current.exercise_executions;
+      if (initialExercises) {
+        exercises = initialExercises.reduce(
+          (acc, row) => upsertByKey(acc, structuredClone(row), (e) => e.id),
+          current.exercise_executions
+        );
+      }
+      return { ...current, workout_sessions: sessions, exercise_executions: exercises };
     });
   }
 
@@ -300,14 +340,12 @@ export class WebHyproRepository implements HyproRepository {
     sessionId: string,
     options?: import('./types').WorkoutSessionDeleteOptions
   ): Promise<void> {
-    await this.ensureLoaded();
-    await this.queueWrite(async () => {
-      const current = this.memorySnapshot;
+    await this.mutateSnapshot((current) => {
       const removedExecIds = new Set(
         current.exercise_executions.filter((e) => e.session_id === sessionId).map((e) => e.id)
       );
       const removedXpIds = new Set(options?.removeGamificationEventIds ?? []);
-      const nextSnapshot: HyproDatabaseSnapshot = {
+      return {
         ...current,
         workout_sessions: current.workout_sessions.filter((s) => s.id !== sessionId),
         exercise_executions: current.exercise_executions.filter((e) => e.session_id !== sessionId),
@@ -323,8 +361,6 @@ export class WebHyproRepository implements HyproRepository {
           ? structuredClone(options.clinicalFlagsToReplace)
           : current.clinical_flags,
       };
-      await this.writeSnapshot(nextSnapshot);
-      this.memorySnapshot = nextSnapshot;
     });
   }
 
@@ -344,27 +380,28 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveExerciseOrder(rows: ExerciseExecutionLog[]) {
-    await this.ensureLoaded();
-    await this.queueWrite(async () => {
-      const byId = new Map(rows.map(row => [row.id, structuredClone(row)]));
-      const next = this.memorySnapshot.exercise_executions.map(row => byId.get(row.id) ?? row);
-      await this.writeSnapshot({...this.memorySnapshot, exercise_executions: next});
-      this.memorySnapshot.exercise_executions = next;
+    await this.mutateSnapshot((current) => {
+      const byId = new Map(rows.map((row) => [row.id, structuredClone(row)]));
+      return {
+        ...current,
+        exercise_executions: current.exercise_executions.map((row) => byId.get(row.id) ?? row),
+      };
     });
   }
 
   async saveExerciseExecution(execution: ExerciseExecutionLog, endTimer?: { rest?: SetLog }): Promise<void> {
-    await this.ensureLoaded();
-    await this.queueWrite(async () => {
-      const current = this.memorySnapshot;
-      const exercises = upsertByKey(current.exercise_executions, structuredClone(execution), e => e.id);
-      const changes = {
+    await this.mutateSnapshot((current) => {
+      const exercises = upsertByKey(current.exercise_executions, structuredClone(execution), (e) => e.id);
+      const validRest =
+        endTimer?.rest && endTimer.rest.exercise_execution_id === execution.id
+          ? endTimer.rest
+          : undefined;
+      return {
+        ...current,
         exercise_executions: exercises,
-        ...(endTimer && { active_timer: null }),
-        ...(endTimer?.rest && { set_logs: upsertByKey(current.set_logs, structuredClone(endTimer.rest), s => s.id) }),
+        ...(endTimer ? { active_timer: null } : {}),
+        ...(validRest ? { set_logs: upsertByKey(current.set_logs, structuredClone(validRest), (s) => s.id) } : {}),
       };
-      await this.writeSnapshot({ ...current, ...changes });
-      Object.assign(current, changes);
     });
   }
 
@@ -383,13 +420,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveSetLog(setLog: SetLog): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.set_logs = upsertByKey(
-      this.memorySnapshot.set_logs,
-      structuredClone(setLog),
-      (s) => s.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      set_logs: upsertByKey(current.set_logs, structuredClone(setLog), (s) => s.id),
+    }));
   }
 
   async getSetLogsByExecution(executionId: string): Promise<SetLog[]> {
@@ -416,13 +450,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveCardioLog(log: CardioLog): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.cardio_logs = upsertByKey(
-      this.memorySnapshot.cardio_logs,
-      structuredClone(log),
-      (c) => c.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      cardio_logs: upsertByKey(current.cardio_logs, structuredClone(log), (c) => c.id),
+    }));
   }
 
   async getCardioLogs(fromDate?: string, toDate?: string): Promise<CardioLog[]> {
@@ -435,19 +466,17 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveMealLog(log: MealLog): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.meal_logs = upsertByKey(
-      this.memorySnapshot.meal_logs,
-      structuredClone(log),
-      (m) => m.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      meal_logs: upsertByKey(current.meal_logs, structuredClone(log), (m) => m.id),
+    }));
   }
 
   async deleteMealLog(id: string): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.meal_logs = this.memorySnapshot.meal_logs.filter((m) => m.id !== id);
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      meal_logs: current.meal_logs.filter((m) => m.id !== id),
+    }));
   }
 
   async getMealLogs(fromDate?: string, toDate?: string): Promise<MealLog[]> {
@@ -455,39 +484,36 @@ export class WebHyproRepository implements HyproRepository {
     return structuredClone(
       this.memorySnapshot.meal_logs
         .filter((m) => matchesDateRange(m.date, fromDate, toDate))
-        .sort((a, b) => a.logged_at.localeCompare(b.logged_at))
+        .sort((a, b) => a.date.slice(0, 10).localeCompare(b.date.slice(0, 10)) || a.logged_at.localeCompare(b.logged_at))
     );
   }
 
   async saveMealFavorite(favorite: MealFavorite): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.meal_favorites = upsertByKey(
-      this.memorySnapshot.meal_favorites,
-      structuredClone(favorite),
-      (f) => f.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      meal_favorites: upsertByKey(current.meal_favorites, structuredClone(favorite), (f) => f.id),
+    }));
   }
 
   async deleteMealFavorite(id: string): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.meal_favorites = this.memorySnapshot.meal_favorites.filter((f) => f.id !== id);
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      meal_favorites: current.meal_favorites.filter((f) => f.id !== id),
+    }));
   }
 
   async getMealFavorites(): Promise<MealFavorite[]> {
     await this.ensureLoaded();
-    return structuredClone(this.memorySnapshot.meal_favorites);
+    return structuredClone(
+      [...this.memorySnapshot.meal_favorites].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    );
   }
 
   async enqueuePendingAiItem(item: PendingAiQueueItem): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.pending_ai_queue = upsertByKey(
-      this.memorySnapshot.pending_ai_queue,
-      structuredClone(item),
-      (q) => q.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      pending_ai_queue: upsertByKey(current.pending_ai_queue, structuredClone(item), (q) => q.id),
+    }));
   }
 
   async updatePendingAiItem(item: PendingAiQueueItem): Promise<void> {
@@ -495,34 +521,31 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async removePendingAiItem(id: string): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.pending_ai_queue = this.memorySnapshot.pending_ai_queue.filter(
-      (q) => q.id !== id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      pending_ai_queue: current.pending_ai_queue.filter((q) => q.id !== id),
+    }));
   }
 
   async getPendingAiQueue(): Promise<PendingAiQueueItem[]> {
     await this.ensureLoaded();
-    return structuredClone(this.memorySnapshot.pending_ai_queue);
+    return structuredClone(
+      [...this.memorySnapshot.pending_ai_queue].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    );
   }
 
   async saveHydrationLog(log: HydrationLog): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.hydration_logs = upsertByKey(
-      this.memorySnapshot.hydration_logs,
-      structuredClone(log),
-      (h) => h.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      hydration_logs: upsertByKey(current.hydration_logs, structuredClone(log), (h) => h.id),
+    }));
   }
 
   async deleteHydrationLog(id: string): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.hydration_logs = this.memorySnapshot.hydration_logs.filter(
-      (h) => h.id !== id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      hydration_logs: current.hydration_logs.filter((h) => h.id !== id),
+    }));
   }
 
   async getHydrationLogs(fromDate?: string, toDate?: string): Promise<HydrationLog[]> {
@@ -530,18 +553,15 @@ export class WebHyproRepository implements HyproRepository {
     return structuredClone(
       this.memorySnapshot.hydration_logs
         .filter((h) => matchesDateRange(h.date, fromDate, toDate))
-        .sort((a, b) => a.logged_at.localeCompare(b.logged_at))
+        .sort((a, b) => a.date.slice(0, 10).localeCompare(b.date.slice(0, 10)) || a.logged_at.localeCompare(b.logged_at))
     );
   }
 
   async saveSleepLog(log: SleepLog): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.sleep_logs = upsertByKey(
-      this.memorySnapshot.sleep_logs,
-      structuredClone(log),
-      (s) => s.date.slice(0, 10)
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      sleep_logs: upsertByKey(current.sleep_logs, structuredClone(log), (s) => s.date.slice(0, 10)),
+    }));
   }
 
   async getSleepLogs(fromDate?: string, toDate?: string): Promise<SleepLog[]> {
@@ -554,13 +574,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveDailyCheckin(log: DailyCheckinLog): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.daily_checkins = upsertByKey(
-      this.memorySnapshot.daily_checkins,
-      structuredClone(log),
-      (c) => c.date.slice(0, 10)
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      daily_checkins: upsertByKey(current.daily_checkins, structuredClone(log), (c) => c.date.slice(0, 10)),
+    }));
   }
 
   async getDailyCheckins(fromDate?: string, toDate?: string): Promise<DailyCheckinLog[]> {
@@ -578,19 +595,25 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveGamificationState(state: GamificationState): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.gamification_state = structuredClone(state);
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      gamification_state: structuredClone(state),
+    }));
   }
 
   async addGamificationEvent(event: GamificationEvent): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.gamification_events = upsertByKey(
-      this.memorySnapshot.gamification_events,
-      structuredClone(event),
-      (e) => e.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      gamification_events: upsertByKey(current.gamification_events, structuredClone(event), (e) => e.id),
+    }));
+  }
+
+  async saveGamificationAward(state: GamificationState, event: GamificationEvent): Promise<void> {
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      gamification_state: structuredClone(state),
+      gamification_events: upsertByKey(current.gamification_events, structuredClone(event), (e) => e.id),
+    }));
   }
 
   async getGamificationEvents(): Promise<GamificationEvent[]> {
@@ -603,13 +626,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveAvatarInsight(insight: AvatarInsight): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot.avatar_insights = upsertByKey(
-      this.memorySnapshot.avatar_insights,
-      structuredClone(insight),
-      (i) => i.id
-    );
-    await this.persist();
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      avatar_insights: upsertByKey(current.avatar_insights, structuredClone(insight), (i) => i.id),
+    }));
   }
 
   async getAvatarInsights(limit?: number): Promise<AvatarInsight[]> {
@@ -621,12 +641,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async saveActiveTimer(timer: ActiveTimerSnapshot): Promise<void> {
-    await this.ensureLoaded();
-    await this.queueWrite(async () => {
-      const active_timer = structuredClone(timer);
-      await this.writeSnapshot({ ...this.memorySnapshot, active_timer });
-      this.memorySnapshot.active_timer = active_timer;
-    });
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      active_timer: structuredClone(timer),
+    }));
   }
 
   async getActiveTimer(): Promise<ActiveTimerSnapshot | null> {
@@ -635,11 +653,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async clearActiveTimer(): Promise<void> {
-    await this.ensureLoaded();
-    await this.queueWrite(async () => {
-      await this.writeSnapshot({ ...this.memorySnapshot, active_timer: null });
-      this.memorySnapshot.active_timer = null;
-    });
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      active_timer: null,
+    }));
   }
 
   async exportSnapshot(): Promise<HyproDatabaseSnapshot> {
@@ -648,17 +665,10 @@ export class WebHyproRepository implements HyproRepository {
   }
 
   async replaceAllData(snapshot: HyproDatabaseSnapshot): Promise<void> {
-    await this.ensureLoaded();
-    const next = { ...createEmptyDatabaseSnapshot(), ...structuredClone(snapshot) };
-    await this.queueWrite(async () => {
-      await this.writeSnapshot(next);
-      this.memorySnapshot = next;
-    });
+    await this.mutateSnapshot(() => ({ ...createEmptyDatabaseSnapshot(), ...structuredClone(snapshot) }));
   }
 
   async clearAll(): Promise<void> {
-    await this.ensureLoaded();
-    this.memorySnapshot = createEmptyDatabaseSnapshot();
-    await this.persist();
+    await this.mutateSnapshot(() => createEmptyDatabaseSnapshot());
   }
 }

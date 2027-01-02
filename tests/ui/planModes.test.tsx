@@ -93,7 +93,7 @@ it('uses the assisted flow only on request and exposes the report', async () => 
 it.each(['Sem assistente', 'Com assistente'])('exports a private planning file offline in %s and keeps the intake on import',async mode=>{
   const network = vi.spyOn(globalThis, 'fetch');
   const files = await import('@/core/storage/saveJsonFile');
-  const download = vi.spyOn(files, 'saveJsonFile').mockResolvedValue(undefined);
+  const download = vi.spyOn(files, 'saveJsonFile').mockResolvedValue({ shared: true });
   render(<App/>);
   fireEvent.click(screen.getByRole('button',{name:new RegExp(mode)}));
   fill('Idade em anos','25');

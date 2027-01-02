@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { CheckCircle2, Pause, Play, Timer, Trash2 } from 'lucide-react';
 import { computeWorkoutElapsedMs, formatWorkoutClock } from '@/core/engine/metricsEngine';
 import { useVisibleClock } from '@/components/useVisibleClock';
-import { useReturnFocus } from '@/components/dialogFocus';
+import { useModalDialog } from '@/components/useModalDialog';
 import { exitMenu } from '@/components/movement';
 import { useBayGymStore } from '@/state/useBayGymStore';
 
@@ -38,28 +38,10 @@ export const WorkoutSessionBar: React.FC = () => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useReturnFocus(confirmOpen);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (confirmOpen) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute('open', 'true');
-        }
-      }
-      cancelBtnRef.current?.focus({ preventScroll: true });
-    } else if (dialog.open) {
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    }
-  }, [confirmOpen]);
+  const focusCancel = useCallback(() => {
+    cancelBtnRef.current?.focus({ preventScroll: true });
+  }, []);
+  useModalDialog(dialogRef, confirmOpen, { onOpen: focusCancel });
 
   // Close confirmation dialog if session disappears externally
   useEffect(() => {

@@ -5,10 +5,13 @@ import {
   listLocalAccounts,
   LOCAL_ACCOUNTS_KEY,
 } from "./localAccounts";
+import { safeGetItem, safeRemoveItem, safeSetItem } from "../utils/safeStorage";
 import { validatePlanoAtivo } from "../engine/schemaValidator";
 import type { PendingPlanProposal } from "@/state/useBayGymStore";
 import type { BayGymAvatarId } from "@/components/avatar/BayGymAvatars";
 import type { Format } from "../ai/provider";
+
+const LAST_EXERCISE_KEY = accountStorageName("gymbay.lastExercise.v1");
 
 export const keys = {
   monitoring: accountStorageName("gymbay.monitoring.v1"),
@@ -34,14 +37,22 @@ export function readSettings(): PersonalSettings {
   const name = listLocalAccounts().find((a) => a.id === activeAccountId)?.name;
   if (name) values.accountName = name;
   for (const key of Object.keys(keys) as (keyof typeof keys)[]) {
-    const raw = globalThis.localStorage?.getItem(keys[key]);
-    if (raw)
-      values[key] =
+    const raw = safeGetItem(keys[key]);
+    if (!raw) continue;
+    try {
+      const parsed =
         key === "avatar" || key === "provider" ? raw : JSON.parse(raw);
+      if (key === "appearance" && parsed && typeof parsed === "object" && !parsed.movement) {
+        parsed.movement = "Máximo";
+      }
+      const candidate: PersonalSettings = { [key]: parsed };
+      validateSettings(candidate);
+      Object.assign(values, candidate);
+    } catch {
+      console.warn(`Preferência local "${key}" ignorada por estar inválida ou desatualizada.`);
+    }
   }
-  if (values.appearance && !values.appearance.movement)
-    values.appearance.movement = "Máximo";
-  return validateSettings(values);
+  return values;
 }
 export function validateSettings(value: unknown): PersonalSettings {
   const invalid = new Error("Configurações pessoais inválidas no arquivo.");
@@ -122,30 +133,41 @@ export async function restoreSettings(
   replace: boolean,
   save: () => Promise<void>,
 ) {
-  if (!settings) return save();
+  if (!settings && !replace) return save();
+  const effectiveSettings = settings ?? {};
   const before = new Map<string, string | null>();
   function put(key: string, value: string | null) {
-    before.set(key, localStorage.getItem(key));
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
+    before.set(key, safeGetItem(key));
+    if (value === null) {
+      safeRemoveItem(key);
+    } else if (!safeSetItem(key, value)) {
+      throw new Error("Armazenamento local indisponível para restaurar preferências.");
+    }
   }
   try {
     for (const key of Object.keys(keys) as (keyof typeof keys)[]) {
-      let v = settings[key];
-      if (!replace && key === 'monitoring' && settings.monitoring) {
-        const raw = localStorage.getItem(keys.monitoring);
+      let v = effectiveSettings[key];
+      if (!replace && key === 'monitoring' && effectiveSettings.monitoring) {
+        const raw = safeGetItem(keys.monitoring);
         if (raw) {
-          const local: unknown = JSON.parse(raw);
-          if (isMonitoring(local)) v = { ...local, ...settings.monitoring };
+          try {
+            const local: unknown = JSON.parse(raw);
+            if (isMonitoring(local)) v = { ...local, ...effectiveSettings.monitoring };
+          } catch {
+            /* ignore corrupt local monitoring */
+          }
         }
       }
       if (v !== undefined)
         put(keys[key], typeof v === "string" ? v : JSON.stringify(v));
       else if (replace) put(keys[key], null);
     }
-    if (settings.accountName && activeAccountId) {
+    if (replace) {
+      put(LAST_EXERCISE_KEY, null);
+    }
+    if (effectiveSettings.accountName && activeAccountId) {
       const accounts = listLocalAccounts().map((a) =>
-        a.id === activeAccountId ? { ...a, name: settings.accountName } : a,
+        a.id === activeAccountId ? { ...a, name: effectiveSettings.accountName! } : a,
       );
       put(
         LOCAL_ACCOUNTS_KEY,
@@ -155,8 +177,8 @@ export async function restoreSettings(
     await save();
   } catch (error) {
     for (const [key, v] of [...before].reverse()) {
-      if (v === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, v);
+      if (v === null) safeRemoveItem(key);
+      else safeSetItem(key, v);
     }
     throw error;
   }

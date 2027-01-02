@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.26",
+    "code": 129,
+    "description": "Adiciona ErrorBoundary, recuperação de boot, storage atômico com migrações, backup/share resiliente, hardening Android 15 com Wake Lock, WebGL seguro e Service Worker leve"
+  },
+  {
     "version": "3.25",
     "code": 128,
     "description": "Corrige aderência de treinos, Progressão Dupla e calibração RIR, guia na tela de treino, saldo basal, notificações Android e cardio retroativo com distância"

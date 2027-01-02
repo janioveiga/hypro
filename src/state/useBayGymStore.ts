@@ -73,6 +73,8 @@ import type {
   MealLog,
   PendingAiQueueItem,
   PlanVersionRecord,
+  ProgressPhotoAngle,
+  ProgressPhotoRecord,
   SetLog,
   SleepLog,
   UserProfile,
@@ -508,6 +510,7 @@ export interface BayGymState {
   recentSleepLogs: SleepLog[];
   todayCheckin: DailyCheckinLog | null;
   recentCheckins: DailyCheckinLog[];
+  progressPhotos: ProgressPhotoRecord[];
 
   gamification: GamificationState;
   gamificationEvents: GamificationEvent[];
@@ -600,7 +603,18 @@ export interface BayGymState {
   deleteMealFavorite: (id: string) => Promise<void>;
   deletePendingAiItem: (id: string) => Promise<void>;
   updateActivePlanNutrition: (patch: Partial<DailyNutritionTarget>) => Promise<void>;
+  applyReactiveDeload: (days?: number) => Promise<void>;
   syncPendingAiQueue: () => Promise<{ processed: number; failed: number }>;
+
+  // Local Progress Photos
+  addProgressPhoto: (input: {
+    date: string;
+    imageBase64: string;
+    mimeType: string;
+    angle: ProgressPhotoAngle;
+    note?: string | null;
+  }) => Promise<ProgressPhotoRecord>;
+  deleteProgressPhoto: (id: string) => Promise<void>;
 
   // Hydration, Sleep & Check-in
   addHydration: (
@@ -736,6 +750,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   recentSleepLogs: [],
   todayCheckin: null,
   recentCheckins: [],
+  progressPhotos: [],
 
   gamification: createDefaultGamificationState(),
   gamificationEvents: [],
@@ -771,6 +786,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         gamification,
         gamificationEvents,
         avatarInsights,
+        progressPhotos,
         activeTimer,
       ] = await Promise.all([
         secureKeyStore.hasGeminiApiKey(),
@@ -790,6 +806,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         repo.getGamificationState(),
         repo.getGamificationEvents(),
         repo.getAvatarInsights(10),
+        repo.getProgressPhotos(),
         repo.getActiveTimer(),
       ]);
 
@@ -881,6 +898,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         recentSleepLogs,
         todayCheckin,
         recentCheckins,
+        progressPhotos,
         gamification,
         gamificationEvents,
         avatarInsights,
@@ -2553,6 +2571,81 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       resolvedDay,
       planVersions: planVersions.map((row) => (row.id === record.id ? snapshot : row)),
     });
+  },
+
+  applyReactiveDeload: async (days = 7) => {
+    const state = get();
+    if (!state.activePlan) {
+      throw new Error('Nenhum plano ativo encontrado para aplicar deload.');
+    }
+    const record = state.planVersions.find((row) => row.is_active);
+    if (!record) {
+      throw new Error('Registro do plano ativo indisponível.');
+    }
+    const safeDays = Math.max(3, Math.min(14, Math.round(days)));
+    const nextPlan: PlanoAtivo = structuredClone(state.activePlan);
+    nextPlan.override_temporario = {
+      ativo: true,
+      tipo: 'deload',
+      data_inicio: state.todayIso.slice(0, 10),
+      data_fim: addDaysIso(state.todayIso.slice(0, 10), safeDays - 1),
+      multiplicador_series: 0.6,
+      rir_alvo: '3-4',
+      auto_reverter: true,
+      motivo: 'Deload reativo aplicado manualmente via Calibração Adaptativa Local.',
+    };
+    const checked = validatePlanoAtivo(nextPlan, { enforceCatalog: false });
+    if (!checked.valid || !checked.plan) {
+      throw new Error(checked.errors[0] || 'Falha ao aplicar deload reativo.');
+    }
+    const snapshot: PlanVersionRecord = {
+      ...record,
+      plan_json: JSON.stringify(checked.plan),
+    };
+    await getRepo().savePlanVersion(snapshot);
+    const derived = computeDerived({
+      plan: checked.plan,
+      todayIso: state.todayIso,
+      lastWorkingLoads: state.lastWorkingLoads,
+      disabledExercises: state.disabledExercises,
+      workoutSessions: state.workoutSessions,
+      exerciseExecutions: state.exerciseExecutions,
+      setLogs: state.setLogs,
+      recentSleepLogs: state.recentSleepLogs,
+      todayCheckin: state.todayCheckin,
+    });
+    set({
+      activePlan: checked.plan,
+      resolvedDay: derived.resolvedDay,
+      themeMode: derived.themeMode,
+      planVersions: state.planVersions.map((row) => (row.id === record.id ? snapshot : row)),
+    });
+    await triggerBayHaptic('medium');
+  },
+
+  addProgressPhoto: async (input) => {
+    const photo: ProgressPhotoRecord = {
+      id: genId('photo'),
+      date: input.date.slice(0, 10),
+      taken_at: new Date().toISOString(),
+      image_base64: input.imageBase64,
+      mime_type: input.mimeType || 'image/jpeg',
+      angle: input.angle,
+      note: input.note?.trim() ? input.note.trim() : null,
+    };
+    await getRepo().saveProgressPhoto(photo);
+    const next = [...get().progressPhotos, photo].sort(
+      (a, b) => a.date.slice(0, 10).localeCompare(b.date.slice(0, 10)) || a.taken_at.localeCompare(b.taken_at)
+    );
+    set({ progressPhotos: next });
+    await triggerBayHaptic('light');
+    return photo;
+  },
+
+  deleteProgressPhoto: async (id) => {
+    await getRepo().deleteProgressPhoto(id);
+    set({ progressPhotos: get().progressPhotos.filter((p) => p.id !== id) });
+    await triggerBayHaptic('light');
   },
 
   syncPendingAiQueue: async () => {

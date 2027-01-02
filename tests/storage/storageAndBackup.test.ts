@@ -311,6 +311,17 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     });
     expect(await repo.getAvatarInsights()).toHaveLength(1);
 
+    await repo.saveProgressPhoto({
+      id: 'ph-1',
+      date: '2027-01-04',
+      taken_at: '2027-01-04T09:12:00Z',
+      image_base64: 'AAAA',
+      mime_type: 'image/jpeg',
+      angle: 'frente',
+      note: 'Jejum',
+    });
+    expect(await repo.getProgressPhotos()).toHaveLength(1);
+
     await repo.setExerciseDisabled('agachamento_livre', true, 'Teste');
     await repo.saveExerciseExecution({...exec1, encerramento:{tipo:'antecipado',registrado_em:ws.finished_at!}});
     await repo.saveCardioLog({...cardio,distancia_km:3.25,origem_registro:'manual'});
@@ -345,7 +356,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       user_profile: {...source.user_profile, preferencias_rotina:null, medidas_iniciais:null},
       active_timer: {...source.active_timer, cardio_meta:null, set_execution:null},
     });
-    expect(Object.keys(source)).toHaveLength(18);
+    expect(Object.keys(source)).toHaveLength(19);
     for(const entry of Object.values(source))expect(Array.isArray(entry)?entry.length>0:!!entry).toBe(true);
     expect(parsed.settings).toEqual({accountName:null,monitoring:null,...settings});
     const verify=(data:object,parent:string)=>{

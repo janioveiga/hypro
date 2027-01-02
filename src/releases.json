@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.30",
+    "code": 133,
+    "description": "Motor de Calibração Adaptativa Local (EWMA+OLS, TDEE diagnóstico, RIR empírico, Prontidão e deload reativo 1-toque) + tela Corpo com fotos locais offline"
+  },
+  {
     "version": "3.29",
     "code": 132,
     "description": "Motor científico refinado (dor, progressão dupla, deload, gasto líquido) + Fadiga Muscular e Detalhes do Treino (7/14/28 dias)"

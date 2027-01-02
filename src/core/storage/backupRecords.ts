@@ -233,6 +233,15 @@ const tables = {
     mood: choices('turbo', 'pr', 'calibracao', 'deload', 'atencao', 'neutro'),
     message: string,
   }),
+  progress_photos: record({
+    id,
+    date,
+    taken_at: timestamp,
+    image_base64: string,
+    mime_type: string,
+    angle: choices('frente', 'lado', 'costas', 'outro'),
+    note: stringOrNull,
+  }),
 } satisfies Record<
   keyof Omit<HyproDatabaseSnapshot, 'user_profile' | 'gamification_state' | 'active_timer'>,
   AnySchema
@@ -392,6 +401,7 @@ export function validateBackupRelationships(snapshot: HyproDatabaseSnapshot): vo
   uniqueKeys(snapshot.daily_checkins, recordDay, 'daily_checkins');
   uniqueKeys(snapshot.gamification_events, recordId, 'gamification_events');
   uniqueKeys(snapshot.avatar_insights, recordId, 'avatar_insights');
+  uniqueKeys(snapshot.progress_photos ?? [], recordId, 'progress_photos');
 
   if (snapshot.plan_versions.filter((plan) => plan.is_active).length > 1) {
     throw new Error('Backup inválido: plan_versions contém mais de um plano ativo.');
@@ -408,7 +418,10 @@ export function validateBackupRelationships(snapshot: HyproDatabaseSnapshot): vo
 
 // Used by the export dictionary as well as validation. The dictionary never
 // derives the intended type of a missing value from the word "null".
-export const recordSchema = record({
-  ...Object.fromEntries(Object.entries(tables).map(([name,schema])=>[name,list(schema)])),
-  ...singletonRecords,
-},Object.keys(tables));
+export const recordSchema = record(
+  {
+    ...Object.fromEntries(Object.entries(tables).map(([name, schema]) => [name, list(schema)])),
+    ...singletonRecords,
+  },
+  Object.keys(tables).filter((name) => name !== 'progress_photos')
+);

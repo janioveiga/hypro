@@ -222,6 +222,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     gamification_state,
     gamification_events: events,
     avatar_insights: join(a.avatar_insights, b.avatar_insights, id),
+    progress_photos: join(a.progress_photos ?? [], b.progress_photos ?? [], id),
     active_timer: b.active_timer ?? a.active_timer,
   };
 }

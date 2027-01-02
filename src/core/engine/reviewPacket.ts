@@ -4,6 +4,7 @@ import { reviewPeriod, type ManualPeriod } from '@/core/engine/reviewSchedule';
 import { getPromptCatalogSummary } from '@/core/catalog/exerciseCatalog';
 import type { HyproDatabaseSnapshot } from '@/core/storage/types';
 import type { PlanoAtivo } from '@/core/types/protocol';
+import { computeAdaptiveCalibration } from './adaptiveCalibration';
 import { computeReviewAggregates } from './metricsEngine';
 
 function groupBy<T>(items: readonly T[], keyFor: (item: T) => string) {
@@ -74,6 +75,23 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
     pending_ai_queue: snapshot.pending_ai_queue
       .filter((item) => item.type !== 'meal_photo')
       .map(({ image_base64: _image, ...item }) => item),
+    // Local body progress photos stay strictly on-device and are never included in review packets
+    progress_photos: [],
+  });
+
+  const calibracaoLocal = computeAdaptiveCalibration({
+    todayIso: fim,
+    activePlan: plano,
+    creatineStartDate: profile?.data_inicio_creatina ?? plano.estado_controle?.data_inicio_creatina ?? null,
+    workoutSessions: snapshot.workout_sessions,
+    exerciseExecutions: snapshot.exercise_executions,
+    setLogs: snapshot.set_logs,
+    mealLogs: snapshot.meal_logs,
+    sleepLogs: snapshot.sleep_logs,
+    dailyCheckins: snapshot.daily_checkins,
+    hasPainWarning: snapshot.clinical_flags.some(
+      (f) => f.status === 'alerta_amarelo' || f.status === 'alerta_vermelho'
+    ),
   });
 
   return {
@@ -82,6 +100,21 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
     historico: { inicio: inicioHistorico, fim: fimHistorico },
     dados_completos: dadosCompletos,
     plano_ativo: plano,
+    calibracao_adaptativa_local: {
+      peso_ewma_kg: calibracaoLocal.weight.latestEwmaKg,
+      tendencia_peso_kg_sem_robusta: calibracaoLocal.weight.weeklySlopeKg,
+      outliers_peso_filtrados: calibracaoLocal.weight.outliersFiltered,
+      creatina_dias_mascarados: calibracaoLocal.weight.creatineMaskedCount,
+      confianca_peso: calibracaoLocal.weight.confidence,
+      tdee_adaptativo_kcal: calibracaoLocal.tdee.tdeeKcal,
+      tdee_delta_vs_plano_kcal: calibracaoLocal.tdee.deltaVsPlanKcal,
+      tdee_confianca: calibracaoLocal.tdee.confidence,
+      rir_vies_estimado: calibracaoLocal.rir.estimatedBiasRir,
+      rir_status: calibracaoLocal.rir.status,
+      prontidao_score_0_100: calibracaoLocal.readiness.score,
+      prontidao_nivel: calibracaoLocal.readiness.level,
+      deload_reativo_recomendado: calibracaoLocal.readiness.recommendReactiveDeload,
+    },
     perfil: profile && {
       idade: profile.idade,
       sexo: profile.sexo,

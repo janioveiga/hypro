@@ -280,3 +280,15 @@ export interface ActiveTimerSnapshot {
   };
   set_execution?: { started_at: string; elapsed_sec: number };
 }
+
+export type ProgressPhotoAngle = 'frente' | 'lado' | 'costas' | 'outro';
+
+export interface ProgressPhotoRecord {
+  id: string;
+  date: string; // YYYY-MM-DD
+  taken_at: string; // ISO timestamp
+  image_base64: string;
+  mime_type: string;
+  angle: ProgressPhotoAngle;
+  note: string | null;
+}

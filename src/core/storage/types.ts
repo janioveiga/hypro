@@ -12,6 +12,7 @@ import type {
   MealLog,
   PendingAiQueueItem,
   PlanVersionRecord,
+  ProgressPhotoRecord,
   SetLog,
   SleepLog,
   UserProfile,
@@ -45,6 +46,7 @@ export interface HyproDatabaseSnapshot {
   gamification_state: GamificationState;
   gamification_events: GamificationEvent[];
   avatar_insights: AvatarInsight[];
+  progress_photos: ProgressPhotoRecord[];
   active_timer: ActiveTimerSnapshot | null;
 }
 
@@ -79,6 +81,7 @@ export function createEmptyDatabaseSnapshot(): HyproDatabaseSnapshot {
     gamification_state: createDefaultGamificationState(),
     gamification_events: [],
     avatar_insights: [],
+    progress_photos: [],
     active_timer: null,
   };
 }
@@ -177,6 +180,11 @@ export interface HyproRepository {
   // 16. Avatar Insights
   saveAvatarInsight(insight: AvatarInsight): Promise<void>;
   getAvatarInsights(limit?: number): Promise<AvatarInsight[]>;
+
+  // 17. Local Progress Photos (100% offline/on-device)
+  saveProgressPhoto(photo: ProgressPhotoRecord): Promise<void>;
+  deleteProgressPhoto(id: string): Promise<void>;
+  getProgressPhotos(): Promise<ProgressPhotoRecord[]>;
 
   // Active Timer Persistence (background/reload safe)
   saveActiveTimer(timer: ActiveTimerSnapshot): Promise<void>;

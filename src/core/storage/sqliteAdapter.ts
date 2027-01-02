@@ -20,6 +20,7 @@ import type {
   MealLog,
   PendingAiQueueItem,
   PlanVersionRecord,
+  ProgressPhotoRecord,
   SetLog,
   SleepLog,
   UserProfile,
@@ -35,7 +36,7 @@ import { computeLastWorkingLoads, WebHyproRepository } from './webStorageAdapter
 
 const DB_NAME = accountStorageName('hypro_db');
 const DB_VERSION = 1;
-const DB_SCHEMA_VERSION = 2;
+const DB_SCHEMA_VERSION = 3;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS user_profile (
@@ -123,6 +124,12 @@ CREATE TABLE IF NOT EXISTS avatar_insights (
   created_at TEXT NOT NULL,
   payload_json TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS progress_photos (
+  id TEXT PRIMARY KEY NOT NULL,
+  date TEXT NOT NULL,
+  taken_at TEXT NOT NULL,
+  payload_json TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS active_timers (
   id TEXT PRIMARY KEY NOT NULL,
   payload_json TEXT NOT NULL
@@ -133,6 +140,7 @@ CREATE INDEX IF NOT EXISTS idx_set_exec ON set_logs(exercise_execution_id);
 CREATE INDEX IF NOT EXISTS idx_cardio_date ON cardio_logs(date);
 CREATE INDEX IF NOT EXISTS idx_meal_date ON meal_logs(date);
 CREATE INDEX IF NOT EXISTS idx_hydro_date ON hydration_logs(date);
+CREATE INDEX IF NOT EXISTS idx_progress_photos_date ON progress_photos(date);
 `;
 
 const ALL_TABLES = [
@@ -153,6 +161,7 @@ const ALL_TABLES = [
   'gamification_state',
   'gamification_events',
   'avatar_insights',
+  'progress_photos',
   'active_timers',
 ] as const;
 
@@ -179,6 +188,18 @@ export async function runSqliteMigrations(db: Pick<SQLiteDBConnection, 'query' |
   if (current < 2) {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_plan_active ON plan_versions(is_active);');
     await db.execute('PRAGMA user_version = 2;');
+  }
+  if (current < 3) {
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS progress_photos (
+        id TEXT PRIMARY KEY NOT NULL,
+        date TEXT NOT NULL,
+        taken_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_progress_photos_date ON progress_photos(date);
+    `);
+    await db.execute('PRAGMA user_version = 3;');
   }
   return DB_SCHEMA_VERSION;
 }
@@ -784,6 +805,27 @@ export class SqliteHyproRepository implements HyproRepository {
     await db.run('DELETE FROM active_timers WHERE id = ?', ['active']);
   }
 
+  async saveProgressPhoto(photo: ProgressPhotoRecord): Promise<void> {
+    const db = await this.getDb();
+    await db.run(
+      `INSERT OR REPLACE INTO progress_photos (id, date, taken_at, payload_json) VALUES (?, ?, ?, ?)`,
+      [photo.id, photo.date.slice(0, 10), photo.taken_at, JSON.stringify(photo)]
+    );
+  }
+
+  async deleteProgressPhoto(id: string): Promise<void> {
+    const db = await this.getDb();
+    await db.run(`DELETE FROM progress_photos WHERE id = ?`, [id]);
+  }
+
+  async getProgressPhotos(): Promise<ProgressPhotoRecord[]> {
+    const db = await this.getDb();
+    const res = await db.query(
+      `SELECT payload_json FROM progress_photos ORDER BY date ASC, taken_at ASC`
+    );
+    return parseRows<ProgressPhotoRecord>(res.values);
+  }
+
   async exportSnapshot(): Promise<HyproDatabaseSnapshot> {
     const [
       user_profile,
@@ -803,6 +845,7 @@ export class SqliteHyproRepository implements HyproRepository {
       gamification_state,
       gamification_events,
       avatar_insights,
+      progress_photos,
       active_timer,
     ] = await Promise.all([
       this.getUserProfile(),
@@ -822,6 +865,7 @@ export class SqliteHyproRepository implements HyproRepository {
       this.getGamificationState(),
       this.getGamificationEvents(),
       this.getAvatarInsights(),
+      this.getProgressPhotos(),
       this.getActiveTimer(),
     ]);
 
@@ -843,6 +887,7 @@ export class SqliteHyproRepository implements HyproRepository {
       gamification_state,
       gamification_events,
       avatar_insights,
+      progress_photos,
       active_timer,
     };
   }
@@ -963,6 +1008,13 @@ export class SqliteHyproRepository implements HyproRepository {
         statement:
           'INSERT INTO avatar_insights (id, created_at, payload_json) VALUES (?, ?, ?)',
         values: [ai.id, ai.created_at, JSON.stringify(ai)],
+      });
+    }
+    for (const photo of snapshot.progress_photos ?? []) {
+      statements.push({
+        statement:
+          'INSERT INTO progress_photos (id, date, taken_at, payload_json) VALUES (?, ?, ?, ?)',
+        values: [photo.id, photo.date.slice(0, 10), photo.taken_at, JSON.stringify(photo)],
       });
     }
     if (snapshot.active_timer) {

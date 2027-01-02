@@ -11,6 +11,7 @@ export function WeeklyFocus() {
   const state = useBayGymStore(
     useShallow((s) => ({
       todayIso: s.todayIso,
+      userProfile: s.userProfile,
       planVersions: s.planVersions,
       activePlan: s.activePlan,
       workoutSessions: s.workoutSessions,
@@ -24,6 +25,7 @@ export function WeeklyFocus() {
     () => weeklyFocus(state),
     [
       state.todayIso,
+      state.userProfile,
       state.planVersions,
       state.activePlan,
       state.workoutSessions,

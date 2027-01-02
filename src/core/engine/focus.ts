@@ -23,7 +23,9 @@ export type WeeklyFocusState = Pick<
   | "allHydrationLogs"
   | "recentSleepLogs"
   | "recentCheckins"
->;
+> & {
+  userProfile?: BayGymState["userProfile"];
+};
 
 export function weeklyFocus(state: WeeklyFocusState) {
   const today = new Date(state.todayIso + "T12:00:00Z");
@@ -53,7 +55,7 @@ export function weeklyFocus(state: WeeklyFocusState) {
       const day = resolveDailyPlan(plan, date);
       if (day.session)
         items.Treino = state.workoutSessions.some(
-          (w) => w.date === date && w.status === "completed",
+          (w) => w.date.slice(0, 10) === date && w.status === "completed",
         );
       if (
         day.cardioPrescribedToday &&
@@ -61,7 +63,7 @@ export function weeklyFocus(state: WeeklyFocusState) {
       )
         items.Cardio =
           state.allCardioLogs
-            .filter((c) => c.date === date)
+            .filter((c) => c.date.slice(0, 10) === date)
             .reduce(
               (a, c) => a + c.duracao_real_seg + c.tempo_prolongado_seg,
               0,
@@ -70,19 +72,21 @@ export function weeklyFocus(state: WeeklyFocusState) {
       if (day.hydrationMetaMl > 0)
         items.Água =
           state.allHydrationLogs
-            .filter((h) => h.date === date)
+            .filter((h) => h.date.slice(0, 10) === date)
             .reduce((a, h) => a + h.agua_ml, 0) >= day.hydrationMetaMl;
       if (day.sleepMeta.min > 0)
         items.Sono = state.recentSleepLogs.some(
-          (s) => s.date === date && s.horas_sono >= day.sleepMeta.min,
+          (s) => s.date.slice(0, 10) === date && s.horas_sono >= day.sleepMeta.min,
         );
+      const creatineStart =
+        state.userProfile?.data_inicio_creatina ??
+        plan.estado_controle.data_inicio_creatina;
       if (
         day.supplements.length &&
-        (!plan.estado_controle.data_inicio_creatina ||
-          plan.estado_controle.data_inicio_creatina <= date)
+        (!creatineStart || creatineStart.slice(0, 10) <= date)
       )
         items.Creatina = state.recentCheckins.some(
-          (c) => c.date === date && c.creatina_tomada,
+          (c) => c.date.slice(0, 10) === date && c.creatina_tomada,
         );
     }
     return { date, ...progress(items) };

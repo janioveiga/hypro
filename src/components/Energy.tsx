@@ -83,11 +83,13 @@ function EnergyRow({
       ? 'Falta o peso'
       : day.meals === null
         ? 'Sem refeições'
-        : day.balance === null
-          ? 'Falta a duração'
-          : amount(day.balance) +
-            ' calorias' +
-            (day.partial ? ' · parcial' : '');
+        : day.basal === null
+          ? 'Sem gasto basal'
+          : day.balance === null
+            ? 'Falta a duração'
+            : amount(day.balance) +
+              ' calorias' +
+              (day.partial ? ' · parcial' : '');
   return (
     <details className={embedded ? 'energy-row energy-row-embedded' : 'energy-row'}>
       <summary>
@@ -110,7 +112,11 @@ function EnergyRow({
               </> : <>
                 <span>Consumidas {amount(day.meals)}</span>
                 <span>Gastas {amount(day.spent)}</span>
-                {day.basal === null && <span>Sem gasto basal</span>}
+                {day.basal === null && (
+                  day.meals !== null && !day.needsWeight
+                    ? <span>Atividades {amount((day.workout ?? 0) + (day.cardio ?? 0))}</span>
+                    : <span>Sem gasto basal</span>
+                )}
               </>}
             </span>
           )}
@@ -143,7 +149,7 @@ function EnergyRow({
         </p>
       )}
       {day && day.basal === null && (
-        <p>Saldo parcial. A estimativa basal requer idade a partir de 18 anos, altura, peso e sexo feminino ou masculino no perfil.</p>
+        <p>Saldo indisponível sem gasto basal. A estimativa basal requer idade a partir de 18 anos, altura, peso e sexo feminino ou masculino no perfil.</p>
       )}
       {today && <p>{explanation}</p>}
     </details>

@@ -252,7 +252,7 @@ export async function compressImageToJpegBase64(
   file: Blob,
   maxDim = 1024,
   quality = 0.8
-): Promise<{ base64: string; mimeType: 'image/jpeg' }> {
+): Promise<{ base64: string; mimeType: string }> {
   try {
     if (
       typeof document !== 'undefined' &&
@@ -290,9 +290,12 @@ export async function compressImageToJpegBase64(
   }
 
   const fallbackBase64 = await blobToRawBase64(file);
+  const rawMime = typeof file.type === 'string' && /^image\/[a-z0-9.+-]+$/i.test(file.type)
+    ? file.type
+    : 'image/jpeg';
   return {
     base64: fallbackBase64,
-    mimeType: 'image/jpeg',
+    mimeType: rawMime,
   };
 }
 
@@ -374,6 +377,7 @@ async function drainQueue(
         origem_registro: estimation.origin,
         confianca_ia: estimation.confianca,
         itens: estimation.itens,
+        observacao_curta: estimation.observacao_curta || null,
       };
 
       await params.repo.saveMealLog(mealLog);

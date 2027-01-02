@@ -77,7 +77,7 @@ import type {
   UserProfile,
   WorkoutSessionLog,
 } from '@/core/types/logs';
-import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
+import type { DailyNutritionTarget, DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 
 export { getTodayIsoLocal };
 
@@ -553,6 +553,10 @@ export interface BayGymState {
 
   // Meals / Macros
   addMealLog: (meal: Omit<MealLog, 'id' | 'logged_at'>) => Promise<MealLog>;
+  updateMealLog: (
+    id: string,
+    patch: Partial<Omit<MealLog, 'id' | 'date' | 'logged_at'>>
+  ) => Promise<MealLog | null>;
   deleteMealLog: (id: string) => Promise<void>;
   estimateMealWithAi: (params: {
     imageBase64?: string;
@@ -561,8 +565,12 @@ export interface BayGymState {
     targetDate?: string;
   }) => Promise<MealEstimationResult | { queuedOffline: true; item: PendingAiQueueItem }>;
   copyYesterdayMeals: (targetDate?: string) => Promise<number>;
-  saveMealFavorite: (fav: Omit<MealFavorite, 'id' | 'created_at'>) => Promise<MealFavorite>;
+  saveMealFavorite: (
+    fav: Omit<MealFavorite, 'id' | 'created_at'> & { id?: string }
+  ) => Promise<MealFavorite>;
   deleteMealFavorite: (id: string) => Promise<void>;
+  deletePendingAiItem: (id: string) => Promise<void>;
+  updateActivePlanNutrition: (patch: Partial<DailyNutritionTarget>) => Promise<void>;
   syncPendingAiQueue: () => Promise<{ processed: number; failed: number }>;
 
   // Hydration, Sleep & Check-in
@@ -591,7 +599,7 @@ export interface BayGymState {
     label: string,
     precisionBonus?: boolean,
     badgeToUnlock?: string,
-    options?: { sessionId?: string; date?: string }
+    options?: { sessionId?: string; date?: string; mealId?: string }
   ) => Promise<void>;
   previewManualPlan: (text: string) => void;
 
@@ -2078,17 +2086,109 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     }));
     await get().awardXp('macros', 15, `Refeição registrada: ${meal.nome_refeicao}`, false, undefined, {
       date: targetDate,
+      mealId: meal.id,
     });
     await triggerBayHaptic('light');
     return meal;
   },
 
+  updateMealLog: async (id, patch) => {
+    const current = get().allMealLogs.find((m) => m.id === id);
+    if (!current) return null;
+    const updated: MealLog = {
+      ...current,
+      ...patch,
+      id: current.id,
+      date: current.date,
+      logged_at: current.logged_at,
+    };
+    await getRepo().saveMealLog(updated);
+    set((s) => ({
+      todayMeals: s.todayMeals.map((m) => (m.id === id ? updated : m)),
+      yesterdayMeals: s.yesterdayMeals.map((m) => (m.id === id ? updated : m)),
+      allMealLogs: s.allMealLogs.map((m) => (m.id === id ? updated : m)),
+    }));
+    await triggerBayHaptic('light');
+    return updated;
+  },
+
   deleteMealLog: async (id) => {
-    await getRepo().deleteMealLog(id);
+    const repo = getRepo();
+    const targetMeal = get().allMealLogs.find((m) => m.id === id);
+    const allEvents = await repo.getGamificationEvents();
+    const mealEvents = allEvents.filter((ev) => ev.meal_id === id);
+    const removeIds = mealEvents.map((ev) => ev.id);
+
+    if (removeIds.length === 0) {
+      await repo.deleteMealLog(id);
+      set((s) => ({
+        todayMeals: s.todayMeals.filter((m) => m.id !== id),
+        yesterdayMeals: s.yesterdayMeals.filter((m) => m.id !== id),
+        allMealLogs: s.allMealLogs.filter((m) => m.id !== id),
+      }));
+      return;
+    }
+
+    const remainingEvents = allEvents.filter((ev) => ev.meal_id !== id);
+    const revertedXp = mealEvents.reduce((sum, ev) => sum + Math.max(0, ev.xp), 0);
+    const fresh = get();
+    const prevGam = fresh.gamification;
+    const nextTotalXp = Math.max(0, prevGam.total_xp - revertedXp);
+    const { level: nextLevel } = computeLevelFromXp(nextTotalXp);
+
+    const mealDay = targetMeal?.date.slice(0, 10) ?? mealEvents[0]?.date.slice(0, 10) ?? fresh.todayIso;
+    const hasOtherDayActivity = remainingEvents.some((ev) => ev.date.slice(0, 10) === mealDay);
+    let nextLastActiveDate = prevGam.last_active_date;
+    let nextStreak = prevGam.current_streak_days;
+    let nextLongestStreak = prevGam.longest_streak_days;
+
+    if (!hasOtherDayActivity && prevGam.last_active_date === mealDay) {
+      const uniqueDates = Array.from(
+        new Set(remainingEvents.map((ev) => ev.date.slice(0, 10)))
+      ).sort();
+      if (uniqueDates.length === 0) {
+        nextLastActiveDate = null;
+        nextStreak = 0;
+        if (prevGam.longest_streak_days === prevGam.current_streak_days) {
+          nextLongestStreak = 0;
+        }
+      } else {
+        const latestDate = uniqueDates[uniqueDates.length - 1];
+        nextLastActiveDate = latestDate;
+        const dateSet = new Set(uniqueDates);
+        let streakCount = 1;
+        let cursor = latestDate;
+        while (dateSet.has(addDaysIso(cursor, -1))) {
+          cursor = addDaysIso(cursor, -1);
+          streakCount += 1;
+        }
+        nextStreak = streakCount;
+        if (prevGam.longest_streak_days === prevGam.current_streak_days) {
+          nextLongestStreak = Math.max(nextStreak, 0);
+        }
+      }
+    }
+
+    const updatedGam: GamificationState = {
+      ...prevGam,
+      total_xp: nextTotalXp,
+      level: nextLevel,
+      current_streak_days: nextStreak,
+      longest_streak_days: nextLongestStreak,
+      last_active_date: nextLastActiveDate,
+    };
+
+    await repo.deleteMealLog(id, {
+      gamificationState: updatedGam,
+      removeGamificationEventIds: removeIds,
+    });
+    const removedSet = new Set(removeIds);
     set((s) => ({
       todayMeals: s.todayMeals.filter((m) => m.id !== id),
       yesterdayMeals: s.yesterdayMeals.filter((m) => m.id !== id),
       allMealLogs: s.allMealLogs.filter((m) => m.id !== id),
+      gamification: updatedGam,
+      gamificationEvents: s.gamificationEvents.filter((ev) => !removedSet.has(ev.id)),
     }));
   },
 
@@ -2096,7 +2196,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const apiKey = await secureKeyStore.getGeminiApiKey();
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
-    if (isOffline || !apiKey) {
+    const enqueue = async () => {
       const item = await queueOfflineMealEstimation(getRepo(), {
         type: imageBase64 ? 'meal_photo' : 'meal_text',
         target_date: clampRoutineDate(targetDate, get().todayIso),
@@ -2106,18 +2206,36 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       });
       const pendingAiQueue = await getRepo().getPendingAiQueue();
       set({ pendingAiQueue });
-      return { queuedOffline: true, item };
+      return { queuedOffline: true as const, item };
+    };
+
+    if (isOffline || !apiKey) {
+      return enqueue();
     }
 
     const transport = clientFor(apiKey, 'fast', get().userProfile);
     const model = get().userProfile?.modelo_assistente_rapido ?? DEFAULT_FAST_MODEL;
-    return estimateMealFromPhotoOrText({
-      imageBase64,
-      mimeType,
-      textDescription,
-      transport,
-      model,
-    });
+    try {
+      return await estimateMealFromPhotoOrText({
+        imageBase64,
+        mimeType,
+        textDescription,
+        transport,
+        model,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isNetworkFailure =
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        err instanceof TypeError ||
+        /failed to fetch|networkerror|network request failed|load failed|err_internet|offline|verifique a rede/i.test(
+          msg
+        );
+      if (isNetworkFailure) {
+        return enqueue();
+      }
+      throw err;
+    }
   },
 
   copyYesterdayMeals: async (targetDateOverride) => {
@@ -2126,14 +2244,33 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     const sourceDate = addDaysIso(targetDate, -1);
     const sourceMeals = state.allMealLogs.filter((m) => m.date.slice(0, 10) === sourceDate);
     if (sourceMeals.length === 0) return 0;
+
+    // Prevent accidental double-copy of identical meals into the same target day
+    const existingKeys = new Set(
+      state.allMealLogs
+        .filter((m) => m.date.slice(0, 10) === targetDate)
+        .map(
+          (m) =>
+            `${m.nome_refeicao.trim().toLowerCase()}|${Math.round(m.calorias_kcal)}|${Math.round(m.proteina_g)}|${Math.round(m.carboidrato_g)}|${Math.round(m.gordura_g)}`
+        )
+    );
+    const mealsToCopy = sourceMeals.filter((m) => {
+      const key = `${m.nome_refeicao.trim().toLowerCase()}|${Math.round(m.calorias_kcal)}|${Math.round(m.proteina_g)}|${Math.round(m.carboidrato_g)}|${Math.round(m.gordura_g)}`;
+      return !existingKeys.has(key);
+    });
+    if (mealsToCopy.length === 0) return 0;
+
     const repo = getRepo();
     const copied: MealLog[] = [];
-    for (const m of sourceMeals) {
+    for (const m of mealsToCopy) {
       const next: MealLog = {
         ...m,
         id: genId('meal'),
         date: targetDate,
         logged_at: new Date().toISOString(),
+        // Never propagate AI photo/text origin to copied meals so adherence metrics stay honest
+        origem_registro: m.origem_registro === 'favorito' ? 'favorito' : 'manual',
+        confianca_ia: null,
       };
       await repo.saveMealLog(next);
       copied.push(next);
@@ -2149,10 +2286,18 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   saveMealFavorite: async (favInput) => {
+    const existingList = get().mealFavorites;
+    const normalizedName = favInput.nome_refeicao.trim().toLowerCase();
+    const existing =
+      (favInput.id ? existingList.find((f) => f.id === favInput.id) : undefined) ??
+      existingList.find((f) => f.nome_refeicao.trim().toLowerCase() === normalizedName);
     const fav: MealFavorite = {
       ...favInput,
-      id: genId('fav'),
-      created_at: new Date().toISOString(),
+      nome_refeicao: favInput.nome_refeicao.trim(),
+      categoria: favInput.categoria ?? existing?.categoria ?? 'outro',
+      observacao: favInput.observacao ?? existing?.observacao ?? null,
+      id: existing?.id ?? genId('fav'),
+      created_at: existing?.created_at ?? new Date().toISOString(),
     };
     await getRepo().saveMealFavorite(fav);
     const mealFavorites = await getRepo().getMealFavorites();
@@ -2164,6 +2309,45 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
     await getRepo().deleteMealFavorite(id);
     const mealFavorites = await getRepo().getMealFavorites();
     set({ mealFavorites });
+  },
+
+  deletePendingAiItem: async (id) => {
+    await getRepo().removePendingAiItem(id);
+    const pendingAiQueue = await getRepo().getPendingAiQueue();
+    set({ pendingAiQueue });
+  },
+
+  updateActivePlanNutrition: async (patch) => {
+    const { activePlan, planVersions, todayIso, lastWorkingLoads, disabledExercises } = get();
+    if (!activePlan) {
+      throw new Error('Nenhum plano ativo encontrado.');
+    }
+    const record = planVersions.find((row) => row.is_active);
+    if (!record) {
+      throw new Error('Registro do plano ativo indisponível.');
+    }
+    const nextPlan: PlanoAtivo = structuredClone(activePlan);
+    const currentNut = nextPlan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria;
+    nextPlan.mesociclo_ativo.metas_diarias_e_por_serie.nutricao_diaria = {
+      ...currentNut,
+      ...patch,
+    };
+    const checked = validatePlanoAtivo(nextPlan, { enforceCatalog: false });
+    if (!checked.valid || !checked.plan) {
+      throw new Error(checked.errors[0] || 'Metas nutricionais inválidas.');
+    }
+    const snapshot: PlanVersionRecord = {
+      ...record,
+      plan_json: JSON.stringify(checked.plan),
+    };
+    await getRepo().savePlanVersion(snapshot);
+    const disabledSet = new Set(disabledExercises.map((d) => d.exercicio_id));
+    const resolvedDay = resolveDailyPlan(checked.plan, todayIso, lastWorkingLoads, disabledSet);
+    set({
+      activePlan: checked.plan,
+      resolvedDay,
+      planVersions: planVersions.map((row) => (row.id === record.id ? snapshot : row)),
+    });
   },
 
   syncPendingAiQueue: async () => {
@@ -2399,6 +2583,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       label,
       precision_bonus: precisionBonus,
       ...(options?.sessionId ? { session_id: options.sessionId } : {}),
+      ...(options?.mealId ? { meal_id: options.mealId } : {}),
     };
 
     await repo.saveGamificationAward(updatedGam, event);

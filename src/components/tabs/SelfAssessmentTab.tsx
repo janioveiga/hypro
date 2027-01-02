@@ -3,6 +3,7 @@ import {
   DailyDateSelector,
   formatRoutineHeadingSuffix,
   shiftIsoDays,
+  useRoutineDate,
 } from '../DailyDateSelector';
 import { timing } from '@/components/movement';
 import {Expand} from '@/components/Expand';
@@ -110,10 +111,7 @@ export const SelfAssessmentTab: React.FC = () => {
     }))
   );
 
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
-  useEffect(() => {
-    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
-  }, [todayIso]);
+  const [selectedDate, setSelectedDate] = useRoutineDate(todayIso);
 
   const selectedCheckin = useMemo(
     () => recentCheckins.find((c) => c.date.slice(0, 10) === selectedDate) ?? null,

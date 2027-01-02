@@ -3,7 +3,11 @@ import { RecordList, useRecordMotion } from '../RecordList';
 import { useVisibleClock } from '../useVisibleClock';
 import { timing, shift } from '@/components/movement';
 import { CardioDistance, formatDistance, readDistance } from './CardioDistance';
-import { DailyDateSelector, formatRoutineHeadingSuffix } from '@/components/DailyDateSelector';
+import {
+  DailyDateSelector,
+  formatRoutineHeadingSuffix,
+  useRoutineDate,
+} from '@/components/DailyDateSelector';
 import {Choice} from '@/components/Choice';
 import { ActivityTimerRing } from './ActivityTimerRing';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -126,10 +130,7 @@ export const CardioTab: React.FC = () => {
     }))
   );
 
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
-  useEffect(() => {
-    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
-  }, [todayIso]);
+  const [selectedDate, setSelectedDate] = useRoutineDate(todayIso);
 
   const isToday = selectedDate === todayIso;
   const headingSuffix = formatRoutineHeadingSuffix(selectedDate, todayIso);

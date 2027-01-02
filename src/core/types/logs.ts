@@ -162,6 +162,8 @@ export interface MealFoodItem {
   calorias_kcal: number;
 }
 
+export type MealCategory = 'cafe' | 'almoco' | 'lanche' | 'jantar' | 'ceia' | 'outro';
+
 export interface MealLog {
   id: string;
   date: string;
@@ -175,11 +177,14 @@ export interface MealLog {
   origem_registro: MealOrigin;
   confianca_ia: 'baixa' | 'media' | 'alta' | null;
   itens: MealFoodItem[];
+  observacao_curta?: string | null;
 }
 
 export interface MealFavorite {
   id: string;
   nome_refeicao: string;
+  categoria?: MealCategory;
+  observacao?: string | null;
   carboidrato_g: number;
   fibras_g: number;
   proteina_g: number;
@@ -237,6 +242,7 @@ export interface GamificationEvent {
   label: string;
   precision_bonus: boolean;
   session_id?: string | null;
+  meal_id?: string | null;
 }
 
 export interface GamificationState {

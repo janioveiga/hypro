@@ -1,8 +1,30 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { shiftIsoDays } from '@/core/utils/timeAndId';
 
 export { shiftIsoDays };
+
+/**
+ * Keeps selected routine date in sync with `todayIso`:
+ * - Clamps to `todayIso` if selected date would be in the future.
+ * - Automatically advances to the new `todayIso` across midnight rollover when the user was viewing Hoje.
+ */
+export function useRoutineDate(todayIso: string): [string, React.Dispatch<React.SetStateAction<string>>] {
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const prevTodayRef = useRef<string>(todayIso);
+
+  useEffect(() => {
+    const prevToday = prevTodayRef.current;
+    prevTodayRef.current = todayIso;
+    setSelectedDate((prev) => {
+      if (prev === prevToday && prevToday !== todayIso) return todayIso;
+      if (prev > todayIso) return todayIso;
+      return prev;
+    });
+  }, [todayIso]);
+
+  return [selectedDate, setSelectedDate];
+}
 
 export function formatShortBrDate(iso: string): string {
   const [, m, d] = iso.slice(0, 10).split('-');

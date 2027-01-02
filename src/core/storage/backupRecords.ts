@@ -147,23 +147,34 @@ const tables = {
     'id', 'date', 'is_alternativo', 'modalidade', 'intensidade', 'impacto', 'relacao_treino',
     'duracao_meta_min', 'duracao_real_seg', 'tempo_prolongado_seg', 'started_at', 'finished_at',
   ]),
-  meal_logs: record({
-    id,
-    date,
-    logged_at: timestamp,
-    nome_refeicao: string,
-    ...macros,
-    origem_registro: choices('manual', 'foto_gemini', 'texto_gemini', 'foto_ia', 'texto_ia', 'favorito'),
-    confianca_ia: nullable(choices('baixa', 'media', 'alta')),
-    itens: mealItems,
-  }),
-  meal_favorites: record({
-    id,
-    nome_refeicao: string,
-    ...macros,
-    itens: mealItems,
-    created_at: timestamp,
-  }),
+  meal_logs: withOptional(
+    record({
+      id,
+      date,
+      logged_at: timestamp,
+      nome_refeicao: string,
+      ...macros,
+      origem_registro: choices('manual', 'foto_gemini', 'texto_gemini', 'foto_ia', 'texto_ia', 'favorito'),
+      confianca_ia: nullable(choices('baixa', 'media', 'alta')),
+      itens: mealItems,
+    }),
+    {
+      observacao_curta: stringOrNull,
+    }
+  ),
+  meal_favorites: withOptional(
+    record({
+      id,
+      nome_refeicao: string,
+      ...macros,
+      itens: mealItems,
+      created_at: timestamp,
+    }),
+    {
+      categoria: choices('cafe', 'almoco', 'lanche', 'jantar', 'ceia', 'outro'),
+      observacao: stringOrNull,
+    }
+  ),
   pending_ai_queue: record({
     id,
     type: choices('meal_photo', 'meal_text'),
@@ -212,6 +223,7 @@ const tables = {
     }),
     {
       session_id: nullable(id),
+      meal_id: nullable(id),
     }
   ),
   avatar_insights: record({

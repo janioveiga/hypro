@@ -135,6 +135,30 @@ export interface PrescribedWorkoutSession {
   exercicios: PrescribedExercise[];
 }
 
+export type MealSlotCategory = 'cafe' | 'almoco' | 'lanche' | 'jantar' | 'ceia' | 'outro';
+
+export interface RestDayNutritionTarget {
+  calorias_kcal: number;
+  proteina_g: number;
+  carboidrato_g: number;
+  gordura_g: number;
+  fibras_g: number;
+}
+
+export interface MealPlanSlot {
+  id: string;
+  nome: string;
+  categoria: MealSlotCategory;
+  horario_sugerido?: string | null;
+  calorias_kcal: number;
+  proteina_g: number;
+  carboidrato_g: number;
+  gordura_g: number;
+  fibras_g: number;
+  alimentos_sugeridos?: string | null;
+  dias_aplicaveis?: 'todos' | 'treino' | 'descanso';
+}
+
 export interface DailyNutritionTarget {
   calorias_kcal: number;
   proteina_g: number;
@@ -142,6 +166,8 @@ export interface DailyNutritionTarget {
   gordura_g: number;
   fibras_g: number;
   diferenciar_dia_treino_descanso: boolean;
+  metas_dia_descanso?: RestDayNutritionTarget | null;
+  plano_refeicoes?: MealPlanSlot[];
   observacao?: string;
 }
 

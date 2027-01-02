@@ -90,6 +90,11 @@ export interface WorkoutSessionDeleteOptions {
   clinicalFlagsToReplace?: ClinicalFlagRecord[];
 }
 
+export interface MealLogDeleteOptions {
+  gamificationState?: GamificationState;
+  removeGamificationEventIds?: string[];
+}
+
 export interface HyproRepository {
   // 1. User Profile
   getUserProfile(): Promise<UserProfile | null>;
@@ -133,7 +138,7 @@ export interface HyproRepository {
 
   // 9. Meal Logs
   saveMealLog(log: MealLog): Promise<void>;
-  deleteMealLog(id: string): Promise<void>;
+  deleteMealLog(id: string, options?: MealLogDeleteOptions): Promise<void>;
   getMealLogs(fromDate?: string, toDate?: string): Promise<MealLog[]>;
 
   // 10. Meal Favorites

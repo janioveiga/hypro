@@ -4,9 +4,10 @@ import {
   formatRoutineHeadingSuffix,
   formatShortBrDate,
   shiftIsoDays,
+  useRoutineDate,
 } from '../DailyDateSelector';
 import { timing } from '@/components/movement';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Droplets, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { HydrationMode } from '@/core/types/logs';
@@ -31,10 +32,7 @@ export const HydrationTab: React.FC = () => {
     }))
   );
 
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
-  useEffect(() => {
-    setSelectedDate((prev) => (prev > todayIso ? todayIso : prev));
-  }, [todayIso]);
+  const [selectedDate, setSelectedDate] = useRoutineDate(todayIso);
 
   const dayHydrationLogs = useMemo(
     () => allHydrationLogs.filter((h) => h.date.slice(0, 10) === selectedDate),

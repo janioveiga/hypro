@@ -135,7 +135,8 @@ export function forecastLoad(args: ForecastArgs): LoadForecast {
         (s) => s.tipo_serie !== 'aquecimento' && s.status_serie === 'concluida',
       )
       .sort((a, b) => a.set_index - b.set_index);
-    if (sets.length !== e.prescribed_sets || !sets.every(complete)) continue;
+    const minRequired = workIndex != null ? workIndex : 1;
+    if (sets.length < Math.max(e.prescribed_sets, minRequired) || !sets.every(complete)) continue;
     const s =
       workIndex == null
         ? sets.find((row) => row.set_index === setIndex)
@@ -163,7 +164,12 @@ export function forecastLoad(args: ForecastArgs): LoadForecast {
   const { s, capacity } = samples[0];
   const load = s.carga_kg;
   const suggest = (value: number, reason: string): LoadForecast => {
-    const kg = Math.floor(value * 10 + 1e-8) / 10;
+    // Round down to nearest 0.5 kg practical gym increment (fallback to 0.1 kg if delta < 0.5)
+    const stepped = Math.floor(value * 2 + 1e-8) / 2;
+    const kg =
+      Math.abs(stepped - load) >= 0.5
+        ? stepped
+        : Math.floor(value * 10 + 1e-8) / 10;
     return { kg: kg > 0 ? kg : null, reason, sessions };
   };
   const keep = (reason: string): LoadForecast => ({

@@ -16,8 +16,12 @@ export function scientificMemory(history: PlanVersionRecord[], active: number) {
     }
     if (file?.contrato !== '1.0.0' || !file.contexto_cientifico) continue;
     const context: Context = file.contexto_cientifico;
-    checkContext(context);
-    return { contexto_anterior: context, versao_contexto: row.version };
+    try {
+      checkContext(context);
+      return { contexto_anterior: context, versao_contexto: row.version };
+    } catch {
+      continue;
+    }
   }
   return { contexto_anterior: null, versao_contexto: null };
 }

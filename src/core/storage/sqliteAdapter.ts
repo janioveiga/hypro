@@ -353,6 +353,11 @@ export class SqliteHyproRepository implements HyproRepository {
     );
   }
 
+  async deleteClinicalFlag(exercicioId: string): Promise<void> {
+    const db = await this.getDb();
+    await db.run('DELETE FROM clinical_flags WHERE exercicio_id = ?', [exercicioId]);
+  }
+
   async getClinicalFlags(): Promise<ClinicalFlagRecord[]> {
     const db = await this.getDb();
     const res = await db.query('SELECT payload_json FROM clinical_flags');

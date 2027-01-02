@@ -375,7 +375,7 @@ function computeDerived(params: {
   );
 
   // Build pain advisories & double progression signals per exercise
-  const sessionDateById = new Map(params.workoutSessions.map((ws) => [ws.id, ws.date]));
+  const sessionById = new Map(params.workoutSessions.map((ws) => [ws.id, ws]));
   const setsByExec = new Map<string, SetLog[]>();
   for (const s of params.setLogs) {
     const arr = setsByExec.get(s.exercise_execution_id) ?? [];
@@ -387,19 +387,24 @@ function computeDerived(params: {
   const latestCompletedByEx = new Map<string, { date: string; exec: ExerciseExecutionLog; sets: SetLog[] }>();
 
   for (const exec of params.exerciseExecutions) {
-    const date = sessionDateById.get(exec.session_id) ?? params.todayIso;
+    const session = sessionById.get(exec.session_id);
+    if (session?.status === 'abandoned') continue;
+    const date = session?.date ?? params.todayIso;
     const exId = exec.substituted_exercicio_id ?? exec.exercicio_id;
     const sets = setsByExec.get(exec.id) ?? [];
 
     const samples = samplesByEx.get(exId) ?? [];
     for (const s of sets) {
-      if (s.dor_0_10 !== null || (s.red_flags && s.red_flags.length > 0)) {
-        samples.push({ date, dor_0_10: s.dor_0_10, red_flags: s.red_flags ?? [] });
-      }
+      if (s.status_serie === 'pulada') continue;
+      samples.push({ date, dor_0_10: s.dor_0_10 ?? 0, red_flags: s.red_flags ?? [] });
     }
     samplesByEx.set(exId, samples);
 
-    if (!exec.concluido_direto && exec.substituted_exercicio_id === null) {
+    if (
+      !exec.concluido_direto &&
+      exec.substituted_exercicio_id === null &&
+      session?.override_type_applied !== 'deload'
+    ) {
       if (sets.some(s => s.tipo_serie !== 'aquecimento' && s.status_serie === 'concluida')) {
         const prev = latestCompletedByEx.get(exec.exercicio_id);
         if (!prev || date >= prev.date) {
@@ -1669,6 +1674,21 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       todayCheckin: state.todayCheckin,
     });
 
+    if (exec) {
+      const exId = exec.substituted_exercicio_id ?? exec.exercicio_id;
+      const advisory = derived.painAdvisories[exId];
+      if (advisory && (advisory.zone === 'amarelo' || advisory.zone === 'vermelho')) {
+        await repo.saveClinicalFlag({
+          exercicio_id: exId,
+          status: advisory.zone === 'vermelho' ? 'alerta_vermelho' : 'alerta_amarelo',
+          updated_at: new Date().toISOString(),
+          note: advisory.discreetNotice,
+        });
+      } else {
+        await repo.deleteClinicalFlag(exId);
+      }
+    }
+
     set({
       setLogs: nextSets,
       lastWorkingLoads,
@@ -1729,6 +1749,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
           updated_at: new Date().toISOString(),
           note: advisory.discreetNotice,
         });
+      } else {
+        await repo.deleteClinicalFlag(exId);
       }
     }
 

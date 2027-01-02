@@ -22,8 +22,14 @@ import type { CSSProperties } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { buildMetricsDashboard } from '@/core/engine/metricsDashboard';
 import type { MetricsPeriod } from '@/core/engine/metricsDashboard';
+import {
+  computeMuscleFatigue,
+  computeWorkoutDetailsSummary,
+} from '@/core/engine/muscleFatigue';
 import { EnergyHistory } from '@/components/Energy';
 import { Expand } from '@/components/Expand';
+import { MuscleFatigueCard } from '@/components/metrics/MuscleFatigueCard';
+import { WorkoutDetailsSection } from '@/components/metrics/WorkoutDetailsSection';
 import { useSequence } from '@/components/movement';
 import { useBayGymStore } from '@/state/useBayGymStore';
 import './MetricsTab.css';
@@ -364,6 +370,8 @@ export function MetricsTab() {
   const energy = useShowCalories();
   const {
     todayIso,
+    activePlan,
+    userProfile,
     workoutSessions,
     exerciseExecutions,
     setLogs,
@@ -374,6 +382,8 @@ export function MetricsTab() {
   } = useBayGymStore(
     useShallow((state) => ({
       todayIso: state.todayIso,
+      activePlan: state.activePlan,
+      userProfile: state.userProfile,
       workoutSessions: state.workoutSessions,
       exerciseExecutions: state.exerciseExecutions,
       setLogs: state.setLogs,
@@ -387,6 +397,7 @@ export function MetricsTab() {
   const [period, setPeriod] = useState<MetricsPeriod>(7);
   const cards = useRef<HTMLDivElement>(null);
   const perfTitleId = useId();
+  const workoutDetailsTitleId = useId();
   const recTitleId = useId();
   const foodTitleId = useId();
   const bodyTitleId = useId();
@@ -416,6 +427,40 @@ export function MetricsTab() {
       cardioLogs,
       hydrationLogs,
       sleepLogs,
+    ]
+  );
+
+  const muscleFatigue = useMemo(
+    () =>
+      computeMuscleFatigue({
+        todayIso,
+        workoutSessions,
+        exerciseExecutions,
+        setLogs,
+        activePlan,
+      }),
+    [todayIso, workoutSessions, exerciseExecutions, setLogs, activePlan]
+  );
+
+  const workoutDetails = useMemo(
+    () =>
+      computeWorkoutDetailsSummary({
+        todayIso,
+        period,
+        workoutSessions,
+        exerciseExecutions,
+        setLogs,
+        recentCheckins,
+        initialWeight: userProfile?.peso_inicial_kg ?? null,
+      }),
+    [
+      todayIso,
+      period,
+      workoutSessions,
+      exerciseExecutions,
+      setLogs,
+      recentCheckins,
+      userProfile?.peso_inicial_kg,
     ]
   );
 
@@ -515,7 +560,7 @@ export function MetricsTab() {
               aria-label="Período das métricas"
               className="metrics-range"
             >
-              {([7, 28] as const).map((days) => (
+              {([7, 14, 28] as const).map((days) => (
                 <button
                   key={days}
                   type="button"
@@ -566,6 +611,16 @@ export function MetricsTab() {
                 <MetricCard key={key} title={indicators[key][0]} {...card} />
               ))}
             </div>
+          </section>
+        )}
+
+        {perfShown.length > 0 && (
+          <section className="metrics-domain" aria-labelledby={workoutDetailsTitleId}>
+            <h3 id={workoutDetailsTitleId} className="metrics-domain-title">
+              Detalhes do seu treino
+            </h3>
+            <MuscleFatigueCard summary={muscleFatigue} />
+            <WorkoutDetailsSection summary={workoutDetails} showCalories={energy} />
           </section>
         )}
 

@@ -328,7 +328,7 @@ function resolveExerciseAnatomy(
   };
 }
 
-function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boolean {
+export function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boolean {
   const ordered = [...sets]
     .filter((s) => s.tipo_serie === 'trabalho')
     .sort((a, b) => a.set_index - b.set_index);
@@ -338,11 +338,14 @@ function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boole
   let runLength = 0;
   for (let i = 0; i < ordered.length; i++) {
     const cur = ordered[i];
+    const prev = i > 0 ? ordered[i - 1] : null;
     const validRir = cur.rir_real !== null && cur.rir_real >= 1 && cur.rir_real <= 2;
     const validData = cur.reps_feitas !== null && cur.carga_kg !== null;
-    const plannedRest = cur.meta_individual?.descanso_seg ?? prescribedRestSeg;
+    // The rest taken BEFORE `cur` is recorded on `prev.descanso_real_seg` (fallback to cur if legacy)
+    const plannedRest = prev?.meta_individual?.descanso_seg ?? cur.meta_individual?.descanso_seg ?? prescribedRestSeg;
+    const precedingRest = prev ? (prev.descanso_real_seg ?? cur.descanso_real_seg) : null;
     const restOk =
-      runLength === 0 || plannedRest <= 0 || (cur.descanso_real_seg !== null && cur.descanso_real_seg >= plannedRest * 0.8);
+      runLength === 0 || plannedRest <= 0 || (precedingRest !== null && precedingRest >= plannedRest * 0.8);
 
     if (cur.status_serie === 'pulada' || !validRir || !validData || !restOk) {
       runLength = 0;
@@ -351,8 +354,7 @@ function hasIntraSetRirPlateau(sets: SetLog[], prescribedRestSeg: number): boole
 
     if (runLength === 0) {
       runLength = 1;
-    } else {
-      const prev = ordered[i - 1];
+    } else if (prev) {
       if (prev.set_index + 1 === cur.set_index && prev.reps_feitas === cur.reps_feitas && prev.carga_kg === cur.carga_kg) {
         runLength += 1;
         if (runLength >= 3) return true;
@@ -377,6 +379,18 @@ export function isDoubleProgressionReady(exec: ExerciseExecutionLog, sets: SetLo
     return false;
   }
   if (eligibleCompleted.length < exec.prescribed_sets) {
+    return false;
+  }
+  // Safety & clinical alignment with loadForecast: block load increase on any pain (>0), red flags, high fatigue, or technical failure
+  if (
+    eligibleCompleted.some(
+      (s) =>
+        (s.dor_0_10 !== null && s.dor_0_10 > 0) ||
+        (s.red_flags && s.red_flags.length > 0) ||
+        s.fadiga_alta_serie ||
+        s.observacao_padrao === 'falha_tecnica'
+    )
+  ) {
     return false;
   }
   return eligibleCompleted.every((s) => {
@@ -473,7 +487,8 @@ export function computeReviewAggregates(
     }
 
     if (exec.concluido_direto) {
-      const anatomy = resolveExerciseAnatomy(exec.exercicio_id, planExercisesById);
+      const executedId = exec.substituted_exercicio_id ?? exec.exercicio_id;
+      const anatomy = resolveExerciseAnatomy(executedId, planExercisesById);
       volumeNaoVerificadoTotal += exec.prescribed_sets;
       volumeNaoVerificadoPorGrupo[anatomy.grupo_primario] =
         (volumeNaoVerificadoPorGrupo[anatomy.grupo_primario] ?? 0) + exec.prescribed_sets;
@@ -515,7 +530,7 @@ export function computeReviewAggregates(
     }
   }
 
-  // Per-exercise e1RM, post-load-jump exclusion, Double Progression, RIR plateau & reorder metrics
+  // Per-exercise e1RM, post-load-jump exclusion (with linear progression fallback), Double Progression, RIR plateau & reorder metrics
   const exercicios: Record<string, ExerciseReviewAggregate> = {};
   for (const [exercicioId, records] of execsByPrescribedId.entries()) {
     records.sort(
@@ -526,6 +541,7 @@ export function computeReviewAggregates(
     let sessoesTrocadas = 0;
     let reordenadoEmSessoes = 0;
     const e1rmIncluded: ExerciseSessionE1rmPoint[] = [];
+    const e1rmAllValid: ExerciseSessionE1rmPoint[] = [];
     let e1rmExcludedJump = 0;
     let prevMaxLoad: number | null = null;
     let consecutivePlateauSessions = 0;
@@ -543,6 +559,10 @@ export function computeReviewAggregates(
       }
       if (rec.exec.substituted_exercicio_id !== null) {
         sessoesTrocadas += 1;
+        continue;
+      }
+      // Exclude deload sessions from e1RM trend, last working load, and double progression readiness
+      if (rec.session.override_type_applied === 'deload') {
         continue;
       }
 
@@ -563,6 +583,15 @@ export function computeReviewAggregates(
       if (validWorkingSets.length > 0) {
         const sessionMaxLoad = Math.max(...validWorkingSets.map((s) => s.carga_kg!));
         ultimaCargaTrabalhoKg = sessionMaxLoad;
+        const e1rms = validWorkingSets.map((s) => computeE1rmAdjustedRir(s.carga_kg!, s.reps_feitas!, s.rir_real!));
+        const e1rmMedio = round2(e1rms.reduce((acc, v) => acc + v, 0) / e1rms.length);
+        const point: ExerciseSessionE1rmPoint = {
+          date: rec.session.date,
+          session_id: rec.session.id,
+          max_carga_kg: sessionMaxLoad,
+          e1rm_medio: e1rmMedio,
+        };
+        e1rmAllValid.push(point);
 
         const isPostLoadJump = prevMaxLoad !== null && sessionMaxLoad > prevMaxLoad;
         prevMaxLoad = sessionMaxLoad;
@@ -570,14 +599,7 @@ export function computeReviewAggregates(
         if (isPostLoadJump) {
           e1rmExcludedJump += 1;
         } else {
-          const e1rms = validWorkingSets.map((s) => computeE1rmAdjustedRir(s.carga_kg!, s.reps_feitas!, s.rir_real!));
-          const e1rmMedio = round2(e1rms.reduce((acc, v) => acc + v, 0) / e1rms.length);
-          e1rmIncluded.push({
-            date: rec.session.date,
-            session_id: rec.session.id,
-            max_carga_kg: sessionMaxLoad,
-            e1rm_medio: e1rmMedio,
-          });
+          e1rmIncluded.push(point);
         }
       }
 
@@ -591,11 +613,13 @@ export function computeReviewAggregates(
       }
     }
 
+    // Preserve linear progression trend when consecutive load increases left <2 non-jump sessions
+    const e1rmSeries = e1rmIncluded.length >= 2 ? e1rmIncluded : e1rmAllValid;
     const e1rmVariacaoPct =
-      e1rmIncluded.length >= 2
+      e1rmSeries.length >= 2
         ? round2(
-            ((e1rmIncluded[e1rmIncluded.length - 1].e1rm_medio - e1rmIncluded[0].e1rm_medio) /
-              e1rmIncluded[0].e1rm_medio) *
+            ((e1rmSeries[e1rmSeries.length - 1].e1rm_medio - e1rmSeries[0].e1rm_medio) /
+              e1rmSeries[0].e1rm_medio) *
               100
           )
         : null;
@@ -681,16 +705,27 @@ export function computeReviewAggregates(
   const hydroTarget = plan.mesociclo_ativo.metas_diarias_e_por_serie.hidratacao_meta_ml;
   const hydroDaysOnTarget = hydroDays.filter((ml) => ml >= hydroTarget).length;
 
-  // Sleep
-  const sleepInWindow = input.sleepLogs.filter((s) => inWindow(s.date));
+  // Sleep (deduplicated by date, keeping latest entry per day)
+  const sleepByDate = new Map<string, SleepLog>();
+  for (const s of input.sleepLogs) {
+    if (!inWindow(s.date)) continue;
+    sleepByDate.set(s.date.slice(0, 10), s);
+  }
+  const sleepInWindow = Array.from(sleepByDate.values());
   const sleepHours = sleepInWindow.map((s) => s.horas_sono);
   const sleepQualities = sleepInWindow.map((s) => s.qualidade_sono);
   const sleepTargetMin = plan.mesociclo_ativo.metas_diarias_e_por_serie.sono_horas_meta.min;
   const sleepDaysOnTarget = sleepInWindow.filter((s) => s.horas_sono >= sleepTargetMin).length;
   const diasQualidadeBaixa = sleepInWindow.filter((s) => s.qualidade_sono <= 2).length;
+  const lowSleepAlertThreshold = Math.min(7, Math.max(3, Math.ceil(totalDias * 0.35)));
 
-  // Daily checkins (fatigue, creatine, exceptions)
-  const checkinsInWindow = input.dailyCheckins.filter((c) => inWindow(c.date));
+  // Daily checkins (deduplicated by date, keeping latest entry per day)
+  const checkinByDate = new Map<string, DailyCheckinLog>();
+  for (const c of input.dailyCheckins) {
+    if (!inWindow(c.date)) continue;
+    checkinByDate.set(c.date.slice(0, 10), c);
+  }
+  const checkinsInWindow = Array.from(checkinByDate.values());
   const fatigueValues = checkinsInWindow
     .map((c) => c.fadiga_1_5)
     .filter((v): v is 1 | 2 | 3 | 4 | 5 => v !== null);
@@ -701,26 +736,28 @@ export function computeReviewAggregates(
 
   // Optional OLS weight trend over 28-40d lookback window ending at windowEndIso
   const weightLookbackStartMs = endMs - 39 * 86_400_000;
-  const weighIns = input.dailyCheckins
-    .filter((c) => {
-      if (c.peso_jejum_kg === null) return false;
-      const ms = parseUtcDayMs(c.date);
-      return ms >= weightLookbackStartMs && ms <= endMs;
-    })
-    .map((c) => ({ dayMs: parseUtcDayMs(c.date), weight: c.peso_jejum_kg! }))
-    .sort((a, b) => a.dayMs - b.dayMs);
+  const weighInByDate = new Map<string, { dayMs: number; weight: number }>();
+  for (const c of input.dailyCheckins) {
+    if (c.peso_jejum_kg === null) continue;
+    const ms = parseUtcDayMs(c.date);
+    if (ms >= weightLookbackStartMs && ms <= endMs) {
+      weighInByDate.set(c.date.slice(0, 10), { dayMs: ms, weight: c.peso_jejum_kg });
+    }
+  }
+  const weighIns = Array.from(weighInByDate.values()).sort((a, b) => a.dayMs - b.dayMs);
 
   let pesoStatus: 'valido' | 'insuficiente_congelar_calorias' = 'insuficiente_congelar_calorias';
   let tendenciaPesoKgSem: number | null = null;
 
   if (weighIns.length >= 12) {
     const firstMs = weighIns[0].dayMs;
-    const lastMs = endMs;
-    const spanDays = (lastMs - firstMs) / 86_400_000 + 1;
-    const spanWeeks = Math.max(4, spanDays / 7);
+    const lastMs = weighIns[weighIns.length - 1].dayMs;
+    const actualSpanDays = (lastMs - firstMs) / 86_400_000 + 1;
+    const windowSpanDays = (endMs - firstMs) / 86_400_000 + 1;
+    const spanWeeks = Math.max(4, windowSpanDays / 7);
     const avgPerWeek = weighIns.length / spanWeeks;
 
-    if (spanDays >= 28 && avgPerWeek >= 3) {
+    if (actualSpanDays >= 22 && windowSpanDays >= 28 && avgPerWeek >= 3) {
       const xs = weighIns.map((p) => (p.dayMs - firstMs) / 86_400_000);
       const ys = weighIns.map((p) => p.weight);
       const xBar = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -796,7 +833,7 @@ export function computeReviewAggregates(
       media_sono_horas: sleepHours.length > 0 ? round2(mean(sleepHours)!) : null,
       media_qualidade_sono: sleepQualities.length > 0 ? round2(mean(sleepQualities)!) : null,
       dias_qualidade_baixa: diasQualidadeBaixa,
-      alerta_qualidade_sono_baixa: diasQualidadeBaixa >= 7,
+      alerta_qualidade_sono_baixa: diasQualidadeBaixa >= lowSleepAlertThreshold,
     },
     recuperacao: {
       dias_fadiga_registrados: fatigueValues.length,

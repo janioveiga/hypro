@@ -81,10 +81,10 @@ export function evaluatePainGate(
     };
   }
 
-  // Count consecutive sessions from newest with pain >= 3
+  // Count consecutive sessions from newest with pain >= 3 (so 6 -> 4 stays Yellow instead of dropping to Green)
   let consecutiveModerate = 0;
   for (const s of sessionsDesc) {
-    if (s.maxPain !== null && s.maxPain >= 3 && s.maxPain <= 4) {
+    if (s.maxPain !== null && s.maxPain >= 3) {
       consecutiveModerate += 1;
     } else {
       break;

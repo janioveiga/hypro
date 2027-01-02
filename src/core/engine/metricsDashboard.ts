@@ -7,7 +7,7 @@ import type {
   WorkoutSessionLog,
 } from '@/core/types/logs';
 
-export type MetricsPeriod = 7 | 28;
+export type MetricsPeriod = 7 | 14 | 28;
 
 interface MetricsInput {
   todayIso: string;

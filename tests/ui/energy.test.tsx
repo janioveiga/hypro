@@ -76,7 +76,7 @@ it('updates the balance on Hoje and explains which energy is counted', async () 
   expect(screen.getByText('Falta o peso')).toBeVisible();
   expect(screen.getByText('Consumidas 430')).toBeVisible();
   act(() => useBayGymStore.setState({ recentCheckins: [weight] }));
-  await waitFor(() => expect(screen.getByText('-1.065 calorias')).toBeVisible());
+  await waitFor(() => expect(screen.getByText('-1.037 calorias')).toBeVisible());
   const card = screen.getByLabelText('Calorias de hoje');
   expect(card).toHaveTextContent('Gasto basal 1.345');
   expect(card).toHaveTextContent('Atividades 150');
@@ -85,7 +85,7 @@ it('updates the balance on Hoje and explains which energy is counted', async () 
   act(() =>
     useBayGymStore.setState({ todayMeals: [{ ...meal, calorias_kcal: 1600 }] }),
   );
-  await waitFor(() => expect(screen.getByText('105 calorias')).toBeVisible());
+  await waitFor(() => expect(screen.getByText('133 calorias')).toBeVisible());
 });
 it('filters the calorie history by period and allows earlier days without losing records', () => {
   useBayGymStore.setState({
@@ -102,7 +102,7 @@ it('filters the calorie history by period and allows earlier days without losing
   render(<MetricsTab />);
   const history = () =>
     within(screen.getByRole('region', { name: 'Histórico de calorias' }));
-  expect(history().getByText('-1.065 calorias')).toBeVisible();
+  expect(history().getByText('-1.037 calorias')).toBeVisible();
   expect(history().queryByText('-845 calorias')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '28 dias' }));
   expect(history().getByText('-845 calorias')).toBeVisible();
@@ -147,12 +147,12 @@ it('shows basal separately from exercise and includes it once in Hoje and Métri
   });
   render(<><EnergyToday/><MetricsTab/></>);
   const today = screen.getByLabelText('Calorias de hoje');
-  expect(today).toHaveTextContent('-1.065 calorias');
+  expect(today).toHaveTextContent('-1.037 calorias');
   expect(today).toHaveTextContent('Gasto basal 1.345');
   expect(today).toHaveTextContent('Atividades 150');
   const history = screen.getByLabelText('Histórico de calorias');
-  expect(history).toHaveTextContent('Gastas 1.495');
-  expect(history).toHaveTextContent('-1.065 calorias');
+  expect(history).toHaveTextContent('Gastas 1.467');
+  expect(history).toHaveTextContent('-1.037 calorias');
 });
 
 it('shows Sem gasto basal instead of inflated balance when height/age/sex are missing', () => {

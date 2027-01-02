@@ -66,10 +66,18 @@ export function snapshotFields(data: HyproDatabaseSnapshot) {
   return {
     ...data,
     user_profile: data.user_profile && profileFields(data.user_profile),
-    plan_versions: data.plan_versions.map((row) => ({
-      ...row,
-      plan_json: JSON.stringify(planFields(JSON.parse(row.plan_json))),
-    })),
+    plan_versions: data.plan_versions.map((row) => {
+      let normalized = row.plan_json;
+      try {
+        normalized = JSON.stringify(planFields(JSON.parse(row.plan_json)));
+      } catch {
+        // Preserve raw archived string if malformed
+      }
+      return {
+        ...row,
+        plan_json: normalized,
+      };
+    }),
     exercise_executions: data.exercise_executions.map((row) => ({
       ...row,
       encerramento: row.encerramento ?? null,

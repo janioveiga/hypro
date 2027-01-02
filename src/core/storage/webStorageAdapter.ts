@@ -59,7 +59,7 @@ export function computeLastWorkingLoads(
   executions: ExerciseExecutionLog[],
   sets: SetLog[]
 ): Record<string, number> {
-  const sessionDateById = new Map(sessions.map((s) => [s.id, `${s.date}T${s.started_at}`]));
+  const sessionById = new Map(sessions.map((s) => [s.id, s]));
   const execById = new Map(executions.map((e) => [e.id, e]));
 
   const latestByExercise = new Map<string, { sortKey: string; loadKg: number }>();
@@ -71,8 +71,13 @@ export function computeLastWorkingLoads(
     const exec = execById.get(s.exercise_execution_id);
     if (!exec || exec.concluido_direto) continue;
 
+    const session = sessionById.get(exec.session_id);
+    if (session && (session.status === 'abandoned' || session.override_type_applied === 'deload')) {
+      continue;
+    }
+
     const exerciseId = exec.substituted_exercicio_id ?? exec.exercicio_id;
-    const sessionSort = sessionDateById.get(exec.session_id) ?? s.started_at;
+    const sessionSort = session ? `${session.date}T${session.started_at}` : s.started_at;
     const sortKey = `${sessionSort}:${String(s.set_index).padStart(3, '0')}`;
 
     const prev = latestByExercise.get(exerciseId);
@@ -314,6 +319,13 @@ export class WebHyproRepository implements HyproRepository {
     await this.mutateSnapshot((current) => ({
       ...current,
       clinical_flags: upsertByKey(current.clinical_flags, structuredClone(flag), (f) => f.exercicio_id),
+    }));
+  }
+
+  async deleteClinicalFlag(exercicioId: string): Promise<void> {
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      clinical_flags: current.clinical_flags.filter((f) => f.exercicio_id !== exercicioId),
     }));
   }
 

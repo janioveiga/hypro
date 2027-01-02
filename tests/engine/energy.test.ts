@@ -40,20 +40,21 @@ const input = {
   initialWeight: 50,
 };
 const fullProfile = { idade: 25, sexo: 'feminino' as const, altura_cm: 165 };
-it('uses the last known weight on that date and counts extensions and all meals exactly once', () => {
+it('uses the last known weight on that date and counts extensions and all meals exactly once without double-counting basal rest', () => {
   const result = dailyEnergy(activityHistory({ ...input, profile: fullProfile }), [
     { date, calorias_kcal: 750 },
     { date, calorias_kcal: 550 },
     { date: '2026-11-01', calorias_kcal: 450 },
   ]);
+  // 30min workout (105) + 30min cardio (150) = 255 gross; 60min basal overlap = round(1345 * 3600 / 86400) = 56 -> net exercise = 199 -> spent = 1345 + 199 = 1544
   expect(result[0]).toMatchObject({
     date,
     meals: 1300,
     workout: 105,
     cardio: 150,
     basal: 1345,
-    spent: 1600,
-    balance: -300,
+    spent: 1544,
+    balance: -244,
   });
   expect(result[1]).toMatchObject({
     date: '2026-11-01',
@@ -66,7 +67,7 @@ it('uses the last known weight on that date and counts extensions and all meals 
   });
 });
 it('distinguishes a missing weight from a day with no activity or a true zero', () => {
-  const meals = [{ date, calorias_kcal: 1600 }];
+  const meals = [{ date, calorias_kcal: 1544 }];
   expect(dailyEnergy(activityHistory({ ...input, profile: fullProfile }), meals)[0].balance).toBe(0);
   const noWeight = activityHistory({
     ...input,
@@ -75,7 +76,7 @@ it('distinguishes a missing weight from a day with no activity or a true zero', 
     initialWeight: null,
   });
   expect(dailyEnergy(noWeight, meals)[0]).toMatchObject({
-    meals: 1600,
+    meals: 1544,
     balance: null,
     spent: null,
     needsWeight: true,
@@ -83,7 +84,7 @@ it('distinguishes a missing weight from a day with no activity or a true zero', 
   expect(dailyEnergy(activityHistory({ ...input, profile: fullProfile }), [])[0]).toMatchObject({
     meals: null,
     basal: 1345,
-    spent: 1600,
+    spent: 1544,
     balance: null,
   });
 });
@@ -139,32 +140,39 @@ it('reuses partial session time and ignores skipped sets without double counting
     activityHistory({ ...records, workoutSessions: [recording] }),
     meals,
   );
+  // 180s workout (10.5) + 1800s cardio (150) = 160.5 gross; 1980s overlap = round(1345*1980/86400) = 31 -> net 129.5 -> spent 1474.5
   expect(partial[0]).toMatchObject({
     partial: true,
     workout: 10.5,
     basal: 1345,
-    spent: 1505.5,
-    balance: 494.5,
+    spent: 1474.5,
+    balance: 525.5,
   });
   expect(dailyEnergy(activityHistory(records), meals)[0]).toMatchObject({
     partial: false,
     workout: 105,
     basal: 1345,
-    spent: 1600,
-    balance: 400,
+    spent: 1544,
+    balance: 456,
   });
 });
-it('counts resting expenditure once and returns null balance when basal cannot be calculated', () => {
+it('counts resting expenditure once, supports age >= 14 and sexo outro, and returns null balance when basal cannot be calculated', () => {
   const rows = dailyEnergy(activityHistory({ ...input, profile: fullProfile }), [
     { date, calorias_kcal: 1800 }, { date, calorias_kcal: 100 },
     { date: '2027-01-02', calorias_kcal: 1500 }
   ]);
-  expect(rows[0]).toMatchObject({ basal: 1345, spent: 1600, balance: 300 });
+  expect(rows[0]).toMatchObject({ basal: 1345, spent: 1544, balance: 356 });
   expect(rows[1]).toMatchObject({ basal: 1245, spent: 1245, balance: 255 });
   expect(dailyEnergy(activityHistory(input), [{ date, calorias_kcal: 1800 }])[0])
     .toMatchObject({ basal: null, spent: 255, balance: null });
-  for (const partial of [{ ...fullProfile, sexo: 'outro' as const }, { ...fullProfile, idade: 17 }, { ...fullProfile, altura_cm: null }]) {
-    expect(dailyEnergy(activityHistory({ ...input, profile: partial }), [{ date, calorias_kcal: 1800 }])[0])
+  // sexo 'outro' (midpoint -78) and age 16 now compute valid basal expenditure
+  expect(dailyEnergy(activityHistory({ ...input, profile: { ...fullProfile, sexo: 'outro' as const } }), [{ date, calorias_kcal: 1800 }])[0].basal)
+    .toBe(1428);
+  expect(dailyEnergy(activityHistory({ ...input, profile: { ...fullProfile, idade: 16 } }), [{ date, calorias_kcal: 1800 }])[0].basal)
+    .toBe(1390);
+  // Under 14 or missing height still returns null basal
+  for (const invalid of [{ ...fullProfile, idade: 13 }, { ...fullProfile, altura_cm: null }]) {
+    expect(dailyEnergy(activityHistory({ ...input, profile: invalid }), [{ date, calorias_kcal: 1800 }])[0])
       .toMatchObject({ basal: null, spent: 255, balance: null });
   }
 });

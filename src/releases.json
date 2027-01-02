@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.29",
+    "code": 132,
+    "description": "Motor científico refinado (dor, progressão dupla, deload, gasto líquido) + Fadiga Muscular e Detalhes do Treino (7/14/28 dias)"
+  },
+  {
     "version": "3.28",
     "code": 131,
     "description": "Adiciona incrementos por equipamento, calculadora de anilhas, controles de descanso com áudio suave, notificação de cardio, histórico inline com PRs ao vivo, exclusão de séries e correções de execução/HistoryTab"

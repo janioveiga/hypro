@@ -108,11 +108,13 @@ interface Day {
   meals: number | null;
   workout: number | null;
   cardio: number | null;
+  activeSeconds: number;
   needsWeight: boolean;
   partial: boolean;
 }
 
-// Use a full day of resting energy, never the activity-adjusted maintenance target.
+// Use a full day of resting energy and subtract overlapping resting burn during exercise
+// so 1 MET basal is never double-counted in daily total expenditure.
 export function dailyEnergy(
   activity: ReturnType<typeof activityHistory>,
   meals: readonly Pick<MealLog, 'date' | 'calorias_kcal'>[],
@@ -127,6 +129,7 @@ export function dailyEnergy(
         meals: null,
         workout: null,
         cardio: null,
+        activeSeconds: 0,
         needsWeight: false,
         partial: false,
       };
@@ -139,15 +142,24 @@ export function dailyEnergy(
     day.meals = (day.meals ?? 0) + meal.calorias_kcal;
   }
   for (const { session, timing, calories } of activity.workouts) {
+    if (session.status === 'abandoned') continue;
     const day = dayOf(session.date);
     day.partial ||= timing.partial;
-    if (calories !== null) day.workout = (day.workout ?? 0) + calories;
-    else if (timing.seconds !== null) day.needsWeight = true;
+    if (calories !== null) {
+      day.workout = (day.workout ?? 0) + calories;
+      if (timing.seconds !== null) day.activeSeconds += Math.max(0, timing.seconds);
+    } else if (timing.seconds !== null) {
+      day.needsWeight = true;
+    }
   }
-  for (const { record, calories } of activity.cardios) {
+  for (const { record, seconds, calories } of activity.cardios) {
     const day = dayOf(record.date);
-    if (calories !== null) day.cardio = (day.cardio ?? 0) + calories;
-    else day.needsWeight = true;
+    if (calories !== null) {
+      day.cardio = (day.cardio ?? 0) + calories;
+      day.activeSeconds += Math.max(0, seconds);
+    } else {
+      day.needsWeight = true;
+    }
   }
   const weights = activity.weightsByDate(new Set(days.keys()));
   return [...days.values()]
@@ -155,16 +167,33 @@ export function dailyEnergy(
     .map((day) => {
       const resting = restingEnergy(activity.profile ?? null, weights.get(day.date) ?? null);
       const basal = resting === null ? null : Math.round(resting);
-      const exercise =
+      const grossExercise =
         day.workout === null && day.cardio === null
           ? null
           : (day.workout ?? 0) + (day.cardio ?? 0);
-      const spent = basal === null ? exercise : basal + (exercise ?? 0);
+      // Avoid double-counting basal energy during active exercise minutes when basal is known
+      const basalOverlap =
+        resting !== null && day.activeSeconds > 0
+          ? Math.round((resting * Math.min(86_400, day.activeSeconds)) / 86_400)
+          : 0;
+      const netExercise =
+        grossExercise === null ? null : Math.max(0, Math.round((grossExercise - basalOverlap) * 10) / 10);
+      const spent = basal === null ? grossExercise : basal + (netExercise ?? 0);
       const balance =
-        day.meals === null || day.needsWeight || basal === null || (day.partial && exercise === null)
+        day.meals === null || day.needsWeight || basal === null || (day.partial && grossExercise === null)
           ? null
-          : day.meals - (spent ?? 0);
-      return { ...day, basal, spent, balance };
+          : Math.round((day.meals - (spent ?? 0)) * 10) / 10;
+      return {
+        date: day.date,
+        meals: day.meals,
+        workout: day.workout,
+        cardio: day.cardio,
+        needsWeight: day.needsWeight,
+        partial: day.partial,
+        basal,
+        spent,
+        balance,
+      };
     });
 }
 

@@ -222,6 +222,13 @@ export function estimateManualTargets(
   profile: UserProfile,
   activity: (typeof ACTIVITY_LEVELS)[number]
 ) {
+  if (
+    !Number.isFinite(profile.idade) ||
+    profile.idade < 18 ||
+    (profile.sexo !== 'masculino' && profile.sexo !== 'feminino')
+  ) {
+    return null;
+  }
   const weight = profile.peso_inicial_kg;
   const resting = restingEnergy(profile, weight);
   if (resting === null || weight === null) return null;

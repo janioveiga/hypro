@@ -59,10 +59,18 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
 
   const dadosCompletos = withoutSecrets({
     ...fields,
-    plan_versions: fields.plan_versions.map(({ plan_json, original_json: _original, ...version }) => ({
-      ...version,
-      plan_json: JSON.stringify(withoutSecrets(JSON.parse(plan_json))),
-    })),
+    plan_versions: fields.plan_versions.map(({ plan_json, original_json: _original, ...version }) => {
+      let cleanPlanJson = plan_json;
+      try {
+        cleanPlanJson = JSON.stringify(withoutSecrets(JSON.parse(plan_json)));
+      } catch {
+        // Keep raw string if an old archived version is malformed
+      }
+      return {
+        ...version,
+        plan_json: cleanPlanJson,
+      };
+    }),
     pending_ai_queue: snapshot.pending_ai_queue
       .filter((item) => item.type !== 'meal_photo')
       .map(({ image_base64: _image, ...item }) => item),
@@ -108,7 +116,9 @@ export function createReviewPacket(snapshot: HyproDatabaseSnapshot, todayIso: st
       fim
     ),
     resumo_logs: {
-      treino: inPeriod(snapshot.workout_sessions).map((session) => ({
+      treino: inPeriod(snapshot.workout_sessions)
+        .filter((session) => session.status !== 'abandoned')
+        .map((session) => ({
         data: day(session.date),
         versao_plano: session.plan_version,
         sessao_id: session.sessao_id,

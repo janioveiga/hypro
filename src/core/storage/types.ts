@@ -112,6 +112,7 @@ export interface HyproRepository {
 
   // 4. Clinical Flags
   saveClinicalFlag(flag: ClinicalFlagRecord): Promise<void>;
+  deleteClinicalFlag(exercicioId: string): Promise<void>;
   getClinicalFlags(): Promise<ClinicalFlagRecord[]>;
 
   // 5. Workout Sessions

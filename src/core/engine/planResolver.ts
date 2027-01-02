@@ -210,9 +210,16 @@ export function resolveDailyPlan(
               ? Math.max(1, Math.round(weekSets * overrideMultiplier))
               : weekSets;
 
-          const lastLoad =
+          const isDeloadOverride = overrideActive && ov?.tipo === 'deload';
+          const rawLastLoad =
             typeof lastLoadsByExercise[ex.exercicio_id] === 'number' && lastLoadsByExercise[ex.exercicio_id] > 0
               ? lastLoadsByExercise[ex.exercicio_id]
+              : null;
+          const lastLoad =
+            rawLastLoad !== null
+              ? isDeloadOverride
+                ? roundToHalfKg(rawLastLoad * 0.875)
+                : rawLastLoad
               : null;
 
           const aquecimento_resolvido: ResolvedWarmupSet[] = ex.series_aquecimento_sugeridas.map((w) => ({
@@ -226,9 +233,20 @@ export function resolveDailyPlan(
             // Never repeat a failure or drop prescription on extra weekly sets.
             ...(ex.series_personalizadas && {
               series_personalizadas: ex.series_personalizadas.slice(0, finalSets).map(row => {
-                if (!overrideRirRange) return row;
+                const deloadedLoad =
+                  isDeloadOverride && row.carga_alvo_kg !== null
+                    ? roundToHalfKg(row.carga_alvo_kg * 0.875)
+                    : row.carga_alvo_kg;
+                if (!overrideRirRange) {
+                  return deloadedLoad !== row.carga_alvo_kg ? { ...row, carga_alvo_kg: deloadedLoad } : row;
+                }
                 const reserve = Math.min(5, Math.max(overrideRirRange.min, Math.min(overrideRirRange.max, row.rir_alvo)));
-                return { ...row, rir_alvo: reserve, tipo_serie: row.tipo_serie === 'ate_falha' && reserve > 0 ? 'trabalho' as const : row.tipo_serie };
+                return {
+                  ...row,
+                  carga_alvo_kg: deloadedLoad,
+                  rir_alvo: reserve,
+                  tipo_serie: row.tipo_serie === 'ate_falha' && reserve > 0 ? 'trabalho' as const : row.tipo_serie,
+                };
               }),
             }),
             series_alvo: finalSets,
@@ -316,6 +334,7 @@ export function resolvePrescribedSessionForDate(
 
   const ajustes = day.weekMeta?.ajustes_series_por_exercicio ?? {};
   const ov = day.overrideApplied;
+  const isDeloadOverride = Boolean(ov && ov.tipo === 'deload');
   const overrideRirRange = ov ? parseRirRange(ov.rir_alvo) : null;
   const overrideMultiplier =
     ov && typeof ov.multiplicador_series === 'number' && ov.multiplicador_series > 0
@@ -334,10 +353,16 @@ export function resolvePrescribedSessionForDate(
         overrideMultiplier !== null && weekSets > 0
           ? Math.max(1, Math.round(weekSets * overrideMultiplier))
           : weekSets;
-      const lastLoad =
+      const rawLastLoad =
         typeof lastLoadsByExercise[ex.exercicio_id] === 'number' &&
         lastLoadsByExercise[ex.exercicio_id] > 0
           ? lastLoadsByExercise[ex.exercicio_id]
+          : null;
+      const lastLoad =
+        rawLastLoad !== null
+          ? isDeloadOverride
+            ? roundToHalfKg(rawLastLoad * 0.875)
+            : rawLastLoad
           : null;
       const aquecimento_resolvido: ResolvedWarmupSet[] = ex.series_aquecimento_sugeridas.map(
         (w) => ({
@@ -350,13 +375,20 @@ export function resolvePrescribedSessionForDate(
         ...ex,
         ...(ex.series_personalizadas && {
           series_personalizadas: ex.series_personalizadas.slice(0, finalSets).map((row) => {
-            if (!overrideRirRange) return row;
+            const deloadedLoad =
+              isDeloadOverride && row.carga_alvo_kg !== null
+                ? roundToHalfKg(row.carga_alvo_kg * 0.875)
+                : row.carga_alvo_kg;
+            if (!overrideRirRange) {
+              return deloadedLoad !== row.carga_alvo_kg ? { ...row, carga_alvo_kg: deloadedLoad } : row;
+            }
             const reserve = Math.min(
               5,
               Math.max(overrideRirRange.min, Math.min(overrideRirRange.max, row.rir_alvo))
             );
             return {
               ...row,
+              carga_alvo_kg: deloadedLoad,
               rir_alvo: reserve,
               tipo_serie:
                 row.tipo_serie === 'ate_falha' && reserve > 0

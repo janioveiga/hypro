@@ -426,6 +426,13 @@ export class WebHyproRepository implements HyproRepository {
     }));
   }
 
+  async deleteSetLog(id: string): Promise<void> {
+    await this.mutateSnapshot((current) => ({
+      ...current,
+      set_logs: current.set_logs.filter((s) => s.id !== id),
+    }));
+  }
+
   async getSetLogsByExecution(executionId: string): Promise<SetLog[]> {
     await this.ensureLoaded();
     return structuredClone(

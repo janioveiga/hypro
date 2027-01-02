@@ -128,6 +128,7 @@ export interface HyproRepository {
 
   // 7. Set Logs
   saveSetLog(setLog: SetLog): Promise<void>;
+  deleteSetLog(id: string): Promise<void>;
   getSetLogsByExecution(executionId: string): Promise<SetLog[]>;
   getAllSetLogs(): Promise<SetLog[]>;
   getLastWorkingLoadsByExercise(): Promise<Record<string, number>>;

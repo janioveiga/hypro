@@ -472,11 +472,25 @@ export class WebHyproRepository implements HyproRepository {
     }));
   }
 
-  async deleteMealLog(id: string): Promise<void> {
-    await this.mutateSnapshot((current) => ({
-      ...current,
-      meal_logs: current.meal_logs.filter((m) => m.id !== id),
-    }));
+  async deleteMealLog(
+    id: string,
+    options?: import('./types').MealLogDeleteOptions
+  ): Promise<void> {
+    await this.mutateSnapshot((current) => {
+      const removedEventIds = options?.removeGamificationEventIds
+        ? new Set(options.removeGamificationEventIds)
+        : null;
+      return {
+        ...current,
+        meal_logs: current.meal_logs.filter((m) => m.id !== id),
+        gamification_state: options?.gamificationState
+          ? structuredClone(options.gamificationState)
+          : current.gamification_state,
+        gamification_events: removedEventIds
+          ? current.gamification_events.filter((ev) => !removedEventIds.has(ev.id))
+          : current.gamification_events,
+      };
+    });
   }
 
   async getMealLogs(fromDate?: string, toDate?: string): Promise<MealLog[]> {

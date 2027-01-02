@@ -3,6 +3,7 @@ import type {
   CreatineSupplement,
   DailyNutritionTarget,
   DayOfWeek,
+  MealPlanSlot,
   PlanoAtivo,
   PrescribedExercise,
   TemporaryOverride,
@@ -45,6 +46,8 @@ export interface ResolvedDayPlan {
   cardioPrescribedToday: boolean;
   cardioPrescription: CardioPrescription;
   nutrition: DailyNutritionTarget;
+  nutritionDayType: 'treino' | 'descanso' | 'padrao';
+  mealPlanSlots: MealPlanSlot[];
   hydrationMetaMl: number;
   sleepMeta: { min: number; ideal: number };
   supplements: CreatineSupplement[];
@@ -241,6 +244,33 @@ export function resolveDailyPlan(
     : null;
 
   const cardioDays = resolveCardioDays(plan);
+  const baseNutrition = metas.nutricao_diaria;
+  const isTrainingDay = tipoDia === 'treino';
+  const differentiates = Boolean(
+    baseNutrition.diferenciar_dia_treino_descanso && baseNutrition.metas_dia_descanso
+  );
+  const nutritionDayType: 'treino' | 'descanso' | 'padrao' = differentiates
+    ? isTrainingDay
+      ? 'treino'
+      : 'descanso'
+    : 'padrao';
+  const nutrition: DailyNutritionTarget =
+    differentiates && !isTrainingDay && baseNutrition.metas_dia_descanso
+      ? {
+          ...baseNutrition,
+          calorias_kcal: baseNutrition.metas_dia_descanso.calorias_kcal,
+          proteina_g: baseNutrition.metas_dia_descanso.proteina_g,
+          carboidrato_g: baseNutrition.metas_dia_descanso.carboidrato_g,
+          gordura_g: baseNutrition.metas_dia_descanso.gordura_g,
+          fibras_g: baseNutrition.metas_dia_descanso.fibras_g,
+        }
+      : baseNutrition;
+
+  const mealPlanSlots: MealPlanSlot[] = (baseNutrition.plano_refeicoes ?? []).filter((slot) => {
+    const scope = slot.dias_aplicaveis ?? 'todos';
+    if (scope === 'todos') return true;
+    return isTrainingDay ? scope === 'treino' : scope === 'descanso';
+  });
 
   return {
     dateIso: normalizedDate,
@@ -255,7 +285,9 @@ export function resolveDailyPlan(
     session: resolvedSession,
     cardioPrescribedToday: cardioDays.has(dayOfWeek),
     cardioPrescription: metas.cardio_prescricao,
-    nutrition: metas.nutricao_diaria,
+    nutrition,
+    nutritionDayType,
+    mealPlanSlots,
     hydrationMetaMl: metas.hidratacao_meta_ml,
     sleepMeta: metas.sono_horas_meta,
     supplements: metas.suplementacao_diaria,

@@ -453,6 +453,78 @@ export function PlanEditor({
               }
             />
           </div>
+          <div className="pt-3 space-y-3 border-t border-slate-200 mt-3">
+            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer min-h-[40px]">
+              <input
+                type="checkbox"
+                checked={daily.nutricao_diaria.diferenciar_dia_treino_descanso}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  update((next) => {
+                    next.nutricao_diaria.diferenciar_dia_treino_descanso = checked;
+                    if (checked && !next.nutricao_diaria.metas_dia_descanso) {
+                      const base = next.nutricao_diaria;
+                      const restCarb = Math.max(0, Math.round(base.carboidrato_g * 0.8));
+                      const restKcal = Math.max(
+                        1000,
+                        Math.round(base.proteina_g * 4 + restCarb * 4 + base.gordura_g * 9)
+                      );
+                      next.nutricao_diaria.metas_dia_descanso = {
+                        calorias_kcal: restKcal,
+                        proteina_g: base.proteina_g,
+                        carboidrato_g: restCarb,
+                        gordura_g: base.gordura_g,
+                        fibras_g: base.fibras_g,
+                      };
+                    }
+                  });
+                }}
+                className="w-5 h-5 accent-[#E63946]"
+              />
+              Diferenciar metas de dia de treino e dia de descanso
+            </label>
+            {daily.nutricao_diaria.diferenciar_dia_treino_descanso &&
+              daily.nutricao_diaria.metas_dia_descanso && (
+                <div className="rounded-xl bg-slate-50 p-3 space-y-2">
+                  <p className="text-xs font-bold text-slate-600 uppercase">
+                    Metas em dias de descanso
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {NUTRITION_FIELDS.map(([field, label, min]) => (
+                      <NumberField
+                        key={`rest_${field}`}
+                        label={`${label} (descanso)`}
+                        min={min}
+                        value={daily.nutricao_diaria.metas_dia_descanso![field]}
+                        onChange={(value) =>
+                          update((next) => {
+                            if (next.nutricao_diaria.metas_dia_descanso) {
+                              next.nutricao_diaria.metas_dia_descanso[field] = value;
+                            }
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            <label className="block space-y-1 text-sm font-semibold">
+              <span>Observação nutricional (opcional)</span>
+              <input
+                type="text"
+                className="bay-input w-full"
+                value={daily.nutricao_diaria.observacao ?? ''}
+                placeholder="Ex: Priorizar carboidrato antes e após o treino"
+                onChange={(e) =>
+                  update((next) => {
+                    const val = e.target.value;
+                    if (val.trim()) next.nutricao_diaria.observacao = val;
+                    else delete next.nutricao_diaria.observacao;
+                  })
+                }
+              />
+            </label>
+          </div>
         </details>
         <details className="rounded-xl border border-blue-100 p-3">
           <summary className="cursor-pointer font-semibold text-[var(--brand)]">Cardio</summary>

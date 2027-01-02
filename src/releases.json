@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.27",
+    "code": 130,
+    "description": "Adiciona Plano Alimentar editável, diferenciação real de metas treino vs descanso, templates com categorias e porções, edição inline, rollback atômico de XP, gestão da fila offline e virada automática à meia-noite"
+  },
+  {
     "version": "3.26",
     "code": 129,
     "description": "Adiciona ErrorBoundary, recuperação de boot, storage atômico com migrações, backup/share resiliente, hardening Android 15 com Wake Lock, WebGL seguro e Service Worker leve"

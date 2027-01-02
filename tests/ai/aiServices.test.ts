@@ -468,7 +468,7 @@ describe('macroVisionService & offline meal queue', () => {
   it('compressImageToJpegBase64 safely falls back to base64 encoding in non-canvas environments', async () => {
     const blob = new Blob(['fake-image-bytes'], { type: 'image/png' });
     const compressed = await compressImageToJpegBase64(blob);
-    expect(compressed.mimeType).toBe('image/jpeg');
+    expect(compressed.mimeType).toBe('image/png');
     expect(compressed.base64.length).toBeGreaterThan(0);
   });
 

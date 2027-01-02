@@ -551,9 +551,29 @@ export class SqliteHyproRepository implements HyproRepository {
     );
   }
 
-  async deleteMealLog(id: string): Promise<void> {
+  async deleteMealLog(
+    id: string,
+    options?: import('./types').MealLogDeleteOptions
+  ): Promise<void> {
     const db = await this.getDb();
-    await db.run('DELETE FROM meal_logs WHERE id = ?', [id]);
+    if (!options?.gamificationState && !options?.removeGamificationEventIds?.length) {
+      await db.run('DELETE FROM meal_logs WHERE id = ?', [id]);
+      return;
+    }
+    const set: capSQLiteSet[] = [{ statement: 'DELETE FROM meal_logs WHERE id = ?', values: [id] }];
+    if (options.gamificationState) {
+      set.push({
+        statement: 'INSERT OR REPLACE INTO gamification_state (id, payload_json) VALUES (?, ?)',
+        values: ['default', JSON.stringify(options.gamificationState)],
+      });
+    }
+    for (const evId of options.removeGamificationEventIds ?? []) {
+      set.push({
+        statement: 'DELETE FROM gamification_events WHERE id = ?',
+        values: [evId],
+      });
+    }
+    await db.executeSet(set, true);
   }
 
   async getMealLogs(fromDate?: string, toDate?: string): Promise<MealLog[]> {

@@ -1,0 +1,709 @@
+/* GymBay 3.31 — Refinamento visual da versão 3.30 original
+   Foco:
+   1. Hierarquia visual consistente e escala tipográfica uniforme
+   2. Eliminação de excesso de "+ / −" em cards/botões (chevron geométrico discreto apenas em disclosures)
+   3. Remoção de traços, divisórias e tags/pílulas redundantes
+   4. Correção definitiva do menu "Trocar treino" (stacking context, largura responsiva e animação)
+   5. Espaçamento e distribuição uniforme, superfícies limpas e transições fluidas
+   Preserva: identidade 3.30 (Azul padrão + 5 paletas), Claro/Escuro/Sistema,
+   3 níveis de movimento + prefers-reduced-motion e .clinical-studio 100% intacto. */
+
+:root {
+  interpolate-size: allow-keywords;
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --lift-refined: 0 2px 10px rgb(15 23 42 / 4%), 0 10px 26px rgb(15 23 42 / 5%);
+  --lift-popover: 0 20px 44px rgb(15 23 42 / 18%), 0 4px 12px rgb(15 23 42 / 8%);
+}
+
+:root[data-scheme="dark"] {
+  --lift-refined: 0 4px 20px rgb(0 0 0 / 34%), inset 0 0 0 1px rgb(255 255 255 / 7%);
+  --lift-popover: 0 24px 52px rgb(0 0 0 / 56%), inset 0 0 0 1px rgb(255 255 255 / 11%);
+}
+
+/* ==========================================================================
+   1. Remoção global do excesso de "+ / −" (cards, AppBar, botões aria-expanded)
+   ========================================================================== */
+
+body #root :is(summary, button[aria-expanded])::after,
+body #root details[open] > summary::after,
+body #root button[aria-expanded="true"]::after,
+body #root .shell.gymbay .appbar button.profile::after,
+body #root .shell.gymbay .appbar button.profile[aria-expanded="true"]::after {
+  content: none !important;
+}
+
+/* Chevron discreto (via mask-image imune ao border-color:transparent de elevation.css)
+   aplicado SOMENTE em disclosures reais (<summary>), nunca em botões de ação nem em .plans */
+body #root details:not(.plans) > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+body #root details:not(.plans) > summary::after,
+body #root .shell.gymbay .today-panel .energy-row-embedded > summary::after {
+  content: "" !important;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: auto;
+  background-color: currentColor;
+  opacity: 0.45;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(0deg);
+  transition: transform 220ms var(--ease-fluid), opacity 180ms ease;
+  pointer-events: none;
+}
+
+body #root details:not(.plans) > summary:hover::after,
+body #root .shell.gymbay .today-panel .energy-row-embedded > summary:hover::after {
+  opacity: 0.85;
+}
+
+body #root details:not(.plans)[open] > summary::after,
+body #root .shell.gymbay .today-panel .energy-row-embedded[open] > summary::after {
+  content: "" !important;
+  transform: rotate(180deg);
+  opacity: 0.8;
+}
+
+/* Reajuste do layout em grid do Saldo estimado (energy-row-embedded) para o chevron discreto */
+body #root .shell.gymbay .today-panel .energy-row-embedded > summary {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 8px;
+  min-height: 48px;
+  border-radius: 14px;
+  background: transparent;
+  transition: background-color 180ms ease;
+}
+
+@media (hover: hover) {
+  body #root .shell.gymbay .today-panel .energy-row-embedded > summary:hover {
+    background: var(--tint);
+  }
+}
+
+body #root .shell.gymbay .today-panel .energy-row-embedded > summary::after {
+  grid-column: 3;
+  margin-inline-start: 0;
+  justify-self: center;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-ink);
+}
+
+@media (forced-colors: active) {
+  body #root details:not(.plans) > summary::after,
+  body #root .shell.gymbay .today-panel .energy-row-embedded > summary::after {
+    background-color: ButtonText;
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   2. Correção definitiva do botão e menu "Trocar treino" (.session .plans)
+   ========================================================================== */
+
+body #root .hoje-hero {
+  position: relative;
+  z-index: 1;
+}
+
+body #root .hoje-hero:has(.plans[open]) {
+  z-index: 50;
+}
+
+body #root .shell.gymbay .session {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--solid) 24%, transparent),
+              0 2px 8px rgb(15 23 42 / 8%) !important;
+}
+
+body #root .shell.gymbay .session:has(.plans[open]) {
+  z-index: 50;
+}
+
+body #root .shell.gymbay .session .session-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+
+/* Mantém .plans sempre alinhado no topo direito (sem position:absolute top:50% que espremia o título no desktop) */
+body #root .shell.gymbay .session .plans {
+  position: relative;
+  right: auto;
+  top: auto;
+  transform: none;
+  flex-shrink: 0;
+  z-index: 55;
+}
+
+body #root .shell.gymbay .session .plans > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px !important;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1 !important;
+  white-space: nowrap;
+  color: #ffffff;
+  background: rgb(255 255 255 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 180ms ease, transform 160ms var(--ease-fluid);
+}
+
+body #root .shell.gymbay .session .plans > summary:hover {
+  background: rgb(255 255 255 / 26%);
+}
+
+body #root .shell.gymbay .session .plans[open] > summary {
+  background: rgb(255 255 255 / 28%);
+}
+
+body #root .shell.gymbay .session .plans > summary .plans-chevron {
+  transition: transform 220ms var(--ease-fluid);
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+body #root .shell.gymbay .session .plans[open] > summary .plans-chevron {
+  transform: rotate(180deg);
+}
+
+body #root .shell.gymbay .session .plans > div.bay-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  z-index: 60;
+  width: min(320px, calc(100vw - 32px));
+  min-width: 248px;
+  max-height: min(56dvh, 360px);
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift-popover) !important;
+  transform-origin: top right;
+}
+
+body #root .shell.gymbay .session .plans[open] > div.bay-card {
+  animation: plans-pop-in 190ms var(--ease-fluid) both;
+}
+
+@keyframes plans-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+body #root .shell.gymbay .session .plans > div.bay-card > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+body #root .shell.gymbay .session .plans > div.bay-card > button:hover {
+  background: var(--surface-subtle);
+}
+
+body #root .shell.gymbay .session .plans > div.bay-card > button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+body #root .shell.gymbay .session .plans > div.bay-card > button .plans-today-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--brand);
+  flex-shrink: 0;
+}
+
+/* Textura decorativa da sessão mais sutil e limpa */
+body #root .shell.gymbay .session .session-art svg {
+  opacity: 0.16;
+  right: -64px;
+}
+
+body #root .shell.gymbay .session .eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+body #root .shell.gymbay .session h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 2.6vw, 1.6875rem);
+  font-weight: 750;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  margin: 10px 0 0;
+  margin-right: 0 !important;
+  text-align: left;
+}
+
+body #root .shell.gymbay .session > p {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  margin: 6px 0 0;
+  margin-right: 0 !important;
+  opacity: 0.92;
+  text-align: left;
+}
+
+body #root .shell.gymbay .session .session-cta {
+  margin-top: 16px;
+  min-height: 48px;
+  border-radius: var(--radius-control);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 600px) {
+  body #root .shell.gymbay .session {
+    padding: 24px 28px;
+  }
+  body #root .shell.gymbay .session .session-art svg {
+    right: 6%;
+    opacity: 0.22;
+  }
+}
+
+/* ==========================================================================
+   3. Eliminação de traços, divisórias ríspidas e tags redundantes
+   ========================================================================== */
+
+/* Remove divisórias inset 1px que poluíam listas e seções; substitui por respiro uniforme */
+body #root .shell.gymbay .today-panel {
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] {
+  gap: 4px;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button {
+  padding: 10px 8px;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  transition: background-color 180ms ease;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button + button {
+  box-shadow: none !important;
+  border-radius: 14px !important;
+}
+
+body #root .shell.gymbay .today-panel .day-cards + .energy-embedded {
+  box-shadow: none !important;
+  padding-top: 2px;
+}
+
+body #root .shell.gymbay .today-panel .day-cards[data-count] > button > .habit-progress {
+  height: 5px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+:root[data-scheme="dark"] body #root .shell.gymbay .today-panel .day-cards[data-count] > button > .habit-progress {
+  background: rgb(255 255 255 / 10%);
+}
+
+/* Remove linha divisória horizontal e tag-pílula redundante no Protocolo */
+body #root .protocol-section {
+  padding-top: 6px;
+  box-shadow: none !important;
+}
+
+body #root .protocol-section .protocol-badge.bay-pill {
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0;
+  color: var(--brand);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-height: 0;
+}
+
+/* Remove linha divisória horizontal nos grupos de Configurações */
+body #root .settings-group {
+  padding-top: 6px;
+  gap: 12px;
+  box-shadow: none !important;
+}
+
+/* Remove linha divisória acima de "Técnica e opções" no card de exercício */
+body #root .exercise-tools {
+  border-top: 0 !important;
+  box-shadow: none !important;
+  margin-top: 2px;
+  padding-top: 0;
+}
+
+body #root .exercise-tools > summary {
+  min-height: 40px;
+  padding: 4px 2px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--brand);
+  line-height: 1.3;
+}
+
+/* Remove traço duro na barra de data retroativa */
+body #root .shell.gymbay .daily-date-retro-row {
+  box-shadow: none !important;
+  padding-top: 4px;
+}
+
+/* Suaviza tag redundante no cabeçalho do ActiveExerciseRunner (mantém texto no DOM) */
+body #root .shell.gymbay .exercise-runner .bay-card .runner-header-meta > .bay-pill,
+body #root .exercise-runner .bay-card.runner-header .runner-header-meta > .bay-pill {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 2px 0 !important;
+  border-radius: 0;
+  color: var(--muted-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+  min-height: 0;
+}
+
+/* Deixa .selection-cue ultra-discreto sem desequilibrar botões já destacados */
+body #root .selection-cue {
+  width: 6px;
+  height: 6px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+/* Alinha botão Biblioteca no cabeçalho do Histórico com o padrão secundário (igual Medidas corporais) */
+body #root .history-tab .library-entry .bay-btn-primary {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift-refined) !important;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  font-weight: 650;
+}
+
+body #root .history-tab .library-entry .bay-btn-primary:hover:not(:disabled) {
+  background: var(--tint);
+  color: var(--brand);
+}
+
+/* ==========================================================================
+   4. Hierarquia visual constante, superfícies uniformes e espaçamento limpo
+   ========================================================================== */
+
+body #root :is(.bay-card, .exercise, .history-card, .metrics-card, .gb-focus, .today-panel, .preferences section):not(:where(.clinical-studio, .clinical-studio *)) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--lift-refined);
+}
+
+/* Evita sombras duplas dentro de cards */
+body #root :is(.bay-card, .exercise, .history-card, .metrics-card, .preferences section, dialog)
+  :is(.bay-card, .bay-card-sm):not(.plans > .bay-card):not(:where(.clinical-studio, .clinical-studio *)) {
+  box-shadow: inset 0 0 0 1px var(--line-soft) !important;
+}
+
+/* Suaviza sombras e bordas brutas legadas em telas secundárias */
+body #root [class*="shadow-[0_3px_0_#111318]"]:not(:where(.clinical-studio, .clinical-studio *)) {
+  box-shadow: var(--lift-refined) !important;
+}
+
+body #root .shell.gymbay .appbar {
+  padding-block: 6px;
+  gap: 6px;
+}
+
+body #root .shell.gymbay .appbar button.profile {
+  padding-inline: 4px 10px;
+  border-radius: 14px;
+  gap: 10px;
+}
+
+body #root .shell.gymbay .appbar button:not(.profile) {
+  border-radius: 14px;
+  transition: background-color 180ms ease, transform 150ms var(--ease-fluid);
+}
+
+/* Espaçamento e ritmo consistentes no Hoje */
+body #root .hoje-layout {
+  gap: 16px;
+}
+
+body #root .hoje-layout .daily-overview {
+  gap: 16px;
+}
+
+body #root .hoje-exercises {
+  gap: 12px;
+  margin-top: 4px;
+}
+
+body #root .hoje-exercises-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  padding-inline: 2px;
+}
+
+body #root .exercise-list {
+  gap: 12px;
+}
+
+body #root .exercise-list > article.exercise {
+  padding: 16px 18px;
+}
+
+body #root .exercise-row {
+  gap: 12px;
+  align-items: center;
+}
+
+body #root .exercise-row .sequence {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+body #root .exercise-row h3 {
+  font-size: 0.975rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+body #root .exercise-row p {
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+  margin-top: 2px;
+}
+
+body #root .exercise-row > button.bay-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Foco da semana: distribuição simétrica de 7 colunas e destaque limpo para hoje/qualificado */
+body #root .shell.gymbay .gb-focus {
+  padding: 18px 20px;
+  gap: 14px;
+}
+
+body #root .gb-focus .focus-title h2 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+body #root .gb-focus .focus-title p {
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+  line-height: 1.4;
+}
+
+body #root .gb-focus .gb-week > div:first-of-type {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  gap: 4px;
+}
+
+body #root .gb-focus .gb-week button {
+  padding: 4px 0;
+  gap: 6px;
+  border-radius: 12px;
+  transition: background-color 160ms ease, transform 150ms var(--ease-fluid);
+}
+
+body #root .gb-focus .gb-week button > span {
+  font-variant-numeric: tabular-nums;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+body #root .gb-focus .gb-week button[data-today="true"]:not([data-qualified="true"]) > span {
+  box-shadow: inset 0 0 0 2px var(--brand) !important;
+  color: var(--brand);
+  font-weight: 750;
+}
+
+body #root .gb-focus .gb-week button[data-qualified="true"] > span {
+  background: var(--solid);
+  color: #ffffff;
+}
+
+/* Métricas: hierarquia tipográfica, cards de altura uniforme e "Detalhes" limpo */
+body #root .metrics-dashboard .metrics-range {
+  border-radius: 16px;
+  padding: 4px;
+  box-shadow: var(--lift-refined);
+}
+
+body #root .metrics-dashboard .metrics-period {
+  border-radius: 12px;
+  font-weight: 650;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+body #root .metrics-dashboard .metrics-grid {
+  gap: 12px;
+}
+
+body #root .metrics-dashboard .metrics-card {
+  padding: 16px;
+  gap: 6px;
+}
+
+body #root .metrics-dashboard .metric-value {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.25rem, 3cqi, 1.625rem);
+  letter-spacing: -0.03em;
+}
+
+body #root .metrics-dashboard .metric-meta-details {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+body #root .metrics-dashboard .metric-details {
+  padding-top: 6px;
+  min-height: 40px;
+  font-size: 0.78125rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--brand);
+  gap: 4px;
+}
+
+body #root .metrics-dashboard .metric-details::after {
+  width: 12px;
+  height: 12px;
+}
+
+/* Alinhamento tabular para todos os relógios e métricas numéricas */
+body #root :is(.workout-session-bar-clock, .focus-ring strong, .font-mono-num) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Espaçamento consistente em desktop */
+@media (min-width: 900px) and (min-height: 541px) {
+  body #root .hoje-layout:has(.daily-overview) {
+    column-gap: 24px;
+    row-gap: 20px;
+  }
+  body #root .hoje-layout .daily-overview {
+    gap: 20px;
+  }
+  body #root .hoje-exercises {
+    gap: 14px;
+  }
+  body #root .metrics-dashboard .metrics-grid {
+    gap: 16px;
+  }
+}
+
+/* ==========================================================================
+   5. Transições e micro-interações fluidas (respeitando motion & reduced-motion)
+   ========================================================================== */
+
+body #root .bay-btn,
+body #root .shell.gymbay .rail > button,
+body #root .shell.gymbay .today-panel .day-cards > button {
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 200ms var(--ease-fluid),
+    transform 160ms var(--ease-fluid),
+    scale 150ms var(--ease-fluid);
+}
+
+:root:not([data-motion="off"]) body #root :is(.bay-btn, .session .plans > summary, .shell.gymbay .rail > button):active:not(:disabled) {
+  scale: 0.98;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    interpolate-size: numeric-only;
+  }
+  body #root .shell.gymbay .session .plans[open] > div.bay-card {
+    animation: none;
+  }
+  body #root details:not(.plans) > summary::after,
+  body #root .shell.gymbay .session .plans > summary .plans-chevron,
+  body #root .bay-btn,
+  body #root .shell.gymbay .rail > button {
+    transition: none !important;
+  }
+  body #root :is(.bay-btn, .session .plans > summary, .shell.gymbay .rail > button):active:not(:disabled) {
+    scale: none !important;
+  }
+}
+
+:root[data-motion="off"] {
+  interpolate-size: numeric-only;
+}
+:root[data-motion="off"] body #root .shell.gymbay .session .plans[open] > div.bay-card {
+  animation: none !important;
+}
+:root[data-motion="off"] body #root details:not(.plans) > summary::after,
+:root[data-motion="off"] body #root .shell.gymbay .session .plans > summary .plans-chevron {
+  transition: none !important;
+}

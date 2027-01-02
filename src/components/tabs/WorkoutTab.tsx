@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  ChevronDown,
   Dumbbell,
   Play,
   RefreshCw,
@@ -157,6 +158,32 @@ export const WorkoutTab: React.FC = () => {
 
   const swapDialogRef = useRef<HTMLDialogElement | null>(null);
   useModalDialog(swapDialogRef, Boolean(swapTarget));
+
+  const plansRef = useRef<HTMLDetailsElement | null>(null);
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const el = plansRef.current;
+      if (!el?.open) return;
+      const target = event.target as Node | null;
+      if (target && !el.contains(target)) {
+        el.open = false;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const el = plansRef.current;
+      if (event.key === 'Escape' && el?.open) {
+        event.preventDefault();
+        el.open = false;
+        (el.querySelector('summary') as HTMLElement | null)?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   const closeSwap=()=>{
     const dialog=swapDialogRef.current;
@@ -497,14 +524,18 @@ export const WorkoutTab: React.FC = () => {
             </g>
           </svg>
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="session-top flex items-center justify-between gap-2">
           <span className="eyebrow">Semana {resolvedDay?.weekNumber ?? 1}</span>
-          {allSessions.length > 0 && <details className="plans">
-            <summary>{effectiveSession ? 'Trocar treino' : 'Escolher treino'}</summary>
-            <div className="bay-card">
+          {allSessions.length > 0 && <details ref={plansRef} className="plans">
+            <summary>
+              <span>{effectiveSession ? 'Trocar treino' : 'Escolher treino'}</span>
+              <ChevronDown size={15} className="plans-chevron" aria-hidden="true" />
+            </summary>
+            <div className="bay-card" role="group" aria-label="Sessões disponíveis">
               {allSessions.map((s) => (
                 <button
                   key={s.sessao_id}
+                  type="button"
                   aria-pressed={(selectedSessionId ?? effectiveSession?.sessao_id) === s.sessao_id}
                   onClick={(e) => {
                     e.currentTarget.closest('details')?.removeAttribute('open');
@@ -520,8 +551,10 @@ export const WorkoutTab: React.FC = () => {
                     selectSessionForToday(s.sessao_id);
                   }}
                 >
-                  {s.nome}
-                  {resolvedDay?.session?.sessao_id === s.sessao_id ? ' · Hoje' : ''}
+                  <span>{s.nome}</span>
+                  {resolvedDay?.session?.sessao_id === s.sessao_id && (
+                    <small className="plans-today-tag">Hoje</small>
+                  )}
                 </button>
               ))}
             </div>

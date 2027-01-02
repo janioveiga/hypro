@@ -89,6 +89,8 @@ export function WeeklyFocus() {
             <button
               key={d.date}
               disabled={!d.total}
+              data-today={d.date === state.todayIso ? "true" : undefined}
+              data-qualified={d.qualified ? "true" : undefined}
               aria-expanded={selected === d.date}
               onClick={() => pick(selected === d.date ? "" : d.date)}
               aria-label={

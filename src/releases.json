@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.31",
+    "code": 135,
+    "description": "Refinamento visual da estética 3.30 original: hierarquia e espaçamento uniformes, remoção do excesso de '+ / −' e traços/tags redundantes, transições fluidas e correção definitiva do botão Trocar treino sobre o Foco da semana"
+  },
+  {
     "version": "3.30",
     "code": 133,
     "description": "Motor de Calibração Adaptativa Local (EWMA+OLS, TDEE diagnóstico, RIR empírico, Prontidão e deload reativo 1-toque) + tela Corpo com fotos locais offline"

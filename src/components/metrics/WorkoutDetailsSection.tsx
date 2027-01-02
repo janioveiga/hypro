@@ -115,7 +115,7 @@ export const WorkoutDetailsSection: React.FC<WorkoutDetailsSectionProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="metrics-icon flex size-8 shrink-0 items-center justify-center rounded-xl"
-                style={{ '--metric-color': '#315df5' } as React.CSSProperties}
+                style={{ '--metric-color': 'var(--brand)' } as React.CSSProperties}
               >
                 <Clock className="size-4" aria-hidden="true" />
               </span>
@@ -132,7 +132,7 @@ export const WorkoutDetailsSection: React.FC<WorkoutDetailsSectionProps> = ({
           </p>
           <AreaSparkline
             values={durationSeries}
-            color="#315df5"
+            color="var(--brand)"
             gradientId={`${uid}-dur`}
           />
         </article>

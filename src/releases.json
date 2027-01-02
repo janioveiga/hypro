@@ -1,5 +1,10 @@
 [
   {
+    "version": "3.30-newui",
+    "code": 134,
+    "description": "Refatoração estética completa (Obsidian, Electric Lime e porcelana limpa) com transições fluidas, menos poluição visual, barra de progresso por exercício e preservação de 100% das funções e da dualidade clínica"
+  },
+  {
     "version": "3.30",
     "code": 133,
     "description": "Motor de Calibração Adaptativa Local (EWMA+OLS, TDEE diagnóstico, RIR empírico, Prontidão e deload reativo 1-toque) + tela Corpo com fotos locais offline"

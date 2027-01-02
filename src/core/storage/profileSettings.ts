@@ -96,7 +96,7 @@ export function validateSettings(value: unknown): PersonalSettings {
     a !== undefined &&
     (!a ||
       !["Claro", "Escuro", "Sistema"].includes(a.mode) ||
-      !["Azul", "Verde", "Roxo", "Laranja", "Vermelho"].includes(a.color) ||
+      !["Lima", "Azul", "Verde", "Roxo", "Laranja", "Vermelho"].includes(a.color) ||
       !["Mínimo", "Máximo", "Ultra"].includes(a.movement))
   )
     throw invalid;

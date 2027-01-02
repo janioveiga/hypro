@@ -7,6 +7,7 @@ import { accountStorageName } from "@/core/storage/localAccounts";
 import { safeReadJson, safeSetItem } from "@/core/utils/safeStorage";
 const key = accountStorageName("gymbay.appearance.v1");
 const colors = {
+  Lima: ["#3d6e00", "#b8ff38", "#a4f624"],
   Azul: ["#155cea", "#70b5ff", "#097aff"],
   Verde: ["#008236", "#72e65a", "#38c421"],
   Roxo: ["#7629ed", "#c699ff", "#9945ff"],
@@ -19,7 +20,7 @@ type Pref = {
   mode: keyof typeof modes;
   movement: Level;
 };
-const DEFAULT_PREF: Pref = { color: "Azul", mode: "Sistema", movement: "Máximo" };
+const DEFAULT_PREF: Pref = { color: "Lima", mode: "Sistema", movement: "Máximo" };
 function loadStoredPref(): Pref {
   const p = safeReadJson<Partial<Pref>>(key);
   if (p && p.color && Object.hasOwn(colors, p.color) && p.mode && Object.hasOwn(modes, p.mode)) {
@@ -37,14 +38,20 @@ function apply() {
   const root = document.documentElement,
     dark =
       pref.mode === "Escuro" || (pref.mode === "Sistema" && media?.matches);
+  const isLima = pref.color === "Lima";
   setMotionLevel(pref.movement);
-  root.style.setProperty("--accent", colors[pref.color][2]);
+  root.style.setProperty("--accent", isLima && dark ? colors.Lima[1] : colors[pref.color][2]);
   root.dataset.scheme = dark ? "dark" : "light";
+  root.dataset.accent = pref.color.toLowerCase();
   root.style.setProperty("--brand", colors[pref.color][dark ? 1 : 0]);
-  root.style.setProperty("--solid", colors[pref.color][0]);
+  root.style.setProperty(
+    "--solid",
+    isLima ? (dark ? colors.Lima[1] : colors.Lima[2]) : colors[pref.color][0],
+  );
+  root.style.setProperty("--on-solid", isLima ? "#11160b" : "#ffffff");
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", dark ? "#000000" : colors[pref.color][0]);
+    ?.setAttribute("content", dark ? "#0b0d0a" : isLima ? "#f6f7f4" : colors[pref.color][0]);
 }
 media?.addEventListener?.("change", apply);
 apply();
@@ -95,6 +102,7 @@ export function Appearance() {
           <button
             key={color}
             type="button"
+            data-color={color}
             aria-label={color}
             aria-pressed={color === p.color}
             onClick={() => save({ ...p, color })}

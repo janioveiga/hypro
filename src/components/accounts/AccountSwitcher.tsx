@@ -1,4 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { closeActiveRepository } from '@/core/storage';
 import {
   createLocalAccount,
   listLocalAccounts,
@@ -18,6 +21,7 @@ export function AccountSwitcher() {
     setBusy(true);
     try {
       await cancelRestEndNotification();
+      await closeActiveRepository();
       signOutLocalAccount(profileName);
       window.location.reload();
     } catch {
@@ -45,8 +49,25 @@ export function AccountPicker() {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
 
-  function openAccount(select: () => void) {
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void CapApp.addListener('backButton', () => {
+      void CapApp.exitApp();
+    }).then((listener) => {
+      if (active) handle = listener;
+      else void listener.remove();
+    }).catch(() => {});
+    return () => {
+      active = false;
+      void handle?.remove();
+    };
+  }, []);
+
+  async function openAccount(select: () => void) {
     try {
+      await closeActiveRepository();
       select();
       window.location.reload();
     } catch {
@@ -56,11 +77,11 @@ export function AccountPicker() {
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (name.trim()) openAccount(() => createLocalAccount(name));
+    if (name.trim()) void openAccount(() => createLocalAccount(name));
   }
 
   return (
-    <main className="min-h-dvh max-w-[540px] mx-auto px-4 py-8 space-y-5">
+    <main className="min-h-dvh max-w-[540px] mx-auto px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] space-y-5">
       <h1 className="text-2xl font-bold">Escolher conta local</h1>
       <ul className="space-y-2">
         {listLocalAccounts().map((account) => (
@@ -68,7 +89,7 @@ export function AccountPicker() {
             <button
               className="bay-btn bay-btn-soft"
               type="button"
-              onClick={() => openAccount(() => selectLocalAccount(account.id))}
+              onClick={() => void openAccount(() => selectLocalAccount(account.id))}
             >
               {account.name}
             </button>

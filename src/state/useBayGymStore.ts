@@ -10,6 +10,8 @@ import {clientFor, decodeConnection, testConnection} from '@/core/ai/provider';
 import type { HistoryEdit } from '@/core/engine/history';
 import { createReviewPacket } from '@/core/engine/reviewPacket';
 import { accountStorageName } from '@/core/storage/localAccounts';
+import { safeGetItem, safeRemoveItem, safeSetItem } from '@/core/utils/safeStorage';
+import { genId, getTodayIsoLocal, shiftIsoDays as addDaysIso } from '@/core/utils/timeAndId';
 import { parseProposal } from '@/core/engine/protocolExchange';
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
@@ -77,6 +79,8 @@ import type {
 } from '@/core/types/logs';
 import type { DayOfWeek, PlanoAtivo } from '@/core/types/protocol';
 
+export { getTodayIsoLocal };
+
 export type BayGymTabId = 'biblioteca' | 'historico' | 'treino' | 'cardio' | 'macros' | 'agua' | 'sono' | 'checkin' | 'metricas' | 'protocolo' | 'perfil';
 
 const AVATAR_STORAGE_KEY = accountStorageName('baygym_avatar_id');
@@ -86,24 +90,20 @@ const REST_NOTIFICATION_ID = 42001;
 type LastExercisePointer = { sessionId: string; executionId: string };
 function readLastExercise(): LastExercisePointer | null {
   try {
-    const raw = globalThis.localStorage?.getItem(LAST_EXERCISE_KEY);
+    const raw = safeGetItem(LAST_EXERCISE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (typeof parsed?.sessionId === 'string' && typeof parsed?.executionId === 'string') {
       return { sessionId: parsed.sessionId, executionId: parsed.executionId };
     }
   } catch {
-    /* ignore storage errors */
+    /* ignore malformed pointer */
   }
   return null;
 }
 function writeLastExercise(pointer: LastExercisePointer | null): void {
-  try {
-    if (!pointer) globalThis.localStorage?.removeItem(LAST_EXERCISE_KEY);
-    else globalThis.localStorage?.setItem(LAST_EXERCISE_KEY, JSON.stringify(pointer));
-  } catch {
-    /* ignore storage errors */
-  }
+  if (!pointer) safeRemoveItem(LAST_EXERCISE_KEY);
+  else safeSetItem(LAST_EXERCISE_KEY, JSON.stringify(pointer));
 }
 
 export function getLastExerciseForSession(sessionId: string): string | null {
@@ -123,14 +123,6 @@ export function setBayGymRepositoryForTesting(repo: HyproRepository | null): voi
   repoInstance = repo;
 }
 
-export function getTodayIsoLocal(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 // Only seed the intake date. A later edit in Medidas takes precedence over a
 // repeated export, and blank intake fields must not clear unrelated day data.
 async function intakeCheckin(profile: UserProfile, previous: UserProfile | null) {
@@ -148,40 +140,13 @@ async function intakeCheckin(profile: UserProfile, previous: UserProfile | null)
   if (Object.keys(patch).length) return withMeasurements(row, date, getTodayIsoLocal(), patch);
 }
 
-function addDaysIso(baseIso: string, deltaDays: number): string {
-  const [y, m, d] = baseIso.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + deltaDays);
-  return dt.toISOString().slice(0, 10);
-}
-
-function genId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}_${crypto.randomUUID()}`;
-  }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
-
 function readStoredAvatar(): BayGymAvatarId {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const val = window.localStorage.getItem(AVATAR_STORAGE_KEY) as BayGymAvatarId | null;
-      if (val) return val;
-    }
-  } catch {
-    // ignore
-  }
-  return 'care';
+  const val = safeGetItem(AVATAR_STORAGE_KEY) as BayGymAvatarId | null;
+  return val || 'care';
 }
 
 function persistStoredAvatar(id: BayGymAvatarId): void {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(AVATAR_STORAGE_KEY, id);
-    }
-  } catch {
-    // ignore
-  }
+  safeSetItem(AVATAR_STORAGE_KEY, id);
 }
 
 export async function triggerBayHaptic(kind: 'light' | 'medium' | 'heavy' = 'medium'): Promise<void> {
@@ -220,14 +185,18 @@ export async function scheduleRestEndNotification(
       if (req.display !== 'granted') return;
     }
     if (!restChannelReady && Capacitor.getPlatform() === 'android') {
-      await LocalNotifications.createChannel({
-        id: REST_NOTIFICATION_CHANNEL_ID,
-        name: 'Descanso entre séries',
-        description: 'Aviso ao concluir o descanso entre séries do treino',
-        importance: 4,
-        vibration: true,
-      }).catch(() => {});
-      restChannelReady = true;
+      try {
+        await LocalNotifications.createChannel({
+          id: REST_NOTIFICATION_CHANNEL_ID,
+          name: 'Descanso entre séries',
+          description: 'Aviso ao concluir o descanso entre séries do treino',
+          importance: 4,
+          vibration: true,
+        });
+        restChannelReady = true;
+      } catch {
+        // Leave restChannelReady false so the next notification retries channel creation.
+      }
     }
     await LocalNotifications.cancel({ notifications: [{ id: REST_NOTIFICATION_ID }] });
     await LocalNotifications.schedule({
@@ -241,12 +210,34 @@ export async function scheduleRestEndNotification(
             at: new Date(Date.now() + delaySec * 1000),
             allowWhileIdle: true,
           },
+          extra: { kind: 'rest' },
           smallIcon: 'ic_stat_gymbay',
         },
       ],
     });
   } catch {
     // safe no-op on Web/jsdom
+  }
+}
+
+export async function getExactAlarmStatus(): Promise<'granted' | 'denied' | 'prompt' | 'unsupported'> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return 'unsupported';
+  try {
+    const status = await LocalNotifications.checkExactNotificationSetting();
+    if (status.exact_alarm === 'granted') return 'granted';
+    if (status.exact_alarm === 'denied') return 'denied';
+    return 'prompt';
+  } catch {
+    return 'unsupported';
+  }
+}
+
+export async function openExactAlarmSettings(): Promise<void> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+  try {
+    await LocalNotifications.changeExactNotificationSetting();
+  } catch {
+    // ignore on older Android versions without exact alarm settings screen
   }
 }
 
@@ -765,6 +756,9 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         repo.getActiveTimer(),
       ]);
 
+      const loadErr = repo.getLoadError?.();
+      if (loadErr) throw loadErr;
+
       const activePlanRec = planVersions.find(p => p.is_active);
       const lastWorkingLoads = computeLastWorkingLoads(workoutSessions, exerciseExecutions, setLogs);
       let activePlan: PlanoAtivo | null = null;
@@ -773,7 +767,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
           const parsed = JSON.parse(activePlanRec.plan_json) as PlanoAtivo;
           activePlan = parsed.schema_version === '1.1.0' ? parsed : upgradeV1ToV1_1(parsed);
         } catch {
-          activePlan = null;
+          throw new Error('Não foi possível ler o plano ativo salvo. Seus registros foram preservados.');
         }
       }
 
@@ -890,7 +884,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   saveApiKey: async (apiKey) => {
     const {config} = decodeConnection(apiKey, get().userProfile);
     await secureKeyStore.setGeminiApiKey(apiKey);
-    localStorage.setItem(preferenceKeys.provider,config.provider);
+    safeSetItem(preferenceKeys.provider, config.provider);
     await get().updateUserProfile({
       modelo_agente_protocolo: config.protocolModel,
       modelo_assistente_rapido: config.fastModel,
@@ -901,7 +895,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
   clearApiKey: async () => {
     await secureKeyStore.clearGeminiApiKey();
-    localStorage.removeItem(preferenceKeys.provider);
+    safeRemoveItem(preferenceKeys.provider);
     set({ hasAiKey: false });
   },
 
@@ -952,7 +946,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
         created_at:now,next_review_date:plan.data_proxima_revisao,trigger_event:trigger,
         plan_json:JSON.stringify(plan),report_markdown:summary,summary_diff_markdown:summary,is_active:true,
     }, savedProfile, checkin);
-    localStorage.removeItem(preferenceKeys.proposal);
+    safeRemoveItem(preferenceKeys.proposal);
     set({pendingPlanProposal:null,activeTab:'treino',reviewOpen:false,selectedSessionId:null});
     await get().init();
   },
@@ -1049,7 +1043,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
 
       Object.assign(result.plan, schedule(profile.intervalo_revisao_dias, getTodayIsoLocal()));
       await secureKeyStore.setGeminiApiKey(apiKey);
-      localStorage.setItem(preferenceKeys.provider,config.provider);
+      safeSetItem(preferenceKeys.provider, config.provider);
       const checkin = await intakeCheckin(profile, get().userProfile);
       await repo.savePlanVersion({
         id: genId('plan_v1'),
@@ -1131,7 +1125,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   selectSessionForToday: (sessaoId) => {
-    localStorage.setItem(preferenceKeys.session,JSON.stringify({date:get().todayIso,id:sessaoId,version:get().activePlan?.versao ?? 0}));
+    safeSetItem(preferenceKeys.session, JSON.stringify({date:get().todayIso,id:sessaoId,version:get().activePlan?.versao ?? 0}));
     const state = get();
     const running = runningToday(state.workoutSessions, state.todayIso, state.activePlan?.versao);
     const session = running.reverse().find(ws => ws.sessao_id === sessaoId);
@@ -2407,7 +2401,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       ...(options?.sessionId ? { session_id: options.sessionId } : {}),
     };
 
-    await Promise.all([repo.saveGamificationState(updatedGam), repo.addGamificationEvent(event)]);
+    await repo.saveGamificationAward(updatedGam, event);
     set({
       gamification: updatedGam,
       gamificationEvents: [event, ...state.gamificationEvents].slice(0, 40),
@@ -2428,7 +2422,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       reportMarkdown: check.report,
       summaryDiffMarkdown: check.summary,
     };
-    localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
+    safeSetItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({pendingPlanProposal:proposal,reviewOpen:true});
   },
 
@@ -2526,7 +2520,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       reportMarkdown: result.reportMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
-    localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
+    safeSetItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({ pendingPlanProposal: proposal, reviewOpen: true });
     return proposal;
   },
@@ -2568,7 +2562,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       reportMarkdown: result.summaryDiffMarkdown,
       summaryDiffMarkdown: result.summaryDiffMarkdown,
     };
-    localStorage.setItem(preferenceKeys.proposal, JSON.stringify(proposal));
+    safeSetItem(preferenceKeys.proposal, JSON.stringify(proposal));
     set({ pendingPlanProposal: proposal, settingsOpen: false, reviewOpen: true });
     return proposal;
   },
@@ -2625,8 +2619,8 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       summary_diff_markdown: proposal.summaryDiffMarkdown,
       is_active: true,
     });
-    localStorage.removeItem(preferenceKeys.proposal);
-    localStorage.removeItem(preferenceKeys.session);
+    safeRemoveItem(preferenceKeys.proposal);
+    safeRemoveItem(preferenceKeys.session);
     writeLastExercise(null);
     set({ pendingPlanProposal: null, reviewOpen: false, activeExerciseExecutionId:null, selectedSessionId:null });
     await get().init();
@@ -2634,7 +2628,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
   },
 
   discardPendingPlanProposal: () => {
-    localStorage.removeItem(preferenceKeys.proposal);
+    safeRemoveItem(preferenceKeys.proposal);
     set({ pendingPlanProposal: null });
   },
 
@@ -2682,7 +2676,7 @@ export const useBayGymStore = create<BayGymState>((set, get) => ({
       set({ userProfile: updated, activePlan: next, reviewDue: reviewIsDue(next, today),
         planVersions: planVersions.map(row => row.id === record.id ? snapshot : row),
         pendingPlanProposal: pending });
-      if (pending) localStorage.setItem(preferenceKeys.proposal, JSON.stringify(pending));
+      if (pending) safeSetItem(preferenceKeys.proposal, JSON.stringify(pending));
       return;
     }
     await getRepo().saveUserProfile(updated);

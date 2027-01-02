@@ -1,6 +1,7 @@
 import type { UserProfile } from "../types/logs";
 import type { PlanoAtivo } from "../types/protocol";
 import { DEFAULT_PROTOCOL_MODEL, DEFAULT_FAST_MODEL } from "../ai/geminiClient";
+import { utcTimestampToLocalDateIso } from "../utils/timeAndId";
 import { computeLevelFromXp } from "../engine/gamificationEngine";
 import {
   createEmptyDatabaseSnapshot,
@@ -47,15 +48,17 @@ export function recentSnapshot(source: Snapshot, end: string): Snapshot {
   const { start } = periodEnding(end);
   const inside = (day: string) =>
     day.slice(0, 10) >= start && day.slice(0, 10) <= end;
+  const insideTimestamp = (ts: string) => {
+    const localDay = utcTimestampToLocalDateIso(ts);
+    return localDay >= start && localDay <= end;
+  };
   const dated = (row: { date: string }) => inside(row.date);
   const recent = createEmptyDatabaseSnapshot();
   // The protocol contains its own profile summary. Don't attach the separate
   // personal profile, previous plan documents, settings or queued photos.
   recent.plan_versions = source.plan_versions.filter((v) => v.is_active).map(({original_json: _original, ...v}) => v);
   recent.disabled_exercises = source.disabled_exercises;
-  recent.clinical_flags = source.clinical_flags.filter((row) =>
-    inside(row.updated_at),
-  );
+  recent.clinical_flags = source.clinical_flags;
   recent.workout_sessions = source.workout_sessions.filter(dated);
   const sessions = new Set(recent.workout_sessions.map((w) => w.id));
   recent.exercise_executions = source.exercise_executions.filter((e) =>
@@ -70,18 +73,16 @@ export function recentSnapshot(source: Snapshot, end: string): Snapshot {
   recent.hydration_logs = source.hydration_logs.filter(dated);
   recent.daily_checkins = source.daily_checkins.filter(dated);
   recent.meal_logs = source.meal_logs.filter(dated);
-  recent.meal_favorites = source.meal_favorites.filter((f) =>
-    inside(f.created_at),
-  );
+  recent.meal_favorites = source.meal_favorites;
   recent.gamification_events = source.gamification_events.filter(dated);
   recent.gamification_state = xpFromEvents(recent.gamification_events);
   recent.avatar_insights = source.avatar_insights.filter((a) =>
-    inside(a.created_at),
+    insideTimestamp(a.created_at),
   );
   const timer = source.active_timer;
   if (
     timer &&
-    inside(timer.started_at) &&
+    insideTimestamp(timer.started_at) &&
     (timer.kind === "cardio" ||
       recent.exercise_executions.some((e) =>
         timer.ref_id.startsWith(e.id + ":"),
@@ -125,10 +126,22 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     oldActive && (!newActive || oldActive.version > newActive.version)
       ? oldActive
       : newActive;
-  const plans = join(a.plan_versions, b.plan_versions, id).map((p) => ({
-    ...p,
-    is_active: p.id === chosen?.id,
-  }));
+  const rawPlans = join(a.plan_versions, b.plan_versions, id);
+  const seenVersions = new Set<number>();
+  let maxVersion = rawPlans.reduce((m, p) => Math.max(m, p.version), 0);
+  const plans = rawPlans.map((p) => {
+    let version = p.version;
+    if (seenVersions.has(version)) {
+      maxVersion += 1;
+      version = maxVersion;
+    }
+    seenVersions.add(version);
+    return {
+      ...p,
+      version,
+      is_active: p.id === chosen?.id,
+    };
+  });
   if (
     a.active_timer &&
     b.active_timer &&
@@ -193,7 +206,9 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
       b.disabled_exercises,
       exercise,
     ),
-    clinical_flags: join(a.clinical_flags, b.clinical_flags, exercise),
+    clinical_flags: join(a.clinical_flags, b.clinical_flags, exercise, (local, incoming) =>
+      incoming.updated_at >= local.updated_at ? incoming : local
+    ),
     workout_sessions: join(a.workout_sessions, b.workout_sessions, id),
     exercise_executions: join(a.exercise_executions, b.exercise_executions, id),
     set_logs: join(a.set_logs, b.set_logs, id),

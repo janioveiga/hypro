@@ -1,6 +1,9 @@
 import {useShallow} from 'zustand/react/shallow';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { useWakeLock } from '@/core/utils/wakeLock';
 
 import {
   AnimatePresence,
@@ -200,9 +203,16 @@ const ActiveAccount: React.FC = () => {
     setActiveTab:s.setActiveTab, selectedAvatarId:s.selectedAvatarId, reviewDue:s.reviewDue,
     setReviewOpen:s.setReviewOpen, setSettingsOpen:s.setSettingsOpen, error:s.error,
     clearError:s.clearError, activeWorkoutSession:s.activeWorkoutSession,
+    activeTimer:s.activeTimer,
     activeExerciseExecutionId:s.activeExerciseExecutionId,
     openExerciseRunner:s.openExerciseRunner,
   })));
+  useWakeLock(
+    Boolean(
+      state.activeTimer ||
+      (state.activeWorkoutSession?.status === 'in_progress' && !state.activeWorkoutSession.paused_at)
+    )
+  );
   const {
     initialized,
     init,
@@ -302,11 +312,40 @@ const ActiveAccount: React.FC = () => {
       )
         void init();
     }
+    const onNativeResume = () => {
+      window.dispatchEvent(new Event("baygym:app-resume"));
+      refreshDay();
+    };
     document.addEventListener("visibilitychange", refreshDay);
     const timer = window.setInterval(refreshDay, 30000);
+
+    let active = true;
+    const handles: Array<{ remove: () => Promise<void> }> = [];
+    if (Capacitor.isNativePlatform()) {
+      void CapApp.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) onNativeResume();
+      }).then((h) => {
+        if (active) handles.push(h);
+        else void h.remove();
+      }).catch(() => {});
+      void CapApp.addListener("resume", onNativeResume).then((h) => {
+        if (active) handles.push(h);
+        else void h.remove();
+      }).catch(() => {});
+      void LocalNotifications.addListener("localNotificationActionPerformed", (action) => {
+        const kind = action.notification?.extra?.kind;
+        useBayGymStore.getState().setActiveTab(kind === "cardio" ? "cardio" : "treino");
+      }).then((h) => {
+        if (active) handles.push(h);
+        else void h.remove();
+      }).catch(() => {});
+    }
+
     return () => {
+      active = false;
       document.removeEventListener("visibilitychange", refreshDay);
       window.clearInterval(timer);
+      for (const h of handles) void h.remove();
     };
   }, [initialized, init]);
 
@@ -317,11 +356,27 @@ const ActiveAccount: React.FC = () => {
     let listener: { remove: () => Promise<void> } | null = null;
     void CapApp.addListener("backButton", () => {
       const store = useBayGymStore.getState();
-      const openDialogs = document.querySelectorAll("dialog[open]");
-      if (openDialogs.length > 0 && !store.settingsOpen && !store.reviewOpen) {
-        const top = openDialogs[openDialogs.length - 1] as HTMLDialogElement;
-        const cancelEvent = new Event("cancel", { cancelable: true });
-        if (top.dispatchEvent(cancelEvent)) top.close?.();
+      const openDialogs = Array.from(document.querySelectorAll("dialog[open]")) as HTMLDialogElement[];
+      if (openDialogs.length > 0) {
+        const top = openDialogs[openDialogs.length - 1];
+        const labelId = top.getAttribute("aria-labelledby");
+        const isTopDrawer =
+          (labelId === "settings-drawer-title" && store.settingsOpen) ||
+          (labelId === "season-recap-title" && store.reviewOpen);
+        if (!isTopDrawer) {
+          const cancelEvent = new Event("cancel", { cancelable: true });
+          if (top.dispatchEvent(cancelEvent)) top.close?.();
+          return;
+        }
+      }
+      if (!store.activePlan) {
+        const backEvent = new Event("baygym:onboarding-back", { cancelable: true });
+        window.dispatchEvent(backEvent);
+        if (backEvent.defaultPrevented) return;
+        const hasActiveSession =
+          store.activeWorkoutSession?.status === "in_progress" || store.activeTimer !== null;
+        if (hasActiveSession) void CapApp.minimizeApp?.().catch(() => {});
+        else void CapApp.exitApp();
         return;
       }
       const handled = handleAppBackAction({
@@ -341,7 +396,12 @@ const ActiveAccount: React.FC = () => {
         closeEphemeralRunner: () => store.setEphemeralPracticeExerciseId(null),
         setActiveTab: store.setActiveTab,
       });
-      if (!handled) void CapApp.exitApp();
+      if (!handled) {
+        const hasActiveSession =
+          store.activeWorkoutSession?.status === "in_progress" || store.activeTimer !== null;
+        if (hasActiveSession) void CapApp.minimizeApp?.().catch(() => {});
+        else void CapApp.exitApp();
+      }
     }).then((handle) => {
       if (active) listener = handle;
       else void handle.remove();
@@ -357,6 +417,28 @@ const ActiveAccount: React.FC = () => {
       <p role="status" className="p-8 text-center">
         Abrindo o GymBay…
       </p>
+    );
+  if (!activePlan && state.error)
+    return (
+      <main
+        data-theme-mode={themeMode}
+        className="min-h-dvh max-w-[540px] mx-auto px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] flex items-center justify-center"
+      >
+        <section role="alert" className="bay-card p-6 space-y-4 w-full">
+          <h1 className="font-display font-bold text-xl">Não foi possível abrir seus dados locais</h1>
+          <p className="text-sm">{state.error}</p>
+          <p className="text-xs opacity-80">
+            Seus registros existentes não foram apagados nem substituídos pelo cadastro inicial.
+          </p>
+          <button
+            type="button"
+            onClick={() => void init()}
+            className="bay-btn bay-btn-primary w-full"
+          >
+            Tentar novamente
+          </button>
+        </section>
+      </main>
     );
   if (!activePlan)
     return (
@@ -590,9 +672,11 @@ const ActiveAccount: React.FC = () => {
       {/* A rotation or interrupted exit must never leave navigation waiting on an old view. */}
       {inLibrary && (
         <main key="biblioteca" data-view="biblioteca">
-          <Suspense fallback={<p role="status">Abrindo biblioteca…</p>}>
-            <TabContent id="biblioteca" />
-          </Suspense>
+          <ErrorBoundary key="err-biblioteca" title="Não foi possível abrir a Biblioteca.">
+            <Suspense fallback={<p role="status">Abrindo biblioteca…</p>}>
+              <TabContent id="biblioteca" />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       )}
       {/* Preserve the open form, timer and scroll position during a quick lookup. */}
@@ -643,9 +727,11 @@ const ActiveAccount: React.FC = () => {
               </motion.section>
             )}
           </AnimatePresence>
-          <Suspense fallback={<p role="status">Carregando…</p>}>
-            <TabContent id={baseTab} />
-          </Suspense>
+          <ErrorBoundary key={baseTab}>
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TabContent id={baseTab} />
+            </Suspense>
+          </ErrorBoundary>
       </main>
       <Suspense fallback={null}>
         {reviewMounted && <SeasonRecapModal />}

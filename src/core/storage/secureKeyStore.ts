@@ -1,4 +1,5 @@
 import { accountStorageName, activeAccountId } from './localAccounts';
+import { safeGetItem, safeRemoveItem, safeSetItem } from '../utils/safeStorage';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
@@ -18,14 +19,6 @@ const vault = registerPlugin<{
 }>('BayGymVault');
 
 let inMemoryFallbackKey: string | null = null;
-
-function hasLocalStorage(): boolean {
-  try {
-    return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
-  } catch {
-    return false;
-  }
-}
 
 export interface SecureKeyStore {
   getGeminiApiKey(): Promise<string | null>;
@@ -50,10 +43,8 @@ export const secureKeyStore: SecureKeyStore = {
       return value && value.trim().length > 0 ? value.trim() : null;
     }
 
-    if (hasLocalStorage()) {
-      const value = window.localStorage.getItem(storageKey);
-      return value && value.trim().length > 0 ? value.trim() : null;
-    }
+    const value = safeGetItem(storageKey);
+    if (value && value.trim().length > 0) return value.trim();
 
     return inMemoryFallbackKey;
   },
@@ -75,8 +66,7 @@ export const secureKeyStore: SecureKeyStore = {
       return;
     }
 
-    if (hasLocalStorage()) {
-      window.localStorage.setItem(storageKey, trimmed);
+    if (safeSetItem(storageKey, trimmed)) {
       return;
     }
 
@@ -90,9 +80,7 @@ export const secureKeyStore: SecureKeyStore = {
       return;
     }
 
-    if (hasLocalStorage()) {
-      window.localStorage.removeItem(storageKey);
-    }
+    safeRemoveItem(storageKey);
     inMemoryFallbackKey = null;
   },
 

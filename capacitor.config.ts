@@ -8,6 +8,7 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
     backgroundColor: '#F5F6FA',
+    adjustMarginsForEdgeToEdge: 'auto',
   },
   plugins: {
     LocalNotifications: {

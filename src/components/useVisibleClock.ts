@@ -18,9 +18,11 @@ export function useVisibleClock(origin: number | null, unit = 1000) {
     }
     schedule();
     document.addEventListener('visibilitychange', tick);
+    window.addEventListener('baygym:app-resume', tick);
     return () => {
       window.clearTimeout(handle);
       document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('baygym:app-resume', tick);
     };
   }, [origin, unit]);
   return Date.now();

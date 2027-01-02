@@ -36,6 +36,7 @@ import type {
   SetType,
 } from '@/core/types/logs';
 import { TimerBusyError, useBayGymStore } from '@/state/useBayGymStore';
+import { formatMmSs, genId } from '@/core/utils/timeAndId';
 
 interface ActiveExerciseRunnerProps {
   execution: ExerciseExecutionLog;
@@ -65,19 +66,7 @@ const RED_FLAG_LABELS: Array<{ id: RedFlag; label: string }> = [
   { id: 'dor_noturna', label: 'Dor noturna persistente' },
 ];
 
-function formatMmSs(totalSec: number): string {
-  const safe = Math.max(0, Math.floor(totalSec));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function genSetId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `set_${crypto.randomUUID()}`;
-  }
-  return `set_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
+const genSetId = () => genId('set');
 
 export const ActiveExerciseRunner: React.FC<ActiveExerciseRunnerProps> = ({
   execution,

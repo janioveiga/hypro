@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVisibleClock } from '../useVisibleClock';
 import { useExerciseDrag } from './useExerciseDrag';
 import { exitMenu, celebration, timing, shift, useMotionOff } from '@/components/movement';
-import { useReturnFocus } from '@/components/dialogFocus';
+import { useModalDialog } from '@/components/useModalDialog';
 import {Expand} from '@/components/Expand';
 import { WorkoutMedal } from '../WorkoutMedal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -113,7 +113,7 @@ export const WorkoutTab: React.FC = () => {
     reorderDirection?: number;
   } | null>(null);
   const unstartedDialogRef = useRef<HTMLDialogElement | null>(null);
-  useReturnFocus(Boolean(unstartedPrompt));
+  useModalDialog(unstartedDialogRef, Boolean(unstartedPrompt));
 
   const closeUnstartedPrompt = () => {
     const dialog = unstartedDialogRef.current;
@@ -124,26 +124,6 @@ export const WorkoutTab: React.FC = () => {
     const anim = exitMenu(dialog);
     anim.onfinish = () => setUnstartedPrompt(null);
   };
-
-  useEffect(() => {
-    const dialog = unstartedDialogRef.current;
-    if (!dialog) return;
-    if (unstartedPrompt) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute('open', 'true');
-        }
-      }
-    } else if (dialog.open) {
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    }
-  }, [unstartedPrompt]);
 
   const lastRunner = useRef<string | null>(null);
   React.useLayoutEffect(() => {
@@ -176,7 +156,7 @@ export const WorkoutTab: React.FC = () => {
   } | null>(null);
 
   const swapDialogRef = useRef<HTMLDialogElement | null>(null);
-  useReturnFocus(Boolean(swapTarget));
+  useModalDialog(swapDialogRef, Boolean(swapTarget));
 
   const closeSwap=()=>{
     const dialog=swapDialogRef.current;
@@ -184,25 +164,6 @@ export const WorkoutTab: React.FC = () => {
     const anim=exitMenu(dialog)
     anim.onfinish=()=>setSwapTarget(null)
   }
-  useEffect(() => {
-    const dialog = swapDialogRef.current;
-    if (!dialog) return;
-    if (swapTarget) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute('open', 'true');
-        }
-      }
-    } else if (dialog.open) {
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    }
-  }, [swapTarget]);
 
   const effectiveSession = getEffectiveSessionForToday();
   const allSessions = activePlan?.mesociclo_ativo.metas_diarias_e_por_serie.sessoes_treino ?? [];

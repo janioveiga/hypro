@@ -35,6 +35,7 @@ import { computeLastWorkingLoads, WebHyproRepository } from './webStorageAdapter
 
 const DB_NAME = accountStorageName('hypro_db');
 const DB_VERSION = 1;
+const DB_SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS user_profile (
@@ -155,11 +156,31 @@ const ALL_TABLES = [
   'active_timers',
 ] as const;
 
-function parseRows<T>(rows?: Array<Record<string, unknown>>): T[] {
+export function parseRows<T>(rows?: Array<Record<string, unknown>>): T[] {
   if (!rows) return [];
-  return rows
-    .filter((r) => typeof r.payload_json === 'string')
-    .map((r) => JSON.parse(r.payload_json as string) as T);
+  const parsed: T[] = [];
+  for (const r of rows) {
+    if (typeof r.payload_json !== 'string') continue;
+    try {
+      parsed.push(JSON.parse(r.payload_json) as T);
+    } catch {
+      console.warn('Registro JSON corrompido ignorado no banco local.');
+    }
+  }
+  return parsed;
+}
+
+export async function runSqliteMigrations(db: Pick<SQLiteDBConnection, 'query' | 'execute'>): Promise<number> {
+  const versionRes = await db.query('PRAGMA user_version');
+  const current = Number(versionRes.values?.[0]?.user_version ?? 0);
+  if (current < 1) {
+    await db.execute(SCHEMA_SQL);
+  }
+  if (current < 2) {
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_plan_active ON plan_versions(is_active);');
+    await db.execute('PRAGMA user_version = 2;');
+  }
+  return DB_SCHEMA_VERSION;
 }
 
 function buildDateWhere(fromDate?: string, toDate?: string): { clause: string; params: string[] } {
@@ -189,18 +210,37 @@ export class SqliteHyproRepository implements HyproRepository {
   private async getDb(): Promise<SQLiteDBConnection> {
     if (this.dbPromise) return this.dbPromise;
     this.dbPromise = (async () => {
-      const consistency = await this.sqlite.checkConnectionsConsistency();
-      const isConn = (await this.sqlite.isConnection(DB_NAME, false)).result;
-      const db =
-        consistency.result && isConn
-          ? await this.sqlite.retrieveConnection(DB_NAME, false)
-          : await this.sqlite.createConnection(DB_NAME, false, 'no-encryption', DB_VERSION, false);
+      try {
+        const consistency = await this.sqlite.checkConnectionsConsistency();
+        const isConn = (await this.sqlite.isConnection(DB_NAME, false)).result;
+        const db =
+          consistency.result && isConn
+            ? await this.sqlite.retrieveConnection(DB_NAME, false)
+            : await this.sqlite.createConnection(DB_NAME, false, 'no-encryption', DB_VERSION, false);
 
-      await db.open();
-      await db.execute(SCHEMA_SQL);
-      return db;
+        await db.open();
+        await db.execute('PRAGMA foreign_keys = ON;');
+        await db.execute(SCHEMA_SQL);
+        await runSqliteMigrations(db);
+        return db;
+      } catch (err) {
+        this.dbPromise = null;
+        throw err;
+      }
     })();
     return this.dbPromise;
+  }
+
+  async closeConnection(): Promise<void> {
+    if (!this.dbPromise) return;
+    try {
+      await this.dbPromise;
+      await this.sqlite.closeConnection(DB_NAME, false);
+    } catch {
+      /* ignore close errors */
+    } finally {
+      this.dbPromise = null;
+    }
   }
 
   async getUserProfile(): Promise<UserProfile | null> {
@@ -222,7 +262,7 @@ export class SqliteHyproRepository implements HyproRepository {
     }];
     if (checkin) statements.push({
       statement: 'INSERT OR REPLACE INTO daily_checkins (date, payload_json) VALUES (?, ?)',
-      values: [checkin.date, JSON.stringify(checkin)],
+      values: [checkin.date.slice(0, 10), JSON.stringify(checkin)],
     });
     return statements;
   }
@@ -230,10 +270,19 @@ export class SqliteHyproRepository implements HyproRepository {
   async getPlanVersions(): Promise<PlanVersionRecord[]> {
     const db = await this.getDb();
     const res = await db.query('SELECT payload_json, is_active FROM plan_versions ORDER BY version DESC');
-    return (res.values ?? []).map((row) => ({
-      ...(JSON.parse(row.payload_json as string) as PlanVersionRecord),
-      is_active: Number(row.is_active) === 1,
-    }));
+    const out: PlanVersionRecord[] = [];
+    for (const row of res.values ?? []) {
+      if (typeof row.payload_json !== 'string') continue;
+      try {
+        out.push({
+          ...(JSON.parse(row.payload_json) as PlanVersionRecord),
+          is_active: Number(row.is_active) === 1,
+        });
+      } catch {
+        console.warn('Versão de plano corrompida ignorada no banco local.');
+      }
+    }
+    return out;
   }
 
   async getActivePlanVersion(): Promise<PlanVersionRecord | null> {
@@ -262,6 +311,10 @@ export class SqliteHyproRepository implements HyproRepository {
 
   async setActivePlanVersion(versionId: string): Promise<void> {
     const db = await this.getDb();
+    const found = await db.query('SELECT id FROM plan_versions WHERE id = ? LIMIT 1', [versionId]);
+    if (!found.values?.length) {
+      throw new Error('Versão do plano não encontrada.');
+    }
     await db.run('UPDATE plan_versions SET is_active = (id = ?)', [versionId]);
   }
 
@@ -507,7 +560,7 @@ export class SqliteHyproRepository implements HyproRepository {
     const db = await this.getDb();
     const { clause, params } = buildDateWhere(fromDate, toDate);
     const res = await db.query(
-      `SELECT payload_json FROM meal_logs ${clause} ORDER BY logged_at ASC`,
+      `SELECT payload_json FROM meal_logs ${clause} ORDER BY date ASC, logged_at ASC`,
       params
     );
     return parseRows<MealLog>(res.values);
@@ -529,7 +582,7 @@ export class SqliteHyproRepository implements HyproRepository {
   async getMealFavorites(): Promise<MealFavorite[]> {
     const db = await this.getDb();
     const res = await db.query('SELECT payload_json FROM meal_favorites');
-    return parseRows<MealFavorite>(res.values);
+    return parseRows<MealFavorite>(res.values).sort((a, b) => a.created_at.localeCompare(b.created_at));
   }
 
   async enqueuePendingAiItem(item: PendingAiQueueItem): Promise<void> {
@@ -572,7 +625,7 @@ export class SqliteHyproRepository implements HyproRepository {
     const db = await this.getDb();
     const { clause, params } = buildDateWhere(fromDate, toDate);
     const res = await db.query(
-      `SELECT payload_json FROM hydration_logs ${clause} ORDER BY logged_at ASC`,
+      `SELECT payload_json FROM hydration_logs ${clause} ORDER BY date ASC, logged_at ASC`,
       params
     );
     return parseRows<HydrationLog>(res.values);
@@ -635,6 +688,24 @@ export class SqliteHyproRepository implements HyproRepository {
     await db.run(
       'INSERT OR REPLACE INTO gamification_events (id, created_at, payload_json) VALUES (?, ?, ?)',
       [event.id, event.created_at, JSON.stringify(event)]
+    );
+  }
+
+  async saveGamificationAward(state: GamificationState, event: GamificationEvent): Promise<void> {
+    const db = await this.getDb();
+    await db.executeSet(
+      [
+        {
+          statement: 'INSERT OR REPLACE INTO gamification_state (id, payload_json) VALUES (?, ?)',
+          values: ['default', JSON.stringify(state)],
+        },
+        {
+          statement:
+            'INSERT OR REPLACE INTO gamification_events (id, created_at, payload_json) VALUES (?, ?, ?)',
+          values: [event.id, event.created_at, JSON.stringify(event)],
+        },
+      ],
+      true
     );
   }
 
@@ -884,12 +955,20 @@ export class SqliteHyproRepository implements HyproRepository {
   }
 }
 
+let lastActiveRepository: HyproRepository | null = null;
+
 /**
  * Factory returning native Capacitor SQLite repository on Android/iOS and IndexedDB/memory repository on Web/PWA/tests.
  */
 export function createHyproRepository(): HyproRepository {
-  if (Capacitor.isNativePlatform()) {
-    return new SqliteHyproRepository();
-  }
-  return new WebHyproRepository({ dbName: accountStorageName('hypro_local_db') });
+  lastActiveRepository = Capacitor.isNativePlatform()
+    ? new SqliteHyproRepository()
+    : new WebHyproRepository({ dbName: accountStorageName('hypro_local_db') });
+  return lastActiveRepository;
+}
+
+export async function closeActiveRepository(): Promise<void> {
+  if (!lastActiveRepository?.closeConnection) return;
+  await lastActiveRepository.closeConnection();
+  lastActiveRepository = null;
 }

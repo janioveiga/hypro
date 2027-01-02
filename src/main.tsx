@@ -9,13 +9,17 @@ import '@/styles/gymbay.css';
 import '@/styles/contrast.css';
 import '@/styles/layout.css';
 import '@/styles/elevation.css';
+import '@/styles/premium.css';
 import { installInteractions } from '@/components/interactions';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { App } from './App';
 
 installInteractions();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary title="Não foi possível carregar o GymBay.">
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 );
 
@@ -24,4 +28,3 @@ if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in 
     console.warn('O navegador não conseguiu preparar o acesso sem internet.');
   });
 }
-import '@/styles/premium.css';

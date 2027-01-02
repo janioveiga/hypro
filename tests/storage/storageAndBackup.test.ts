@@ -511,6 +511,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
       planVersionsCount: 1,
       workoutsCount: 1,
       daysCount: 1,
+      scope: 'complete',
     });
     expect((await targetRepo.getActivePlanVersion())?.version).toBe(1);
     expect(await targetRepo.getWorkoutSessions()).toHaveLength(1);
@@ -563,7 +564,7 @@ describe('Local-First Storage Repository, Secure Keystore & Export/Import Backup
     const backup = await exportBackupJson(source);
 
     expect(previewBackupImport(backup)).toEqual({
-      planVersionsCount: 0, workoutsCount: 0, daysCount: 1,
+      planVersionsCount: 0, workoutsCount: 0, daysCount: 1, scope: 'complete',
     });
     expect(await repo.getHydrationLogs()).toEqual([hydration]);
 

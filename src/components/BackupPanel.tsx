@@ -69,19 +69,27 @@ export function BackupPanel({ id }: { id: string }) {
   function downloadDictionary() {
     void work(async () => {
       const dictionary = storageDictionary();
-      await saveJsonFile(
+      const result = await saveJsonFile(
         `GymBay-${dictionary.versao_app}-dicionario.json`,
         JSON.stringify(dictionary, null, 2),
       );
-      say("Dicionário preparado. O arquivo contém apenas as definições dos campos.");
+      say(
+        result.shared
+          ? "Dicionário preparado. O arquivo contém apenas as definições dos campos."
+          : "Compartilhamento cancelado.",
+      );
     });
   }
   function confirmExport() {
     if (!preview) return;
     void work(async () => {
-      await saveJsonFile(preview.name, preview.raw);
+      const result = await saveJsonFile(preview.name, preview.raw);
       setPreview(null);
-      say("Arquivo preparado. Guarde a cópia em local privado.");
+      say(
+        result.shared
+          ? "Arquivo preparado. Guarde a cópia em local privado."
+          : "Compartilhamento cancelado.",
+      );
     });
   }
   function restore(mode: RestoreMode) {
@@ -161,7 +169,7 @@ export function BackupPanel({ id }: { id: string }) {
               raw,
               name: file.name,
               summary,
-              simple: JSON.parse(raw).scope === "simple",
+              simple: summary.scope === "simple",
             });
           });
         }}

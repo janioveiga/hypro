@@ -34,12 +34,14 @@ export function InitialExport({ profile }: { profile: UserProfile }) {
       const json = content ?? build();
       validateExchange('anamnese',JSON.parse(json));
       await save(profile);
-      await saveJsonFile(
+      const result = await saveJsonFile(
         'gymbay-planejamento-' + getTodayIsoLocal() + '.json',
         json,
       );
       setMessage(
-        'Anamnese salva. Use a skill planejamento_inicial. Na tela inicial, importe a proposta em JSON e confira o plano antes de aplicar.',
+        result.shared
+          ? 'Anamnese salva. Use a skill planejamento_inicial. Na tela inicial, importe a proposta em JSON e confira o plano antes de aplicar.'
+          : 'Anamnese salva no perfil. Compartilhamento cancelado.',
       );
     } catch (e) {
       setError(

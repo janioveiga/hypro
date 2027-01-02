@@ -5,6 +5,7 @@ import {
   type Monitoring,
 } from '@/core/storage/monitoring';
 import { keys } from '@/core/storage/profileSettings';
+import { safeGetItem, safeSetItem } from '@/core/utils/safeStorage';
 
 const changed = 'gymbay:monitoring';
 function subscribe(refresh: () => void) {
@@ -16,11 +17,7 @@ function subscribe(refresh: () => void) {
 }
 
 function read() {
-  try {
-    return localStorage.getItem(keys.monitoring);
-  } catch {
-    return null;
-  }
+  return safeGetItem(keys.monitoring);
 }
 
 export function useMonitoring(): Monitoring {
@@ -36,6 +33,8 @@ export function useMonitoring(): Monitoring {
 }
 
 export function saveMonitoring(next: Monitoring) {
-  localStorage.setItem(keys.monitoring, JSON.stringify(next));
+  if (!safeSetItem(keys.monitoring, JSON.stringify(next))) {
+    throw new Error('Não foi possível salvar as preferências de monitoramento.');
+  }
   window.dispatchEvent(new Event(changed));
 }

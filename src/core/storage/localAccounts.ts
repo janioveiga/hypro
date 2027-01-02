@@ -1,3 +1,5 @@
+import { safeGetItem, safeSetItem } from '../utils/safeStorage';
+
 export const LOCAL_ACCOUNTS_KEY = 'baygym_local_accounts_v1';
 
 interface LocalAccount {
@@ -14,7 +16,7 @@ const legacyAccount: LocalAccount = { id: 'default', name: 'Minha conta' };
 
 function readRegistry(): AccountRegistry {
   try {
-    const stored = globalThis.localStorage?.getItem(LOCAL_ACCOUNTS_KEY);
+    const stored = safeGetItem(LOCAL_ACCOUNTS_KEY);
     if (!stored) return { active: legacyAccount.id, accounts: [legacyAccount] };
     const registry = JSON.parse(stored) as AccountRegistry;
     const accounts = registry.accounts.filter(({ id, name }) =>
@@ -51,7 +53,9 @@ export function listLocalAccounts(): LocalAccount[] {
 }
 
 function saveRegistry(registry: AccountRegistry): void {
-  localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(registry));
+  if (!safeSetItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(registry))) {
+    throw new Error('Armazenamento local indisponível.');
+  }
 }
 
 export function signOutLocalAccount(profileName?: string): void {
